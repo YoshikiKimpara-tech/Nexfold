@@ -75,6 +75,27 @@ export function SettingsDialog() {
           </div>
         </div>
 
+        <div className="settings-row" style={{ alignItems: "flex-start" }}>
+          <span>
+            {ja.settings.hiddenMenu}
+            <div className="settings-hint">{ja.settings.hiddenMenuHint}</div>
+          </span>
+          <textarea
+            className="settings-textarea"
+            rows={4}
+            spellCheck={false}
+            defaultValue={settings.hiddenMenuItems.join("\n")}
+            onBlur={(e) =>
+              settings.update({
+                hiddenMenuItems: e.target.value
+                  .split("\n")
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              })
+            }
+          />
+        </div>
+
         <div className="dialog-buttons">
           <button className="button primary" onClick={closeDialog}>
             {ja.dialogs.ok}

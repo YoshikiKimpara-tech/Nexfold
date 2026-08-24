@@ -10,9 +10,10 @@ use windows::Win32::UI::Shell::{
     CMF_EXPLORE, CMIC_MASK_PTINVOKE, CMINVOKECOMMANDINFO, CMINVOKECOMMANDINFOEX,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, DestroyMenu, GetCursorPos, PostMessageW, SetForegroundWindow,
-    TrackPopupMenuEx, MF_SEPARATOR, MF_STRING, SW_SHOWNORMAL, TPM_LEFTALIGN, TPM_RETURNCMD,
-    TPM_RIGHTBUTTON, WM_NULL,
+    AppendMenuW, CreatePopupMenu, DeleteMenu, DestroyMenu, GetCursorPos, GetMenuItemCount,
+    GetMenuItemID, GetMenuItemInfoW, GetMenuStringW, PostMessageW, SetForegroundWindow,
+    TrackPopupMenuEx, MENUITEMINFOW, MF_BYPOSITION, MF_SEPARATOR, MF_STRING, MFT_SEPARATOR,
+    MIIM_FTYPE, SW_SHOWNORMAL, TPM_LEFTALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_NULL,
 };
 
 #[derive(Deserialize, Clone)]
@@ -29,12 +30,69 @@ fn to_wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
+/// ラベルの部分一致で項目を削除し、余ったセパレータを整理する
+unsafe fn remove_hidden_items(
+    hmenu: windows::Win32::UI::WindowsAndMessaging::HMENU,
+    hidden: &[String],
+) {
+    let patterns: Vec<String> = hidden
+        .iter()
+        .map(|h| h.trim().to_lowercase())
+        .filter(|h| !h.is_empty())
+        .collect();
+
+    if !patterns.is_empty() {
+        for i in (0..GetMenuItemCount(Some(hmenu))).rev() {
+            let id = GetMenuItemID(hmenu, i);
+            if id != u32::MAX && id >= EXTRA_ID_BASE {
+                continue; // アプリ独自項目は対象外
+            }
+            let mut buf = [0u16; 256];
+            let len = GetMenuStringW(hmenu, i as u32, Some(&mut buf), MF_BYPOSITION);
+            if len <= 0 {
+                continue;
+            }
+            let caption = String::from_utf16_lossy(&buf[..len as usize])
+                .replace('&', "")
+                .to_lowercase();
+            if patterns.iter().any(|p| caption.contains(p)) {
+                let _ = DeleteMenu(hmenu, i as u32, MF_BYPOSITION);
+            }
+        }
+    }
+
+    // 連続・先頭のセパレータを除去
+    let mut i = 0;
+    let mut prev_sep = true;
+    while i < GetMenuItemCount(Some(hmenu)) {
+        let mut mii = MENUITEMINFOW {
+            cbSize: std::mem::size_of::<MENUITEMINFOW>() as u32,
+            fMask: MIIM_FTYPE,
+            ..Default::default()
+        };
+        let is_sep = GetMenuItemInfoW(hmenu, i as u32, true, &mut mii).is_ok()
+            && (mii.fType.0 & MFT_SEPARATOR.0) != 0;
+        if is_sep && prev_sep {
+            let _ = DeleteMenu(hmenu, i as u32, MF_BYPOSITION);
+            continue;
+        }
+        prev_sep = is_sep;
+        i += 1;
+    }
+    // 末尾のセパレータを除去
+    let count = GetMenuItemCount(Some(hmenu));
+    if count > 0 && prev_sep {
+        let _ = DeleteMenu(hmenu, (count - 1) as u32, MF_BYPOSITION);
+    }
+}
+
 /// メインスレッド上で実行される本体。選ばれた独自項目の id を返す
 /// (ネイティブ項目が実行された/キャンセルされた場合は None)
 unsafe fn show_menu(
     hwnd: HWND,
     paths: &[String],
     extra: &[ExtraMenuItem],
+    hidden: &[String],
 ) -> Result<Option<String>, AppError> {
     let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
 
@@ -93,6 +151,8 @@ unsafe fn show_menu(
             .ok()
             .map_err(|e| AppError::msg(format!("QueryContextMenu: {e}")))?;
 
+            remove_hidden_items(hmenu, hidden);
+
             let mut pt = POINT::default();
             let _ = GetCursorPos(&mut pt);
             let _ = SetForegroundWindow(hwnd);
@@ -146,6 +206,7 @@ pub async fn show_shell_context_menu(
     window: tauri::WebviewWindow,
     paths: Vec<String>,
     extra_items: Vec<ExtraMenuItem>,
+    hidden_items: Vec<String>,
 ) -> Result<Option<String>, AppError> {
     if paths.is_empty() {
         return Ok(None);
@@ -155,7 +216,7 @@ pub async fn show_shell_context_menu(
     window
         .run_on_main_thread(move || {
             let result = match win.hwnd() {
-                Ok(hwnd) => unsafe { show_menu(HWND(hwnd.0), &paths, &extra_items) },
+                Ok(hwnd) => unsafe { show_menu(HWND(hwnd.0), &paths, &extra_items, &hidden_items) },
                 Err(e) => Err(AppError::msg(e.to_string())),
             };
             let _ = tx.send(result);

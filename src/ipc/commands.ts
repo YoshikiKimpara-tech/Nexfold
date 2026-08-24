@@ -51,5 +51,8 @@ export interface ExtraMenuItem {
 }
 
 /** ネイティブシェルメニューを表示。独自項目が選ばれたらそのidを返す */
-export const showShellContextMenu = (paths: string[], extraItems: ExtraMenuItem[]) =>
-  invoke<string | null>("show_shell_context_menu", { paths, extraItems });
+export const showShellContextMenu = (
+  paths: string[],
+  extraItems: ExtraMenuItem[],
+  hiddenItems: string[],
+) => invoke<string | null>("show_shell_context_menu", { paths, extraItems, hiddenItems });

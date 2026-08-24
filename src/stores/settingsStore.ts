@@ -16,6 +16,8 @@ export interface Settings {
   showHidden: boolean;
   columns: ColumnSetting[];
   keymapOverrides: Record<string, string>;
+  /** ネイティブ右クリックメニューから隠す項目(ラベル部分一致) */
+  hiddenMenuItems: string[];
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -30,6 +32,7 @@ const DEFAULT_SETTINGS: Settings = {
     { key: "modified", visible: true, width: 140 },
   ],
   keymapOverrides: {},
+  hiddenMenuItems: ["クイック アクセスにピン留め"],
 };
 
 const store = new LazyStore("settings.json");
@@ -70,6 +73,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       showHidden: s.showHidden,
       columns: s.columns,
       keymapOverrides: s.keymapOverrides,
+      hiddenMenuItems: s.hiddenMenuItems,
     });
   },
 }));

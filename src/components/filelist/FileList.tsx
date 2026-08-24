@@ -118,7 +118,7 @@ export function FileList({ paneId, tabId }: Props) {
       }
       if (multi) extras.push({ id: "batchRename", label: ja.contextMenu.batchRename });
 
-      void showShellContextMenu(paths, extras)
+      void showShellContextMenu(paths, extras, useSettingsStore.getState().hiddenMenuItems)
         .then((action) => {
           // シェル側の操作(削除・貼り付け等)を反映するため遅延リロード
           setTimeout(() => useDirectoryStore.getState().reloadByPath(current.path), 800);
