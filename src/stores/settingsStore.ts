@@ -24,6 +24,10 @@ export interface Settings {
   fontSize: number;
   /** デュアルペイン時の左ペイン幅の割合 (0.15-0.85) */
   paneSplit: number;
+  /** ファイルリストの背景画像 (ローカルパス、空 = なし) */
+  backgroundImage: string;
+  /** 背景画像の濃さ (0.05-0.6) */
+  backgroundOpacity: number;
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -41,6 +45,8 @@ const DEFAULT_SETTINGS: Settings = {
   fontFamily: "",
   fontSize: 13,
   paneSplit: 0.5,
+  backgroundImage: "",
+  backgroundOpacity: 0.15,
 };
 
 const store = new LazyStore("settings.json");
@@ -100,6 +106,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       fontFamily: s.fontFamily,
       fontSize: s.fontSize,
       paneSplit: s.paneSplit,
+      backgroundImage: s.backgroundImage,
+      backgroundOpacity: s.backgroundOpacity,
     });
   },
 }));

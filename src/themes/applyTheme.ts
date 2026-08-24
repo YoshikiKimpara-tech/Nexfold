@@ -1,3 +1,4 @@
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { readUserThemes } from "../ipc/commands";
 import darkTheme from "./dark.json";
 import lightTheme from "./light.json";
@@ -59,6 +60,18 @@ export function applyFont(fontFamily: string, fontSize: number) {
   root.setProperty("--font-size-base", `${fontSize}px`);
   root.setProperty("--font-size-small", `${Math.max(10, fontSize - 2)}px`);
   root.setProperty("--row-height", `${rowHeightFor(fontSize)}px`);
+}
+
+/** ファイルリストの背景画像。行のホバー/選択は不透明のままなので視認性を保てる */
+export function applyBackground(imagePath: string, opacity: number) {
+  const root = document.documentElement.style;
+  if (imagePath.trim()) {
+    root.setProperty("--bg-image", `url("${convertFileSrc(imagePath)}")`);
+    root.setProperty("--bg-image-opacity", String(Math.min(0.6, Math.max(0.05, opacity))));
+  } else {
+    root.removeProperty("--bg-image");
+    root.removeProperty("--bg-image-opacity");
+  }
 }
 
 export function applyTheme(name: string) {

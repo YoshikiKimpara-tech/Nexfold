@@ -344,6 +344,39 @@ input:focus {
   padding: 0;
 }
 
+.search-chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--color-bg-selected);
+  border: 1px solid var(--color-accent);
+  border-radius: 12px;
+  padding: 1px 4px 1px 10px;
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  flex-shrink: 0;
+  max-width: 200px;
+}
+
+.search-chip .chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.field input {
+  height: 28px;
+  color: var(--color-text);
+}
+
 .parent-path {
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
@@ -388,6 +421,28 @@ input:focus {
   flex: 1;
   overflow: auto;
   position: relative;
+}
+
+/* 背景画像はリスト領域に薄く敷く。行のホバー/選択色は不透明で視認性を確保 */
+.file-list::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--bg-image);
+  background-size: cover;
+  background-position: center;
+  opacity: var(--bg-image-opacity);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.file-list {
+  position: relative;
+}
+
+.file-list > * {
+  position: relative;
+  z-index: 1;
 }
 
 .file-row {

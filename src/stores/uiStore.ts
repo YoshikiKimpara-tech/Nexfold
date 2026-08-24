@@ -20,6 +20,7 @@ export type DialogState =
   | { kind: "batchRename"; tabId: string }
   | { kind: "settings" }
   | { kind: "cleanup" }
+  | { kind: "search" }
   | null;
 
 export interface DragState {

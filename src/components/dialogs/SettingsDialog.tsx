@@ -1,3 +1,4 @@
+import { open } from "@tauri-apps/plugin-dialog";
 import { openPath } from "@tauri-apps/plugin-opener";
 import { useEffect, useState } from "react";
 import { ja } from "../../i18n/ja";
@@ -5,6 +6,7 @@ import { listFonts } from "../../ipc/commands";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useUiStore } from "../../stores/uiStore";
 import {
+  applyBackground,
   applyFont,
   applyTheme,
   availableThemes,
@@ -107,6 +109,54 @@ export function SettingsDialog() {
               }}
             />
             <span className="settings-hint">px</span>
+          </div>
+        </div>
+
+        <div className="settings-row">
+          <span>{ja.settings.background}</span>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <button
+              className="button secondary"
+              onClick={() =>
+                void open({
+                  filters: [
+                    { name: ja.settings.backgroundImages, extensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp"] },
+                  ],
+                }).then((file) => {
+                  if (typeof file === "string") {
+                    settings.update({ backgroundImage: file });
+                    applyBackground(file, settings.backgroundOpacity);
+                  }
+                })
+              }
+            >
+              {ja.settings.backgroundSelect}
+            </button>
+            {settings.backgroundImage && (
+              <>
+                <input
+                  type="range"
+                  min={5}
+                  max={60}
+                  value={Math.round(settings.backgroundOpacity * 100)}
+                  title={ja.settings.backgroundOpacity}
+                  onChange={(e) => {
+                    const backgroundOpacity = Number(e.target.value) / 100;
+                    settings.update({ backgroundOpacity });
+                    applyBackground(settings.backgroundImage, backgroundOpacity);
+                  }}
+                />
+                <button
+                  className="button secondary"
+                  onClick={() => {
+                    settings.update({ backgroundImage: "" });
+                    applyBackground("", 0);
+                  }}
+                >
+                  {ja.settings.backgroundClear}
+                </button>
+              </>
+            )}
           </div>
         </div>
 

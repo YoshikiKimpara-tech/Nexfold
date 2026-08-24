@@ -55,7 +55,7 @@ interface DirectoryState {
   setSelection: (tabId: string, selection: Set<string>, anchorIndex?: number | null) => void;
   applySizeProgress: (scanId: string, path: string, bytes: number, done: boolean) => void;
   reloadByPath: (path: string) => void;
-  startSearch: (tabId: string, query: string, showHidden: boolean) => void;
+  startSearch: (tabId: string, query: string, showHidden: boolean, root?: string) => void;
   appendSearchResults: (searchId: string, entries: FileEntry[]) => void;
   finishSearch: (searchId: string, truncated: boolean) => void;
   clearSearch: (tabId: string) => void;
@@ -162,11 +162,12 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
     });
   },
 
-  startSearch: (tabId, query, showHidden) => {
+  startSearch: (tabId, query, showHidden, root) => {
     const prev = get().views[tabId];
     if (!prev) return;
     if (prev.scanId) void cancelFolderSizeScan(prev.scanId);
     if (prev.searchId) void cancelSearch(prev.searchId);
+    const searchRoot = root || prev.path;
     const searchId = `search-${scanSeq++}-${tabId}`;
     set((s) => ({
       views: {
@@ -186,7 +187,7 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
         },
       },
     }));
-    void startSearch(searchId, prev.path, query, showHidden).catch((e) => {
+    void startSearch(searchId, searchRoot, query, showHidden).catch((e) => {
       set((s) => {
         const view = s.views[tabId];
         if (!view || view.searchId !== searchId) return s;

@@ -24,6 +24,7 @@ interface FavoritesState {
   isPinned: (path: string) => boolean;
   addGroup: (name: string) => void;
   removeGroup: (name: string) => void;
+  renameGroup: (oldName: string, newName: string) => void;
   setGroup: (path: string, group: string | null) => void;
   toggleCollapsed: (group: string) => void;
 }
@@ -74,6 +75,17 @@ export const useFavoritesStore = create<FavoritesState>((set, get) => {
       const n = name.trim();
       if (!n || get().groups.includes(n)) return;
       commit({ groups: [...get().groups, n] });
+    },
+    renameGroup: (oldName, newName) => {
+      const n = newName.trim();
+      if (!n || n === oldName || get().groups.includes(n)) return;
+      commit({
+        groups: get().groups.map((g) => (g === oldName ? n : g)),
+        collapsed: get().collapsed.map((g) => (g === oldName ? n : g)),
+        favorites: get().favorites.map((f) =>
+          f.group === oldName ? { ...f, group: n } : f,
+        ),
+      });
     },
     removeGroup: (name) => {
       commit({

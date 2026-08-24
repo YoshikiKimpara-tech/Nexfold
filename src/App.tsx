@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { BatchRenameDialog } from "./components/dialogs/BatchRenameDialog";
 import { CleanupDialog } from "./components/dialogs/CleanupDialog";
 import { InputDialog } from "./components/dialogs/InputDialog";
+import { SearchDialog } from "./components/dialogs/SearchDialog";
 import { SettingsDialog } from "./components/dialogs/SettingsDialog";
 import { GlobalToolbar } from "./components/layout/GlobalToolbar";
 import { StatusBar } from "./components/layout/StatusBar";
@@ -24,7 +25,7 @@ import { useFavoritesStore } from "./stores/favoritesStore";
 import { useFileOpsStore } from "./stores/fileOpsStore";
 import { useSettingsStore } from "./stores/settingsStore";
 import { useTabsStore } from "./stores/tabsStore";
-import { applyFont, applyTheme, loadUserThemes } from "./themes/applyTheme";
+import { applyBackground, applyFont, applyTheme, loadUserThemes } from "./themes/applyTheme";
 import "./styles/variables.css";
 import "./styles/global.css";
 
@@ -62,6 +63,7 @@ export default function App() {
         const s = useSettingsStore.getState();
         applyTheme(s.theme);
         applyFont(s.fontFamily, s.fontSize);
+        applyBackground(s.backgroundImage, s.backgroundOpacity);
         await useFavoritesStore.getState().load();
         await useTabsStore.getState().load();
       })();
@@ -110,6 +112,7 @@ export default function App() {
       <BatchRenameDialog />
       <SettingsDialog />
       <CleanupDialog />
+      <SearchDialog />
     </DndProvider>
   );
 }

@@ -225,6 +225,18 @@ export function Sidebar() {
                     e.preventDefault();
                     useUiStore.getState().openMenu(e.clientX, e.clientY, [
                       {
+                        label: ja.sidebar.renameGroup,
+                        onClick: () =>
+                          useUiStore.getState().openDialog({
+                            kind: "input",
+                            title: ja.sidebar.renameGroupTitle,
+                            initial: g,
+                            onSubmit: (name) =>
+                              useFavoritesStore.getState().renameGroup(g, name),
+                          }),
+                      },
+                      { separator: true, label: "" },
+                      {
                         label: ja.sidebar.deleteGroup,
                         danger: true,
                         onClick: () => useFavoritesStore.getState().removeGroup(g),
