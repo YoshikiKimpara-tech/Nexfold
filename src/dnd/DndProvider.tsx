@@ -10,7 +10,9 @@ import {
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
+  type Modifier,
 } from "@dnd-kit/core";
+import { getEventCoordinates } from "@dnd-kit/utilities";
 import { Copy, ExternalLink, FolderOpen, MoveRight } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { transferItems } from "../actions/fileActions";
@@ -33,6 +35,18 @@ export interface DropData {
 function parentDir(p: string): string {
   return p.slice(0, p.lastIndexOf("\\")) || p;
 }
+
+// DragOverlay はドラッグ元要素の左上が基準になるため、バッジをカーソルの右下に追従させる
+const followCursor: Modifier = ({ activatorEvent, draggingNodeRect, transform }) => {
+  if (!draggingNodeRect || !activatorEvent) return transform;
+  const coords = getEventCoordinates(activatorEvent);
+  if (!coords) return transform;
+  return {
+    ...transform,
+    x: transform.x + (coords.x - draggingNodeRect.left) + 12,
+    y: transform.y + (coords.y - draggingNodeRect.top) + 16,
+  };
+};
 
 // 行・タブなど「具体的な」ターゲットを、それを包むリスト/タブバーより優先する
 const collisionDetection: CollisionDetection = (args) => {
@@ -178,7 +192,7 @@ export function DndProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
-      <DragOverlay dropAnimation={null}>
+      <DragOverlay dropAnimation={null} modifiers={[followCursor]}>
         {drag && <div className="drag-badge">{badge()}</div>}
       </DragOverlay>
     </DndContext>
