@@ -45,6 +45,17 @@ export interface UserThemesResult {
 
 export const readUserThemes = () => invoke<UserThemesResult>("read_user_themes");
 
+export const startSearch = (
+  scanId: string,
+  root: string,
+  query: string,
+  showHidden: boolean,
+) => invoke<void>("start_search", { scanId, root, query, showHidden });
+
+export const cancelSearch = (scanId: string) => invoke<void>("cancel_search", { scanId });
+
+export const listFonts = () => invoke<string[]>("list_fonts");
+
 export interface CleanupCategory {
   id: string;
   path: string | null;

@@ -13,6 +13,8 @@ export const ja = {
     toggleSidebar: "サイドバー表示切替",
   },
   sidebar: {
+    downloads: "ダウンロード",
+    pictures: "ピクチャ",
     favorites: "お気に入り",
     drives: "ドライブ",
     noFavorites: "右クリックからフォルダをピン留めできます",
@@ -95,6 +97,12 @@ export const ja = {
   tabs: {
     newTab: "新しいタブ",
     close: "タブを閉じる",
+  },
+  search: {
+    placeholder: "検索 (Enter)",
+    searching: (q: string) => `「${q}」を検索中...`,
+    results: (q: string, n: number) => `「${q}」の検索結果: ${n} 件`,
+    truncated: "(5000件で打ち切り)",
   },
   cleanup: {
     title: "クリーンアップ",

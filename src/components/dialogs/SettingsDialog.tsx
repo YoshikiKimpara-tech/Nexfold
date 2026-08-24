@@ -1,5 +1,7 @@
 import { openPath } from "@tauri-apps/plugin-opener";
+import { useEffect, useState } from "react";
 import { ja } from "../../i18n/ja";
+import { listFonts } from "../../ipc/commands";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useUiStore } from "../../stores/uiStore";
 import {
@@ -10,12 +12,26 @@ import {
   userThemesDir,
 } from "../../themes/applyTheme";
 
+let fontCache: string[] | null = null;
+
 export function SettingsDialog() {
   const dialog = useUiStore((s) => s.dialog);
   const closeDialog = useUiStore((s) => s.closeDialog);
   const settings = useSettingsStore();
+  const isOpen = dialog?.kind === "settings";
+  const [fonts, setFonts] = useState<string[]>(fontCache ?? []);
 
-  if (dialog?.kind !== "settings") return null;
+  useEffect(() => {
+    if (!isOpen || fontCache) return;
+    void listFonts()
+      .then((list) => {
+        fontCache = list;
+        setFonts(list);
+      })
+      .catch(() => {});
+  }, [isOpen]);
+
+  if (!isOpen) return null;
 
   return (
     <div className="dialog-backdrop" onMouseDown={closeDialog}>
@@ -62,20 +78,22 @@ export function SettingsDialog() {
         <div className="settings-row">
           <span>{ja.settings.font}</span>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <input
-              style={{ width: 160 }}
-              placeholder={ja.settings.fontPlaceholder}
-              defaultValue={settings.fontFamily}
-              spellCheck={false}
-              onBlur={(e) => {
-                const fontFamily = e.target.value.trim();
+            <select
+              style={{ width: 180, fontFamily: settings.fontFamily || undefined }}
+              value={settings.fontFamily}
+              onChange={(e) => {
+                const fontFamily = e.target.value;
                 settings.update({ fontFamily });
                 applyFont(fontFamily, settings.fontSize);
               }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-              }}
-            />
+            >
+              <option value="">{ja.settings.fontPlaceholder}</option>
+              {fonts.map((f) => (
+                <option key={f} value={f} style={{ fontFamily: f }}>
+                  {f}
+                </option>
+              ))}
+            </select>
             <input
               type="number"
               min={10}

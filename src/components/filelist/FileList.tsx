@@ -226,6 +226,7 @@ export function FileList({ paneId, tabId }: Props) {
                   columns={columns}
                   folderSize={entry.isDir ? view.folderSizes.get(entry.path) : undefined}
                   top={item.start}
+                  showParent={view.searchQuery != null}
                   onClick={handleRowClick}
                   onDoubleClick={handleDoubleClick}
                   onContextMenu={handleRowContextMenu}

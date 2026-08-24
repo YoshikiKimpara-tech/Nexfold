@@ -18,6 +18,8 @@ interface Props {
   columns: ColumnSetting[];
   folderSize: FolderSize | undefined;
   top: number;
+  /** 検索結果表示時: 親フォルダパスを併記 */
+  showParent: boolean;
   onClick: (e: React.MouseEvent, index: number) => void;
   onDoubleClick: (entry: FileEntry) => void;
   onContextMenu: (e: React.MouseEvent, index: number) => void;
@@ -59,6 +61,7 @@ export const FileRow = memo(function FileRow({
   columns,
   folderSize,
   top,
+  showParent,
   onClick,
   onDoubleClick,
   onContextMenu,
@@ -95,9 +98,16 @@ export const FileRow = memo(function FileRow({
       data-path={entry.path}
       data-is-dir={entry.isDir ? "1" : undefined}
     >
-      <div className="col col-name" title={entry.name}>
+      <div className="col col-name" title={showParent ? entry.path : entry.name}>
         <Icon entry={entry} />
-        <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{entry.name}</span>
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis", flexShrink: 0 }}>
+          {entry.name}
+        </span>
+        {showParent && (
+          <span className="parent-path">
+            {entry.path.slice(0, entry.path.length - entry.name.length - 1)}
+          </span>
+        )}
       </div>
       {columns
         .filter((c) => c.visible)

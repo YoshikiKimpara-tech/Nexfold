@@ -1,8 +1,9 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
+import { downloadDir, pictureDir } from "@tauri-apps/api/path";
 import { openPath } from "@tauri-apps/plugin-opener";
 import clsx from "clsx";
-import { FileText, HardDrive, Pin, Usb, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Download, FileText, HardDrive, Image, Pin, Usb, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { listDrives } from "../../ipc/commands";
 import { ja } from "../../i18n/ja";
 import { useFavoritesStore, type Favorite } from "../../stores/favoritesStore";
@@ -13,6 +14,30 @@ import { formatBytes } from "../../utils/format";
 function openInActivePane(path: string) {
   const s = useTabsStore.getState();
   s.navigate(s.activePaneId, path);
+}
+
+/** ダウンロード/ピクチャなどの固定フォルダ(削除不可) */
+function SystemFolderItem({ path, label, icon }: { path: string; label: string; icon: ReactNode }) {
+  const drop = useDroppable({ id: `sys:${path}`, data: { type: "fav", dir: path } });
+  const drag = useDraggable({
+    id: `sys-drag:${path}`,
+    data: { kind: "favorite", path, isDir: true },
+  });
+  return (
+    <button
+      ref={(el) => {
+        drop.setNodeRef(el);
+        drag.setNodeRef(el);
+      }}
+      {...drag.listeners}
+      className={clsx("sidebar-item", { "drop-target": drop.isOver })}
+      title={path}
+      onClick={() => openInActivePane(path)}
+    >
+      {icon}
+      <span className="label">{label}</span>
+    </button>
+  );
 }
 
 function FavoriteItem({ favorite }: { favorite: Favorite }) {
@@ -91,14 +116,37 @@ function DriveItem({ drive }: { drive: DriveInfo }) {
 export function Sidebar() {
   const favorites = useFavoritesStore((s) => s.favorites);
   const [drives, setDrives] = useState<DriveInfo[]>([]);
+  const [systemDirs, setSystemDirs] = useState<{ downloads: string; pictures: string } | null>(
+    null,
+  );
 
   useEffect(() => {
     void listDrives().then(setDrives).catch(() => setDrives([]));
+    void Promise.all([downloadDir(), pictureDir()])
+      .then(([downloads, pictures]) => setSystemDirs({ downloads, pictures }))
+      .catch(() => setSystemDirs(null));
   }, []);
 
   return (
     <div className="sidebar">
-      <div className="sidebar-section-title">{ja.sidebar.favorites}</div>
+      {systemDirs && (
+        <>
+          <SystemFolderItem
+            path={systemDirs.downloads}
+            label={ja.sidebar.downloads}
+            icon={<Download size={14} color="var(--color-text-muted)" />}
+          />
+          <SystemFolderItem
+            path={systemDirs.pictures}
+            label={ja.sidebar.pictures}
+            icon={<Image size={14} color="var(--color-text-muted)" />}
+          />
+        </>
+      )}
+
+      <div className="sidebar-section-title" style={{ marginTop: systemDirs ? 12 : 0 }}>
+        {ja.sidebar.favorites}
+      </div>
       {favorites.length === 0 ? (
         <div className="sidebar-empty">{ja.sidebar.noFavorites}</div>
       ) : (

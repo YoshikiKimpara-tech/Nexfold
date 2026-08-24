@@ -1,9 +1,21 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
+  FileEntry,
   FileOpDonePayload,
   FileOpProgressPayload,
   SizeProgressPayload,
 } from "../types/fs";
+
+export interface SearchBatchPayload {
+  scanId: string;
+  entries: FileEntry[];
+}
+
+export interface SearchDonePayload {
+  scanId: string;
+  total: number;
+  truncated: boolean;
+}
 
 export const onFolderSizeProgress = (cb: (p: SizeProgressPayload) => void): Promise<UnlistenFn> =>
   listen<SizeProgressPayload>("folder-size:progress", (e) => cb(e.payload));
@@ -16,3 +28,9 @@ export const onFileOpProgress = (cb: (p: FileOpProgressPayload) => void): Promis
 
 export const onFileOpDone = (cb: (p: FileOpDonePayload) => void): Promise<UnlistenFn> =>
   listen<FileOpDonePayload>("file-op:done", (e) => cb(e.payload));
+
+export const onSearchResult = (cb: (p: SearchBatchPayload) => void): Promise<UnlistenFn> =>
+  listen<SearchBatchPayload>("search:result", (e) => cb(e.payload));
+
+export const onSearchDone = (cb: (p: SearchDonePayload) => void): Promise<UnlistenFn> =>
+  listen<SearchDonePayload>("search:done", (e) => cb(e.payload));

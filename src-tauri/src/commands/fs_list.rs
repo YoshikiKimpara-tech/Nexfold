@@ -20,7 +20,7 @@ pub struct FileEntry {
     pub ext: String,
 }
 
-fn to_entry(path: &Path, meta: &std::fs::Metadata) -> FileEntry {
+pub(crate) fn to_entry(path: &Path, meta: &std::fs::Metadata) -> FileEntry {
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())

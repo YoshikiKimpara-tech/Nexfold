@@ -11,7 +11,13 @@ import { Sidebar } from "./components/sidebar/Sidebar";
 import { DndProvider } from "./dnd/DndProvider";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useOsDrop } from "./hooks/useOsDrop";
-import { onFileOpDone, onFileOpProgress, onFolderSizeProgress } from "./ipc/events";
+import {
+  onFileOpDone,
+  onFileOpProgress,
+  onFolderSizeProgress,
+  onSearchDone,
+  onSearchResult,
+} from "./ipc/events";
 import { ja } from "./i18n/ja";
 import { useDirectoryStore } from "./stores/directoryStore";
 import { useFavoritesStore } from "./stores/favoritesStore";
@@ -65,6 +71,8 @@ export default function App() {
         useDirectoryStore.getState().applySizeProgress(p.scanId, p.path, p.bytes, p.done),
       ),
       onFileOpProgress((p) => useFileOpsStore.getState().applyProgress(p)),
+      onSearchResult((p) => useDirectoryStore.getState().appendSearchResults(p.scanId, p.entries)),
+      onSearchDone((p) => useDirectoryStore.getState().finishSearch(p.scanId, p.truncated)),
       onFileOpDone((p) => {
         useFileOpsStore
           .getState()
