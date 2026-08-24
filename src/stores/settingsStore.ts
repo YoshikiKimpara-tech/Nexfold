@@ -18,6 +18,9 @@ export interface Settings {
   keymapOverrides: Record<string, string>;
   /** ネイティブ右クリックメニューから隠す項目(ラベル部分一致) */
   hiddenMenuItems: string[];
+  /** 空文字 = 既定フォント */
+  fontFamily: string;
+  fontSize: number;
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -32,6 +35,8 @@ const DEFAULT_SETTINGS: Settings = {
   ],
   keymapOverrides: {},
   hiddenMenuItems: ["クイック アクセスにピン留め"],
+  fontFamily: "",
+  fontSize: 13,
 };
 
 const store = new LazyStore("settings.json");
@@ -84,6 +89,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       columns: s.columns,
       keymapOverrides: s.keymapOverrides,
       hiddenMenuItems: s.hiddenMenuItems,
+      fontFamily: s.fontFamily,
+      fontSize: s.fontSize,
     });
   },
 }));

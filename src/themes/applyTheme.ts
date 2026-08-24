@@ -47,6 +47,20 @@ export async function loadUserThemes(): Promise<void> {
   }
 }
 
+/** フォント行の高さ: 既定13px→28px、文字サイズに合わせて広げる */
+export function rowHeightFor(fontSize: number): number {
+  return Math.max(28, fontSize + 15);
+}
+
+export function applyFont(fontFamily: string, fontSize: number) {
+  const root = document.documentElement.style;
+  if (fontFamily.trim()) root.setProperty("--font-family", fontFamily);
+  else root.removeProperty("--font-family");
+  root.setProperty("--font-size-base", `${fontSize}px`);
+  root.setProperty("--font-size-small", `${Math.max(10, fontSize - 2)}px`);
+  root.setProperty("--row-height", `${rowHeightFor(fontSize)}px`);
+}
+
 export function applyTheme(name: string) {
   const theme = available.find((t) => t.name === name) ?? BUILTIN_THEMES[0];
   const root = document.documentElement;

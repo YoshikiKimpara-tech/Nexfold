@@ -18,7 +18,7 @@ import { useFavoritesStore } from "./stores/favoritesStore";
 import { useFileOpsStore } from "./stores/fileOpsStore";
 import { useSettingsStore } from "./stores/settingsStore";
 import { useTabsStore } from "./stores/tabsStore";
-import { applyTheme, loadUserThemes } from "./themes/applyTheme";
+import { applyFont, applyTheme, loadUserThemes } from "./themes/applyTheme";
 import "./styles/variables.css";
 import "./styles/global.css";
 
@@ -52,7 +52,9 @@ export default function App() {
       void (async () => {
         await useSettingsStore.getState().load();
         await loadUserThemes();
-        applyTheme(useSettingsStore.getState().theme);
+        const s = useSettingsStore.getState();
+        applyTheme(s.theme);
+        applyFont(s.fontFamily, s.fontSize);
         await useFavoritesStore.getState().load();
         await useTabsStore.getState().load();
       })();

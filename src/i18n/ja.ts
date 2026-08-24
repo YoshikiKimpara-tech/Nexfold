@@ -133,6 +133,8 @@ export const ja = {
     openThemeFolder: "テーマフォルダを開く",
     reloadThemes: "再読込",
     columns: "表示する列",
+    font: "フォント",
+    fontPlaceholder: "既定 (Yu Gothic UI)",
     hiddenMenu: "右クリックで隠す項目",
     hiddenMenuHint: "部分一致・1行に1つ",
     open: "設定",

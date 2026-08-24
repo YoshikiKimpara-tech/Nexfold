@@ -2,7 +2,13 @@ import { openPath } from "@tauri-apps/plugin-opener";
 import { ja } from "../../i18n/ja";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useUiStore } from "../../stores/uiStore";
-import { applyTheme, availableThemes, loadUserThemes, userThemesDir } from "../../themes/applyTheme";
+import {
+  applyFont,
+  applyTheme,
+  availableThemes,
+  loadUserThemes,
+  userThemesDir,
+} from "../../themes/applyTheme";
 
 export function SettingsDialog() {
   const dialog = useUiStore((s) => s.dialog);
@@ -50,6 +56,39 @@ export function SettingsDialog() {
             >
               {ja.settings.reloadThemes}
             </button>
+          </div>
+        </div>
+
+        <div className="settings-row">
+          <span>{ja.settings.font}</span>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <input
+              style={{ width: 160 }}
+              placeholder={ja.settings.fontPlaceholder}
+              defaultValue={settings.fontFamily}
+              spellCheck={false}
+              onBlur={(e) => {
+                const fontFamily = e.target.value.trim();
+                settings.update({ fontFamily });
+                applyFont(fontFamily, settings.fontSize);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+              }}
+            />
+            <input
+              type="number"
+              min={10}
+              max={24}
+              style={{ width: 60 }}
+              value={settings.fontSize}
+              onChange={(e) => {
+                const fontSize = Math.max(10, Math.min(24, Number(e.target.value) || 13));
+                settings.update({ fontSize });
+                applyFont(settings.fontFamily, fontSize);
+              }}
+            />
+            <span className="settings-hint">px</span>
           </div>
         </div>
 

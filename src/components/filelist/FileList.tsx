@@ -1,7 +1,7 @@
 import { useDroppable } from "@dnd-kit/core";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import clsx from "clsx";
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   newFolderInActiveDir,
   openBatchRename,
@@ -14,6 +14,7 @@ import {
 import { ja } from "../../i18n/ja";
 import { showShellContextMenu, type ExtraMenuItem } from "../../ipc/commands";
 import { sortEntries, useDirectoryStore } from "../../stores/directoryStore";
+import { rowHeightFor } from "../../themes/applyTheme";
 import { useFavoritesStore } from "../../stores/favoritesStore";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
 import { useSettingsStore } from "../../stores/settingsStore";
@@ -27,8 +28,6 @@ interface Props {
   paneId: PaneId;
   tabId: string;
 }
-
-const ROW_HEIGHT = 28;
 
 export function FileList({ paneId, tabId }: Props) {
   const view = useDirectoryStore((s) => s.views[tabId]);
@@ -52,12 +51,17 @@ export function FileList({ paneId, tabId }: Props) {
     [view?.entries, view?.sortKey, view?.sortAsc, view?.sortKey === "size" ? view?.folderSizes : null],
   );
 
+  const fontSize = useSettingsStore((s) => s.fontSize);
+  const rowHeight = rowHeightFor(fontSize);
+
   const virtualizer = useVirtualizer({
     count: sorted.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
+    estimateSize: () => rowHeight,
     overscan: 12,
   });
+
+  useEffect(() => virtualizer.measure(), [rowHeight, virtualizer]);
 
   const handleRowClick = useCallback(
     (e: React.MouseEvent, index: number) => {
