@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { BatchRenameDialog } from "./components/dialogs/BatchRenameDialog";
+import { CleanupDialog } from "./components/dialogs/CleanupDialog";
 import { InputDialog } from "./components/dialogs/InputDialog";
 import { SettingsDialog } from "./components/dialogs/SettingsDialog";
 import { GlobalToolbar } from "./components/layout/GlobalToolbar";
@@ -97,6 +98,7 @@ export default function App() {
       <InputDialog />
       <BatchRenameDialog />
       <SettingsDialog />
+      <CleanupDialog />
     </DndProvider>
   );
 }

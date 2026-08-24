@@ -72,7 +72,7 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
 
       const folderSizeVisible = useSettingsStore
         .getState()
-        .columns.some((c) => c.key === "folderSize" && c.visible);
+        .columns.some((c) => c.key === "size" && c.visible);
       const dirs = entries.filter((e) => e.isDir).map((e) => e.path);
       const scanId = folderSizeVisible && dirs.length > 0 ? `scan-${scanSeq++}-${tabId}` : null;
 
@@ -157,14 +157,21 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
 
 const collator = new Intl.Collator("ja", { numeric: true, sensitivity: "base" });
 
-export function sortEntries(entries: FileEntry[], sortKey: SortKey, sortAsc: boolean): FileEntry[] {
+export function sortEntries(
+  entries: FileEntry[],
+  sortKey: SortKey,
+  sortAsc: boolean,
+  folderSizes?: Map<string, FolderSize>,
+): FileEntry[] {
   const dir = sortAsc ? 1 : -1;
+  const sizeOf = (e: FileEntry) =>
+    e.isDir ? (folderSizes?.get(e.path)?.bytes ?? 0) : e.size;
   return [...entries].sort((a, b) => {
     if (a.isDir !== b.isDir) return a.isDir ? -1 : 1; // フォルダ優先は常に固定
     let cmp = 0;
     switch (sortKey) {
       case "size":
-        cmp = a.size - b.size;
+        cmp = sizeOf(a) - sizeOf(b);
         break;
       case "ext":
         cmp = collator.compare(a.ext, b.ext);

@@ -1,6 +1,7 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
+import { openPath } from "@tauri-apps/plugin-opener";
 import clsx from "clsx";
-import { HardDrive, Pin, Usb, X } from "lucide-react";
+import { FileText, HardDrive, Pin, Usb, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { listDrives } from "../../ipc/commands";
 import { ja } from "../../i18n/ja";
@@ -16,14 +17,16 @@ function openInActivePane(path: string) {
 
 function FavoriteItem({ favorite }: { favorite: Favorite }) {
   const unpin = useFavoritesStore((s) => s.unpin);
+  const isFile = favorite.isDir === false;
   const drop = useDroppable({
     id: `fav:${favorite.path}`,
     data: { type: "fav", dir: favorite.path },
+    disabled: isFile, // ファイルの中へはドロップできない
   });
   // お気に入り自体をドラッグしてペイン/タブへ「表示」できる
   const drag = useDraggable({
     id: `fav-drag:${favorite.path}`,
-    data: { kind: "favorite", path: favorite.path },
+    data: { kind: "favorite", path: favorite.path, isDir: !isFile },
   });
   return (
     <button
@@ -34,9 +37,13 @@ function FavoriteItem({ favorite }: { favorite: Favorite }) {
       {...drag.listeners}
       className={clsx("sidebar-item", { "drop-target": drop.isOver })}
       title={favorite.path}
-      onClick={() => openInActivePane(favorite.path)}
+      onClick={() => (isFile ? void openPath(favorite.path) : openInActivePane(favorite.path))}
     >
-      <Pin size={14} color="var(--color-accent)" />
+      {isFile ? (
+        <FileText size={14} color="var(--color-accent)" />
+      ) : (
+        <Pin size={14} color="var(--color-accent)" />
+      )}
       <span className="label">{favorite.name}</span>
       <span
         className="icon-button"

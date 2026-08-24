@@ -12,7 +12,6 @@ const SORTABLE: Record<string, SortKey | undefined> = {
   size: "size",
   ext: "ext",
   modified: "modified",
-  folderSize: undefined, // フォルダサイズは漸進計算のためソート対象外
 };
 
 export function ColumnHeader({ tabId }: Props) {

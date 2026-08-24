@@ -1,3 +1,4 @@
+pub mod cleanup;
 pub mod drives;
 pub mod folder_size;
 pub mod fs_list;

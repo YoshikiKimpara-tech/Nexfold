@@ -40,9 +40,9 @@ function columnValue(
 ): string {
   switch (key) {
     case "size":
-      return entry.isDir ? "" : formatBytes(entry.size);
-    case "folderSize":
-      if (!entry.isDir || !folderSize) return "";
+      // ファイルは自身のサイズ、フォルダはバックグラウンド計算した合計
+      if (!entry.isDir) return formatBytes(entry.size);
+      if (!folderSize) return "";
       return folderSize.done ? formatBytes(folderSize.bytes) : `${formatBytes(folderSize.bytes)}…`;
     case "ext":
       return entry.isDir ? ja.list.folderType : entry.ext;
@@ -104,7 +104,7 @@ export const FileRow = memo(function FileRow({
         .map((c) => (
           <div
             key={c.key}
-            className={clsx("col", { num: c.key === "size" || c.key === "folderSize" })}
+            className={clsx("col", { num: c.key === "size" })}
             style={{ width: c.width }}
           >
             {columnValue(entry, c.key, folderSize)}

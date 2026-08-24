@@ -23,7 +23,7 @@ import { useUiStore } from "../stores/uiStore";
 
 export type DragData =
   | { kind: "file"; path: string; tabId: string }
-  | { kind: "favorite"; path: string };
+  | { kind: "favorite"; path: string; isDir: boolean };
 
 export interface DropData {
   type: "list" | "dir" | "tab" | "tabbar" | "fav";
@@ -87,7 +87,7 @@ export function DndProvider({ children }: { children: ReactNode }) {
     if (!data) return;
     const ui = useUiStore.getState();
     if (data.kind === "favorite") {
-      ui.setDrag({ kind: "favorite", paths: [data.path] });
+      ui.setDrag({ kind: "favorite", paths: [data.path], favoriteIsDir: data.isDir });
     } else {
       const dir = useDirectoryStore.getState();
       const view = dir.views[data.tabId];
@@ -120,6 +120,11 @@ export function DndProvider({ children }: { children: ReactNode }) {
     // お気に入りのドラッグ = そのフォルダをドロップ先ペイン/タブに表示
     if (current.kind === "favorite") {
       const path = current.paths[0];
+      if (current.favoriteIsDir === false) {
+        // ファイルのお気に入りはどこに落としても直接開く
+        import("@tauri-apps/plugin-opener").then((m) => void m.openPath(path));
+        return;
+      }
       if (over.type === "list" && over.paneId) {
         tabs.navigate(over.paneId, path);
       } else if (over.type === "tab" && over.paneId && over.tabId) {

@@ -139,8 +139,8 @@ export function revealInExplorer(path: string) {
   void revealItemInDir(path);
 }
 
-export function togglePin(path: string) {
+export function togglePin(path: string, isDir: boolean) {
   const fav = useFavoritesStore.getState();
   if (fav.isPinned(path)) fav.unpin(path);
-  else fav.pin(path);
+  else fav.pin(path, isDir);
 }

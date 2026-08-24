@@ -24,7 +24,6 @@ export const ja = {
     size: "サイズ",
     ext: "種類",
     modified: "更新日時",
-    folderSize: "フォルダサイズ",
   },
   list: {
     empty: "このフォルダは空です",
@@ -96,6 +95,31 @@ export const ja = {
   tabs: {
     newTab: "新しいタブ",
     close: "タブを閉じる",
+  },
+  cleanup: {
+    title: "クリーンアップ",
+    open: "クリーンアップ",
+    system: "システム",
+    scanning: "スキャン中...",
+    userTemp: "一時ファイル (ユーザー)",
+    windowsTemp: "一時ファイル (Windows)",
+    recycleBin: "ごみ箱",
+    itemsOf: (n: number, size: string) => `${n} 個 / ${size}`,
+    runSystem: "選択した項目を削除",
+    confirmSystem: (size: string) =>
+      `選択した項目を削除しますか?\n約 ${size} が解放されます。\nこの操作はごみ箱を経由せず、元に戻せません(使用中のファイルはスキップされます)。`,
+    folderScan: "フォルダのジャンク検出",
+    folderScanHint: (dir: string) => `対象: ${dir}`,
+    scanButton: "スキャン",
+    noJunk: "ジャンクは見つかりませんでした",
+    junkFound: (n: number, size: string) => `${n} 件検出 / 合計 ${size}`,
+    permanent: "ごみ箱を使わず完全削除する",
+    deleteSelected: "選択した項目を削除",
+    confirmJunk: (n: number, size: string, permanent: boolean) =>
+      `${n} 件 (約 ${size}) を削除しますか?${permanent ? "\n完全に削除され、元に戻せません。" : "\nごみ箱へ移動します。"}`,
+    result: (freed: string, deleted: number, failed: number) =>
+      `${freed} を解放しました (${deleted} 件削除${failed > 0 ? ` / ${failed} 件スキップ` : ""})`,
+    close: "閉じる",
   },
   dnd: {
     show: "表示",

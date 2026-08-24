@@ -19,12 +19,15 @@ export type DialogState =
     }
   | { kind: "batchRename"; tabId: string }
   | { kind: "settings" }
+  | { kind: "cleanup" }
   | null;
 
 export interface DragState {
   kind: "file" | "favorite";
   paths: string[];
   sourceTabId?: string;
+  /** kind=favorite のとき: フォルダかどうか(false=ファイル) */
+  favoriteIsDir?: boolean;
 }
 
 interface UiState {

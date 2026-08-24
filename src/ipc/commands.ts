@@ -45,6 +45,36 @@ export interface UserThemesResult {
 
 export const readUserThemes = () => invoke<UserThemesResult>("read_user_themes");
 
+export interface CleanupCategory {
+  id: string;
+  path: string | null;
+  bytes: number;
+  count: number;
+}
+
+export interface JunkItem {
+  path: string;
+  bytes: number;
+  kind: string;
+  isDir: boolean;
+}
+
+export interface DeleteReport {
+  freedBytes: number;
+  deleted: number;
+  failed: number;
+}
+
+export const scanCleanup = () => invoke<CleanupCategory[]>("scan_cleanup");
+
+export const runCleanup = (categories: string[]) =>
+  invoke<DeleteReport>("run_cleanup", { categories });
+
+export const scanJunk = (dir: string) => invoke<JunkItem[]>("scan_junk", { dir });
+
+export const deleteJunk = (paths: string[], permanent: boolean) =>
+  invoke<DeleteReport>("delete_junk", { paths, permanent });
+
 export interface ExtraMenuItem {
   id: string;
   label: string;

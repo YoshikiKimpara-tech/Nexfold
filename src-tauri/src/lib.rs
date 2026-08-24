@@ -2,7 +2,9 @@ mod commands;
 mod error;
 mod state;
 
-use commands::{drives, folder_size, fs_list, fs_ops, icons, rename_batch, shell_menu, themes};
+use commands::{
+    cleanup, drives, folder_size, fs_list, fs_ops, icons, rename_batch, shell_menu, themes,
+};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -30,6 +32,10 @@ pub fn run() {
             icons::get_file_icon,
             themes::read_user_themes,
             shell_menu::show_shell_context_menu,
+            cleanup::scan_cleanup,
+            cleanup::run_cleanup,
+            cleanup::scan_junk,
+            cleanup::delete_junk,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

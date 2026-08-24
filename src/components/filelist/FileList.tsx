@@ -46,8 +46,10 @@ export function FileList({ paneId, tabId }: Props) {
   });
 
   const sorted = useMemo(
-    () => (view ? sortEntries(view.entries, view.sortKey, view.sortAsc) : []),
-    [view?.entries, view?.sortKey, view?.sortAsc],
+    () =>
+      view ? sortEntries(view.entries, view.sortKey, view.sortAsc, view.folderSizes) : [],
+    // フォルダサイズ順は計算の進行に合わせて並び替える(size以外では再ソート不要)
+    [view?.entries, view?.sortKey, view?.sortAsc, view?.sortKey === "size" ? view?.folderSizes : null],
   );
 
   const virtualizer = useVirtualizer({
@@ -111,6 +113,9 @@ export function FileList({ paneId, tabId }: Props) {
         if (isDual) {
           extras.push({ id: "openOtherPane", label: ja.contextMenu.openInOtherPane });
         }
+      }
+      if (!multi) {
+        // ファイルもピン留め可能(サイドバーからクリックで直接開ける)
         extras.push({
           id: pinned ? "unpin" : "pin",
           label: pinned ? ja.contextMenu.unpinFromFavorites : ja.contextMenu.pinToFavorites,
@@ -131,7 +136,7 @@ export function FileList({ paneId, tabId }: Props) {
               break;
             case "pin":
             case "unpin":
-              togglePin(entry.path);
+              togglePin(entry.path, entry.isDir);
               break;
             case "batchRename":
               openBatchRename();

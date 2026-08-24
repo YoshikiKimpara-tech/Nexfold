@@ -1,4 +1,4 @@
-import { Columns2, Eye, EyeOff, Moon, PanelLeft, Settings, Square, Sun } from "lucide-react";
+import { Columns2, Eraser, Eye, EyeOff, Moon, PanelLeft, Settings, Square, Sun } from "lucide-react";
 import { ja } from "../../i18n/ja";
 import { useDirectoryStore } from "../../stores/directoryStore";
 import { useSettingsStore } from "../../stores/settingsStore";
@@ -43,6 +43,13 @@ export function GlobalToolbar() {
         }}
       >
         {settings.showHidden ? <Eye size={16} /> : <EyeOff size={16} />}
+      </button>
+      <button
+        className="icon-button"
+        title={ja.cleanup.open}
+        onClick={() => useUiStore.getState().openDialog({ kind: "cleanup" })}
+      >
+        <Eraser size={16} />
       </button>
       <span className="spacer" />
       <button
