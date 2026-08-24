@@ -2,12 +2,15 @@ import { confirm } from "@tauri-apps/plugin-dialog";
 import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { ja } from "../i18n/ja";
 import {
+  clearClipboard,
   copyItems,
   createFolder,
   deleteToTrash,
   existsConflicts,
+  getClipboardFiles,
   moveItems,
   renameItem,
+  setClipboardFiles,
 } from "../ipc/commands";
 import { useDirectoryStore } from "../stores/directoryStore";
 import { useFavoritesStore } from "../stores/favoritesStore";
@@ -56,16 +59,24 @@ export async function transferItems(sources: string[], destDir: string, mode: "c
 export function copySelection(mode: "copy" | "cut") {
   const { view } = activeContext();
   if (view && view.selection.size > 0) {
-    useFileOpsStore.getState().setClipboard({ paths: [...view.selection], mode });
+    const paths = [...view.selection];
+    // Windowsクリップボードへ書き込む(エクスプローラーへの貼り付けも可能)
+    void setClipboardFiles(paths, mode === "cut");
+    useFileOpsStore.getState().setClipboard({ paths, mode });
   }
 }
 
 export async function pasteIntoActiveDir() {
   const { view } = activeContext();
-  const clipboard = useFileOpsStore.getState().clipboard;
-  if (!view || !clipboard || clipboard.paths.length === 0) return;
-  await transferItems(clipboard.paths, view.path, clipboard.mode === "cut" ? "move" : "copy");
-  if (clipboard.mode === "cut") useFileOpsStore.getState().setClipboard(null);
+  if (!view) return;
+  // Windowsクリップボードから読む(エクスプローラーでコピーしたものも貼り付け可能)
+  const clip = await getClipboardFiles().catch(() => null);
+  if (!clip || clip.paths.length === 0) return;
+  await transferItems(clip.paths, view.path, clip.cut ? "move" : "copy");
+  if (clip.cut) {
+    void clearClipboard();
+    useFileOpsStore.getState().setClipboard(null);
+  }
 }
 
 export async function deleteSelection() {

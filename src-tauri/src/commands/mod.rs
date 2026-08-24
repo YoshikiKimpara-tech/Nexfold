@@ -1,4 +1,5 @@
 pub mod cleanup;
+pub mod clipboard;
 pub mod drives;
 pub mod fonts;
 pub mod folder_size;

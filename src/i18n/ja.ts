@@ -148,6 +148,10 @@ export const ja = {
   dnd: {
     show: "表示",
     toGroup: "グループへ移動",
+    copyHere: "コピー",
+    copyTitle: "フォルダのコピー",
+    confirmTabCopy: (name: string, dest: string) =>
+      `「${name}」を以下にコピーしますか?\n${dest}`,
     openAsTab: "タブで開く",
     items: "項目",
   },

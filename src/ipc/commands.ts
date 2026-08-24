@@ -56,6 +56,19 @@ export const cancelSearch = (scanId: string) => invoke<void>("cancel_search", { 
 
 export const listFonts = () => invoke<string[]>("list_fonts");
 
+export interface ClipboardFiles {
+  paths: string[];
+  cut: boolean;
+}
+
+/** Windowsクリップボードへファイルをコピー/切り取り(エクスプローラーと互換) */
+export const setClipboardFiles = (paths: string[], cut: boolean) =>
+  invoke<void>("set_clipboard_files", { paths, cut });
+
+export const getClipboardFiles = () => invoke<ClipboardFiles | null>("get_clipboard_files");
+
+export const clearClipboard = () => invoke<void>("clear_clipboard");
+
 export interface CleanupCategory {
   id: string;
   path: string | null;

@@ -15,10 +15,12 @@ import {
 import { getEventCoordinates } from "@dnd-kit/utilities";
 import { Copy, ExternalLink, FolderOpen, MoveRight } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
+import { confirm } from "@tauri-apps/plugin-dialog";
 import { transferItems } from "../actions/fileActions";
 import { ja } from "../i18n/ja";
 import { useDirectoryStore } from "../stores/directoryStore";
 import { useFavoritesStore } from "../stores/favoritesStore";
+import { useFileOpsStore } from "../stores/fileOpsStore";
 import { useTabsStore, type PaneId } from "../stores/tabsStore";
 import { useUiStore } from "../stores/uiStore";
 
@@ -129,10 +131,29 @@ export function DndProvider({ children }: { children: ReactNode }) {
     if (!current || !over) return;
     const tabs = useTabsStore.getState();
 
-    // タブのドラッグ = 並び替え / ペイン間移動
+    // タブのドラッグ = 並び替え / ペイン間移動 / リストへ落とすとフォルダコピー
     if (current.kind === "tab") {
       if (!current.tabId || !current.tabPaneId) return;
       const fromPane = current.tabPaneId as PaneId;
+      // ファイルリストやフォルダ行への「タブのフォルダをコピー」(確認付き)
+      if ((over.type === "list" || over.type === "dir" || over.type === "fav") && over.dir) {
+        const tab = tabs.panes[fromPane].tabs.find((t) => t.id === current.tabId);
+        if (!tab) return;
+        const src = tab.path.replace(/[\\/]+$/, "");
+        if (/^[A-Za-z]:$/.test(src)) return; // ドライブ全体のコピーは不可
+        const destDir = over.dir;
+        if (destDir === src || destDir.startsWith(src + "\\")) return; // 自分の中へは不可
+        void (async () => {
+          const ok = await confirm(
+            ja.dnd.confirmTabCopy(src.split("\\").pop() ?? src, destDir),
+            { title: ja.dnd.copyTitle },
+          );
+          if (ok) await transferItems([src], destDir, "copy");
+        })().catch((err) => {
+          useFileOpsStore.getState().finishOp("", ja.fileOp.error(String(err)));
+        });
+        return;
+      }
       if (over.type === "tab" && over.paneId && over.tabId) {
         if (over.tabId === current.tabId) return;
         const toIndex = tabs.panes[over.paneId].tabs.findIndex((t) => t.id === over.tabId);
@@ -192,10 +213,12 @@ export function DndProvider({ children }: { children: ReactNode }) {
   const badge = () => {
     if (!drag) return null;
     if (drag.kind === "tab") {
+      const copyTarget = overType === "list" || overType === "dir" || overType === "fav";
       return (
         <>
-          <ExternalLink size={13} />
+          {copyTarget ? <Copy size={13} /> : <ExternalLink size={13} />}
           {drag.label}
+          {copyTarget ? ` を${ja.dnd.copyHere}` : ""}
         </>
       );
     }

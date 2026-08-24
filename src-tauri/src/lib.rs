@@ -3,8 +3,8 @@ mod error;
 mod state;
 
 use commands::{
-    cleanup, drives, folder_size, fonts, fs_list, fs_ops, icons, rename_batch, search, shell_menu,
-    themes,
+    cleanup, clipboard, drives, folder_size, fonts, fs_list, fs_ops, icons, rename_batch, search,
+    shell_menu, themes,
 };
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -41,6 +41,9 @@ pub fn run() {
             search::start_search,
             search::cancel_search,
             fonts::list_fonts,
+            clipboard::set_clipboard_files,
+            clipboard::get_clipboard_files,
+            clipboard::clear_clipboard,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

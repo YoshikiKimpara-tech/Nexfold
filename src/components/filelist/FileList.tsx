@@ -7,7 +7,6 @@ import {
   openEntry,
   openInNewTab,
   openInOtherPane,
-  pasteIntoActiveDir,
   togglePin,
 } from "../../actions/fileActions";
 import { ja } from "../../i18n/ja";
@@ -19,7 +18,6 @@ import {
 import { sortEntries, useDirectoryStore } from "../../stores/directoryStore";
 import { rowHeightFor } from "../../themes/applyTheme";
 import { useFavoritesStore } from "../../stores/favoritesStore";
-import { useFileOpsStore } from "../../stores/fileOpsStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useTabsStore, type PaneId } from "../../stores/tabsStore";
 import { useUiStore } from "../../stores/uiStore";
@@ -161,19 +159,11 @@ export function FileList({ paneId, tabId }: Props) {
       setActivePane(paneId);
       const current = useDirectoryStore.getState().views[tabId];
       if (!current || current.searchQuery != null) return; // 検索結果には背景メニューなし
-      const hasClipboard = (useFileOpsStore.getState().clipboard?.paths.length ?? 0) > 0;
-      const extras: ExtraMenuItem[] = hasClipboard
-        ? [{ id: "appPaste", label: `${ja.contextMenu.paste} (Ctrl+V)` }]
-        : [];
-      void showShellBackgroundMenu(
-        current.path,
-        extras,
-        useSettingsStore.getState().hiddenMenuItems,
-      )
-        .then((action) => {
+      // 貼り付けはネイティブ項目がWindowsクリップボード(アプリのコピーも書き込む)で動く
+      void showShellBackgroundMenu(current.path, [], useSettingsStore.getState().hiddenMenuItems)
+        .then(() => {
           // 新規作成・貼り付け等の結果を反映
           setTimeout(() => useDirectoryStore.getState().reloadByPath(current.path), 800);
-          if (action === "appPaste") void pasteIntoActiveDir();
         })
         .catch(() => {});
     },
