@@ -1,5 +1,5 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import { downloadDir, pictureDir } from "@tauri-apps/api/path";
+import { desktopDir, downloadDir, pictureDir } from "@tauri-apps/api/path";
 import { openPath } from "@tauri-apps/plugin-opener";
 import clsx from "clsx";
 import {
@@ -10,6 +10,7 @@ import {
   Folder,
   HardDrive,
   Image,
+  Monitor,
   Pin,
   Usb,
   X,
@@ -162,6 +163,9 @@ function DriveItem({ drive }: { drive: DriveInfo }) {
         <div className="drive-gauge">
           <div style={{ width: `${Math.round(used * 100)}%` }} />
         </div>
+        <div className="drive-free">
+          {ja.sidebar.freeOf(formatBytes(drive.freeBytes), formatBytes(drive.totalBytes))}
+        </div>
       </span>
     </button>
   );
@@ -173,14 +177,16 @@ export function Sidebar() {
   const collapsed = useFavoritesStore((s) => s.collapsed);
   const toggleCollapsed = useFavoritesStore((s) => s.toggleCollapsed);
   const [drives, setDrives] = useState<DriveInfo[]>([]);
-  const [systemDirs, setSystemDirs] = useState<{ downloads: string; pictures: string } | null>(
-    null,
-  );
+  const [systemDirs, setSystemDirs] = useState<{
+    desktop: string;
+    downloads: string;
+    pictures: string;
+  } | null>(null);
 
   useEffect(() => {
     void listDrives().then(setDrives).catch(() => setDrives([]));
-    void Promise.all([downloadDir(), pictureDir()])
-      .then(([downloads, pictures]) => setSystemDirs({ downloads, pictures }))
+    void Promise.all([desktopDir(), downloadDir(), pictureDir()])
+      .then(([desktop, downloads, pictures]) => setSystemDirs({ desktop, downloads, pictures }))
       .catch(() => setSystemDirs(null));
   }, []);
 
@@ -188,6 +194,11 @@ export function Sidebar() {
     <div className="sidebar">
       {systemDirs && (
         <>
+          <SystemFolderItem
+            path={systemDirs.desktop}
+            label={ja.sidebar.desktop}
+            icon={<Monitor size={14} color="var(--color-text-muted)" />}
+          />
           <SystemFolderItem
             path={systemDirs.downloads}
             label={ja.sidebar.downloads}

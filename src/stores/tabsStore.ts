@@ -26,6 +26,7 @@ interface TabsState {
   openTab: (paneId: PaneId, path: string) => void;
   closeTab: (paneId: PaneId, tabId: string) => void;
   activateTab: (paneId: PaneId, tabId: string) => void;
+  moveTab: (fromPane: PaneId, tabId: string, toPane: PaneId, toIndex: number) => void;
   navigate: (paneId: PaneId, path: string) => void;
   goBack: (paneId: PaneId) => void;
   goForward: (paneId: PaneId) => void;
@@ -168,6 +169,41 @@ export const useTabsStore = create<TabsState>((set, get) => {
         panes: { ...s.panes, [paneId]: { ...s.panes[paneId], activeTabId: tabId } },
         activePaneId: paneId,
       }));
+      persist(get());
+    },
+
+    moveTab: (fromPane, tabId, toPane, toIndex) => {
+      const s = get();
+      const from = s.panes[fromPane];
+      const tab = from.tabs.find((t) => t.id === tabId);
+      if (!tab) return;
+
+      if (fromPane === toPane) {
+        // 同一ペイン内の並び替え
+        const tabs = from.tabs.filter((t) => t.id !== tabId);
+        const idx = Math.min(Math.max(toIndex, 0), tabs.length);
+        tabs.splice(idx, 0, tab);
+        set({ panes: { ...s.panes, [fromPane]: { ...from, tabs } } });
+      } else {
+        if (from.tabs.length <= 1) return; // 最後の1枚は移動させない
+        const to = s.panes[toPane];
+        const removedIdx = from.tabs.findIndex((t) => t.id === tabId);
+        const fromTabs = from.tabs.filter((t) => t.id !== tabId);
+        const fromActive =
+          from.activeTabId === tabId
+            ? fromTabs[Math.min(removedIdx, fromTabs.length - 1)].id
+            : from.activeTabId;
+        const toTabs = [...to.tabs];
+        toTabs.splice(Math.min(Math.max(toIndex, 0), toTabs.length), 0, tab);
+        set({
+          panes: {
+            ...s.panes,
+            [fromPane]: { ...from, tabs: fromTabs, activeTabId: fromActive },
+            [toPane]: { ...to, tabs: toTabs, activeTabId: tab.id },
+          },
+          activePaneId: toPane,
+        });
+      }
       persist(get());
     },
 

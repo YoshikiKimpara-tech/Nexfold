@@ -1,4 +1,4 @@
-import { useDroppable } from "@dnd-kit/core";
+import { useDraggable, useDroppable } from "@dnd-kit/core";
 import clsx from "clsx";
 import { Plus, X } from "lucide-react";
 import { ja } from "../../i18n/ja";
@@ -30,10 +30,19 @@ function TabItem({
     id: `tab:${tab.id}`,
     data: { type: "tab", dir: tab.path, paneId, tabId: tab.id },
   });
+  // タブ自体のドラッグ(並び替え・ペイン間移動)
+  const drag = useDraggable({
+    id: `tabdrag:${tab.id}`,
+    data: { kind: "tab", tabId: tab.id, paneId, label: tabTitle(tab.path) },
+  });
 
   return (
     <div
-      ref={drop.setNodeRef}
+      ref={(el) => {
+        drop.setNodeRef(el);
+        drag.setNodeRef(el);
+      }}
+      {...drag.listeners}
       className={clsx("tab", { active, "drop-target": drop.isOver })}
       onClick={() => activateTab(paneId, tab.id)}
       onAuxClick={(e) => {

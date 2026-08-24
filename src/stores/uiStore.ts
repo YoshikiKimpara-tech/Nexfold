@@ -24,11 +24,15 @@ export type DialogState =
   | null;
 
 export interface DragState {
-  kind: "file" | "favorite";
+  kind: "file" | "favorite" | "tab";
   paths: string[];
   sourceTabId?: string;
   /** kind=favorite のとき: フォルダかどうか(false=ファイル) */
   favoriteIsDir?: boolean;
+  /** kind=tab のとき */
+  tabId?: string;
+  tabPaneId?: string;
+  label?: string;
 }
 
 interface UiState {

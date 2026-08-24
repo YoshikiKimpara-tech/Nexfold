@@ -23,7 +23,8 @@ import { useUiStore } from "../stores/uiStore";
 
 export type DragData =
   | { kind: "file"; path: string; tabId: string }
-  | { kind: "favorite"; path: string; isDir: boolean };
+  | { kind: "favorite"; path: string; isDir: boolean }
+  | { kind: "tab"; tabId: string; paneId: PaneId; label: string };
 
 export interface DropData {
   type: "list" | "dir" | "tab" | "tabbar" | "fav";
@@ -86,7 +87,15 @@ export function DndProvider({ children }: { children: ReactNode }) {
     const data = e.active.data.current as DragData | undefined;
     if (!data) return;
     const ui = useUiStore.getState();
-    if (data.kind === "favorite") {
+    if (data.kind === "tab") {
+      ui.setDrag({
+        kind: "tab",
+        paths: [],
+        tabId: data.tabId,
+        tabPaneId: data.paneId,
+        label: data.label,
+      });
+    } else if (data.kind === "favorite") {
       ui.setDrag({ kind: "favorite", paths: [data.path], favoriteIsDir: data.isDir });
     } else {
       const dir = useDirectoryStore.getState();
@@ -116,6 +125,20 @@ export function DndProvider({ children }: { children: ReactNode }) {
     const over = e.over?.data.current as DropData | undefined;
     if (!current || !over) return;
     const tabs = useTabsStore.getState();
+
+    // タブのドラッグ = 並び替え / ペイン間移動
+    if (current.kind === "tab") {
+      if (!current.tabId || !current.tabPaneId) return;
+      const fromPane = current.tabPaneId as PaneId;
+      if (over.type === "tab" && over.paneId && over.tabId) {
+        if (over.tabId === current.tabId) return;
+        const toIndex = tabs.panes[over.paneId].tabs.findIndex((t) => t.id === over.tabId);
+        tabs.moveTab(fromPane, current.tabId, over.paneId, toIndex);
+      } else if (over.type === "tabbar" && over.paneId) {
+        tabs.moveTab(fromPane, current.tabId, over.paneId, tabs.panes[over.paneId].tabs.length);
+      }
+      return;
+    }
 
     // お気に入りのドラッグ = そのフォルダをドロップ先ペイン/タブに表示
     if (current.kind === "favorite") {
@@ -160,6 +183,14 @@ export function DndProvider({ children }: { children: ReactNode }) {
 
   const badge = () => {
     if (!drag) return null;
+    if (drag.kind === "tab") {
+      return (
+        <>
+          <ExternalLink size={13} />
+          {drag.label}
+        </>
+      );
+    }
     if (drag.kind === "favorite") {
       return (
         <>

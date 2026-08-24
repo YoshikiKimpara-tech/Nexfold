@@ -684,6 +684,24 @@ input:focus {
   background: var(--color-bg-hover);
 }
 
+.dialog.settings {
+  width: 640px;
+  max-height: 88vh;
+  overflow-y: auto;
+  gap: 16px;
+  padding: 24px;
+}
+
+.dialog.settings .settings-textarea {
+  width: 320px;
+}
+
+.drive-free {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
 /* ---------- Batch rename ---------- */
 .dialog.batch-rename {
   width: 640px;

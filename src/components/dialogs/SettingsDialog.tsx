@@ -37,7 +37,7 @@ export function SettingsDialog() {
 
   return (
     <div className="dialog-backdrop" onMouseDown={closeDialog}>
-      <div className="dialog" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="dialog settings" onMouseDown={(e) => e.stopPropagation()}>
         <div className="dialog-title">{ja.settings.title}</div>
 
         <div className="settings-row">

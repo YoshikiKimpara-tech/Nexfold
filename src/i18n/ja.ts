@@ -13,6 +13,7 @@ export const ja = {
     toggleSidebar: "サイドバー表示切替",
   },
   sidebar: {
+    desktop: "デスクトップ",
     downloads: "ダウンロード",
     pictures: "ピクチャ",
     favorites: "お気に入り",

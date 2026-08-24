@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ArrowUp, RotateCw, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ja } from "../../i18n/ja";
 import { useDirectoryStore } from "../../stores/directoryStore";
@@ -11,7 +11,7 @@ interface Props {
 export function PathBar({ paneId }: Props) {
   const pane = useTabsStore((s) => s.panes[paneId]);
   const tab = pane.tabs.find((t) => t.id === pane.activeTabId) ?? pane.tabs[0];
-  const { navigate, goBack, goForward, goUp, refresh } = useTabsStore.getState();
+  const { navigate, goBack, goForward, goUp } = useTabsStore.getState();
   const searchQuery = useDirectoryStore((s) => s.views[tab.id]?.searchQuery ?? null);
 
   const [input, setInput] = useState(tab.path);
@@ -40,9 +40,6 @@ export function PathBar({ paneId }: Props) {
       </button>
       <button className="icon-button" title={ja.toolbar.up} onClick={() => goUp(paneId)}>
         <ArrowUp size={16} />
-      </button>
-      <button className="icon-button" title={ja.toolbar.refresh} onClick={() => refresh(paneId)}>
-        <RotateCw size={15} />
       </button>
       <input
         value={input}
