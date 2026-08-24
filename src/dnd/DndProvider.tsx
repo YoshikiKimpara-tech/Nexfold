@@ -18,6 +18,7 @@ import { useEffect, type ReactNode } from "react";
 import { transferItems } from "../actions/fileActions";
 import { ja } from "../i18n/ja";
 import { useDirectoryStore } from "../stores/directoryStore";
+import { useFavoritesStore } from "../stores/favoritesStore";
 import { useTabsStore, type PaneId } from "../stores/tabsStore";
 import { useUiStore } from "../stores/uiStore";
 
@@ -27,10 +28,12 @@ export type DragData =
   | { kind: "tab"; tabId: string; paneId: PaneId; label: string };
 
 export interface DropData {
-  type: "list" | "dir" | "tab" | "tabbar" | "fav";
+  type: "list" | "dir" | "tab" | "tabbar" | "fav" | "group";
   dir?: string;
   paneId?: PaneId;
   tabId?: string;
+  /** type=group: 移動先グループ名 (null=グループなしへ) */
+  group?: string | null;
 }
 
 function parentDir(p: string): string {
@@ -55,7 +58,7 @@ const collisionDetection: CollisionDetection = (args) => {
   const pool = within.length ? within : rectIntersection(args);
   const specific = pool.filter((c) => {
     const t = (c.data?.droppableContainer?.data?.current as DropData | undefined)?.type;
-    return t === "dir" || t === "tab" || t === "fav";
+    return t === "dir" || t === "tab" || t === "fav" || t === "group";
   });
   return specific.length ? specific : pool;
 };
@@ -143,6 +146,11 @@ export function DndProvider({ children }: { children: ReactNode }) {
     // お気に入りのドラッグ = そのフォルダをドロップ先ペイン/タブに表示
     if (current.kind === "favorite") {
       const path = current.paths[0];
+      // グループヘッダーへのドロップ = グループ移動
+      if (over.type === "group") {
+        useFavoritesStore.getState().setGroup(path, over.group ?? null);
+        return;
+      }
       if (current.favoriteIsDir === false) {
         // ファイルのお気に入りはどこに落としても直接開く
         import("@tauri-apps/plugin-opener").then((m) => void m.openPath(path));
@@ -195,7 +203,7 @@ export function DndProvider({ children }: { children: ReactNode }) {
       return (
         <>
           <FolderOpen size={13} />
-          {ja.dnd.show}
+          {overType === "group" ? ja.dnd.toGroup : ja.dnd.show}
         </>
       );
     }

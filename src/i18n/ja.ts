@@ -147,6 +147,7 @@ export const ja = {
   },
   dnd: {
     show: "表示",
+    toGroup: "グループへ移動",
     openAsTab: "タブで開く",
     items: "項目",
   },
