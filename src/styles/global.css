@@ -78,6 +78,27 @@ input:focus {
   display: flex;
   flex: 1;
   min-width: 0;
+  position: relative;
+}
+
+/* 背景画像は左右ペインをまたいで1枚だけ敷く。行のホバー/選択色は不透明で視認性を確保 */
+.app-main::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--bg-image);
+  background-size: cover;
+  background-position: center;
+  opacity: var(--bg-image-opacity);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.app-main > * {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
 }
 
 /* ---------- Global toolbar ---------- */
@@ -391,7 +412,7 @@ input:focus {
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  background: var(--color-bg);
+  background: transparent;
 }
 
 .file-list-header {
@@ -423,27 +444,6 @@ input:focus {
   position: relative;
 }
 
-/* 背景画像はリスト領域に薄く敷く。行のホバー/選択色は不透明で視認性を確保 */
-.file-list::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: var(--bg-image);
-  background-size: cover;
-  background-position: center;
-  opacity: var(--bg-image-opacity);
-  pointer-events: none;
-  z-index: 0;
-}
-
-.file-list {
-  position: relative;
-}
-
-.file-list > * {
-  position: relative;
-  z-index: 1;
-}
 
 .file-row {
   display: flex;
