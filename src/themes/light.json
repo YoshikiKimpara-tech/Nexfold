@@ -1,0 +1,18 @@
+{
+  "name": "light",
+  "type": "light",
+  "colors": {
+    "bg": "#ffffff",
+    "bg-secondary": "#f3f3f3",
+    "bg-tertiary": "#ececec",
+    "bg-hover": "#e8e8e8",
+    "bg-selected": "#cce5ff",
+    "bg-selected-inactive": "#e4e6f1",
+    "text": "#1f1f1f",
+    "text-muted": "#717171",
+    "accent": "#0067c0",
+    "border": "#d4d4d4",
+    "danger": "#c42b1c",
+    "drop-target": "rgba(0, 103, 192, 0.12)"
+  }
+}

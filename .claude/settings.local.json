@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(sed -i 's|<title>.*</title>|<title>CustomExplorer</title>|' index.html)",
+      "Bash(npx tsc *)"
+    ]
+  }
+}

@@ -1,0 +1,60 @@
+import { Columns2, Eye, EyeOff, Moon, PanelLeft, Square, Sun } from "lucide-react";
+import { ja } from "../../i18n/ja";
+import { useDirectoryStore } from "../../stores/directoryStore";
+import { useSettingsStore } from "../../stores/settingsStore";
+import { useTabsStore } from "../../stores/tabsStore";
+import { applyTheme } from "../../themes/applyTheme";
+
+export function GlobalToolbar() {
+  const settings = useSettingsStore();
+
+  const reloadAll = () => {
+    // 隠しファイル切替は全ビューに効くので全タブ再読込
+    const views = useDirectoryStore.getState().views;
+    for (const [tabId, view] of Object.entries(views)) {
+      void useDirectoryStore.getState().load(tabId, view.path);
+    }
+    void useTabsStore.getState();
+  };
+
+  return (
+    <div className="global-toolbar">
+      <button
+        className={settings.sidebarVisible ? "icon-button active" : "icon-button"}
+        title={ja.toolbar.toggleSidebar}
+        onClick={() => settings.update({ sidebarVisible: !settings.sidebarVisible })}
+      >
+        <PanelLeft size={16} />
+      </button>
+      <button
+        className="icon-button"
+        title={settings.layout === "dual" ? ja.toolbar.layoutSingle : ja.toolbar.layoutDual}
+        onClick={() => settings.update({ layout: settings.layout === "dual" ? "single" : "dual" })}
+      >
+        {settings.layout === "dual" ? <Square size={15} /> : <Columns2 size={16} />}
+      </button>
+      <button
+        className={settings.showHidden ? "icon-button active" : "icon-button"}
+        title={ja.toolbar.showHidden}
+        onClick={() => {
+          settings.update({ showHidden: !settings.showHidden });
+          reloadAll();
+        }}
+      >
+        {settings.showHidden ? <Eye size={16} /> : <EyeOff size={16} />}
+      </button>
+      <span className="spacer" />
+      <button
+        className="icon-button"
+        title={settings.theme === "dark" ? "ライトテーマ" : "ダークテーマ"}
+        onClick={() => {
+          const theme = settings.theme === "dark" ? "light" : "dark";
+          settings.update({ theme });
+          applyTheme(theme);
+        }}
+      >
+        {settings.theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+      </button>
+    </div>
+  );
+}

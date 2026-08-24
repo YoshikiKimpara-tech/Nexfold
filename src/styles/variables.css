@@ -1,0 +1,23 @@
+/* 全デザイントークン。テーマJSONは applyTheme.ts 経由でこの変数を上書きする */
+:root {
+  --color-bg: #1e1e1e;
+  --color-bg-secondary: #252526;
+  --color-bg-tertiary: #2d2d30;
+  --color-bg-hover: #2a2d2e;
+  --color-bg-selected: #094771;
+  --color-bg-selected-inactive: #37373d;
+  --color-text: #d4d4d4;
+  --color-text-muted: #808080;
+  --color-accent: #4da3ff;
+  --color-border: #3c3c3c;
+  --color-danger: #f48771;
+  --color-drop-target: rgba(77, 163, 255, 0.18);
+
+  --font-family: "Yu Gothic UI", "Meiryo UI", "Segoe UI", sans-serif;
+  --font-size-base: 13px;
+  --font-size-small: 11px;
+  --row-height: 28px;
+  --radius: 4px;
+
+  color-scheme: dark;
+}

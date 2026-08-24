@@ -1,0 +1,179 @@
+import { create } from "zustand";
+import { cancelFolderSizeScan, listDir, startFolderSizeScan } from "../ipc/commands";
+import type { FileEntry, SortKey } from "../types/fs";
+import { useSettingsStore } from "./settingsStore";
+
+export interface FolderSize {
+  bytes: number;
+  done: boolean;
+}
+
+export interface DirView {
+  path: string;
+  entries: FileEntry[];
+  loading: boolean;
+  error: string | null;
+  sortKey: SortKey;
+  sortAsc: boolean;
+  selection: Set<string>;
+  anchorIndex: number | null;
+  folderSizes: Map<string, FolderSize>;
+  scanId: string | null;
+}
+
+const emptyView = (path: string): DirView => ({
+  path,
+  entries: [],
+  loading: true,
+  error: null,
+  sortKey: "name",
+  sortAsc: true,
+  selection: new Set(),
+  anchorIndex: null,
+  folderSizes: new Map(),
+  scanId: null,
+});
+
+interface DirectoryState {
+  views: Record<string, DirView>;
+  load: (tabId: string, path: string) => Promise<void>;
+  dispose: (tabId: string) => void;
+  setSort: (tabId: string, key: SortKey) => void;
+  setSelection: (tabId: string, selection: Set<string>, anchorIndex?: number | null) => void;
+  applySizeProgress: (scanId: string, path: string, bytes: number, done: boolean) => void;
+  reloadByPath: (path: string) => void;
+}
+
+let scanSeq = 1;
+
+export const useDirectoryStore = create<DirectoryState>((set, get) => ({
+  views: {},
+
+  load: async (tabId, path) => {
+    const prev = get().views[tabId];
+    if (prev?.scanId) void cancelFolderSizeScan(prev.scanId);
+
+    set((s) => ({
+      views: {
+        ...s.views,
+        [tabId]: {
+          ...emptyView(path),
+          // 同一パス再読込では表示条件を維持する
+          sortKey: prev?.sortKey ?? "name",
+          sortAsc: prev?.sortAsc ?? true,
+        },
+      },
+    }));
+
+    try {
+      const entries = await listDir(path, useSettingsStore.getState().showHidden);
+      const view = get().views[tabId];
+      if (!view || view.path !== path) return; // その間に別パスへ移動済み
+
+      const folderSizeVisible = useSettingsStore
+        .getState()
+        .columns.some((c) => c.key === "folderSize" && c.visible);
+      const dirs = entries.filter((e) => e.isDir).map((e) => e.path);
+      const scanId = folderSizeVisible && dirs.length > 0 ? `scan-${scanSeq++}-${tabId}` : null;
+
+      set((s) => ({
+        views: {
+          ...s.views,
+          [tabId]: { ...s.views[tabId], entries, loading: false, scanId },
+        },
+      }));
+      if (scanId) void startFolderSizeScan(scanId, dirs);
+    } catch (e) {
+      set((s) => ({
+        views: {
+          ...s.views,
+          [tabId]: { ...s.views[tabId], loading: false, error: String(e) },
+        },
+      }));
+    }
+  },
+
+  dispose: (tabId) => {
+    const view = get().views[tabId];
+    if (view?.scanId) void cancelFolderSizeScan(view.scanId);
+    set((s) => {
+      const views = { ...s.views };
+      delete views[tabId];
+      return { views };
+    });
+  },
+
+  setSort: (tabId, key) => {
+    set((s) => {
+      const view = s.views[tabId];
+      if (!view) return s;
+      const sortAsc = view.sortKey === key ? !view.sortAsc : true;
+      return { views: { ...s.views, [tabId]: { ...view, sortKey: key, sortAsc } } };
+    });
+  },
+
+  setSelection: (tabId, selection, anchorIndex) => {
+    set((s) => {
+      const view = s.views[tabId];
+      if (!view) return s;
+      return {
+        views: {
+          ...s.views,
+          [tabId]: {
+            ...view,
+            selection,
+            anchorIndex: anchorIndex === undefined ? view.anchorIndex : anchorIndex,
+          },
+        },
+      };
+    });
+  },
+
+  applySizeProgress: (scanId, path, bytes, done) => {
+    set((s) => {
+      let changed = false;
+      const views = { ...s.views };
+      for (const [tabId, view] of Object.entries(views)) {
+        if (view.scanId !== scanId) continue;
+        const folderSizes = new Map(view.folderSizes);
+        folderSizes.set(path, { bytes, done });
+        views[tabId] = { ...view, folderSizes };
+        changed = true;
+      }
+      return changed ? { views } : s;
+    });
+  },
+
+  // ファイル操作後、対象パスを表示中の全タブを再読込
+  reloadByPath: (path) => {
+    const norm = path.replace(/[\\/]+$/, "").toLowerCase();
+    for (const [tabId, view] of Object.entries(get().views)) {
+      if (view.path.replace(/[\\/]+$/, "").toLowerCase() === norm) {
+        void get().load(tabId, view.path);
+      }
+    }
+  },
+}));
+
+const collator = new Intl.Collator("ja", { numeric: true, sensitivity: "base" });
+
+export function sortEntries(entries: FileEntry[], sortKey: SortKey, sortAsc: boolean): FileEntry[] {
+  const dir = sortAsc ? 1 : -1;
+  return [...entries].sort((a, b) => {
+    if (a.isDir !== b.isDir) return a.isDir ? -1 : 1; // フォルダ優先は常に固定
+    let cmp = 0;
+    switch (sortKey) {
+      case "size":
+        cmp = a.size - b.size;
+        break;
+      case "ext":
+        cmp = collator.compare(a.ext, b.ext);
+        break;
+      case "modified":
+        cmp = (a.modifiedMs ?? 0) - (b.modifiedMs ?? 0);
+        break;
+    }
+    if (cmp === 0) cmp = collator.compare(a.name, b.name);
+    return cmp * dir;
+  });
+}

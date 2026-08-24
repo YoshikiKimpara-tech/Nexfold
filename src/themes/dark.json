@@ -1,0 +1,18 @@
+{
+  "name": "dark",
+  "type": "dark",
+  "colors": {
+    "bg": "#1e1e1e",
+    "bg-secondary": "#252526",
+    "bg-tertiary": "#2d2d30",
+    "bg-hover": "#2a2d2e",
+    "bg-selected": "#094771",
+    "bg-selected-inactive": "#37373d",
+    "text": "#d4d4d4",
+    "text-muted": "#808080",
+    "accent": "#4da3ff",
+    "border": "#3c3c3c",
+    "danger": "#f48771",
+    "drop-target": "rgba(77, 163, 255, 0.18)"
+  }
+}

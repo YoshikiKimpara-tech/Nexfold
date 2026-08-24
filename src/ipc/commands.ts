@@ -1,0 +1,38 @@
+import { invoke } from "@tauri-apps/api/core";
+import type { DriveInfo, FileEntry, RenamePair, RenameResult } from "../types/fs";
+
+export const listDir = (path: string, showHidden: boolean) =>
+  invoke<FileEntry[]>("list_dir", { path, showHidden });
+
+export const listDrives = () => invoke<DriveInfo[]>("list_drives");
+
+export const startFolderSizeScan = (scanId: string, paths: string[]) =>
+  invoke<void>("start_folder_size_scan", { scanId, paths });
+
+export const cancelFolderSizeScan = (scanId: string) =>
+  invoke<void>("cancel_folder_size_scan", { scanId });
+
+export const copyItems = (opId: string, sources: string[], destDir: string, overwrite: boolean) =>
+  invoke<void>("copy_items", { opId, sources, destDir, overwrite });
+
+export const moveItems = (opId: string, sources: string[], destDir: string, overwrite: boolean) =>
+  invoke<void>("move_items", { opId, sources, destDir, overwrite });
+
+export const cancelFileOp = (opId: string) => invoke<void>("cancel_file_op", { opId });
+
+export const deleteToTrash = (paths: string[]) => invoke<void>("delete_to_trash", { paths });
+
+export const createFolder = (parent: string, name: string) =>
+  invoke<string>("create_folder", { parent, name });
+
+export const renameItem = (path: string, newName: string) =>
+  invoke<string>("rename_item", { path, newName });
+
+export const existsConflicts = (sources: string[], destDir: string) =>
+  invoke<string[]>("exists_conflicts", { sources, destDir });
+
+export const applyBatchRename = (pairs: RenamePair[]) =>
+  invoke<RenameResult[]>("apply_batch_rename", { pairs });
+
+export const getFileIcon = (path: string, ext: string, isDir: boolean) =>
+  invoke<string>("get_file_icon", { path, ext, isDir });

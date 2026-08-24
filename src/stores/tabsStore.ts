@@ -1,0 +1,210 @@
+import { create } from "zustand";
+import { LazyStore } from "@tauri-apps/plugin-store";
+import { useDirectoryStore } from "./directoryStore";
+
+export type PaneId = "left" | "right";
+
+export interface Tab {
+  id: string;
+  path: string;
+  history: string[];
+  historyIndex: number;
+}
+
+export interface Pane {
+  id: PaneId;
+  tabs: Tab[];
+  activeTabId: string;
+}
+
+interface TabsState {
+  panes: Record<PaneId, Pane>;
+  activePaneId: PaneId;
+  load: () => Promise<void>;
+  setActivePane: (paneId: PaneId) => void;
+  openTab: (paneId: PaneId, path: string) => void;
+  closeTab: (paneId: PaneId, tabId: string) => void;
+  activateTab: (paneId: PaneId, tabId: string) => void;
+  navigate: (paneId: PaneId, path: string) => void;
+  goBack: (paneId: PaneId) => void;
+  goForward: (paneId: PaneId) => void;
+  goUp: (paneId: PaneId) => void;
+  refresh: (paneId: PaneId) => void;
+  activeTab: (paneId: PaneId) => Tab;
+}
+
+const store = new LazyStore("session.json");
+
+const DEFAULT_PATH = "C:\\";
+
+let nextTabId = 1;
+const newTabId = () => `tab-${nextTabId++}`;
+
+function makeTab(path: string): Tab {
+  return { id: newTabId(), path, history: [path], historyIndex: 0 };
+}
+
+function makePane(id: PaneId): Pane {
+  const tab = makeTab(DEFAULT_PATH);
+  return { id, tabs: [tab], activeTabId: tab.id };
+}
+
+interface SavedSession {
+  panes: Record<PaneId, { paths: string[]; activeIndex: number }>;
+  activePaneId: PaneId;
+}
+
+function persist(state: TabsState) {
+  const session: SavedSession = {
+    activePaneId: state.activePaneId,
+    panes: {
+      left: {
+        paths: state.panes.left.tabs.map((t) => t.path),
+        activeIndex: state.panes.left.tabs.findIndex((t) => t.id === state.panes.left.activeTabId),
+      },
+      right: {
+        paths: state.panes.right.tabs.map((t) => t.path),
+        activeIndex: state.panes.right.tabs.findIndex(
+          (t) => t.id === state.panes.right.activeTabId,
+        ),
+      },
+    },
+  };
+  void store.set("session", session).then(() => store.save());
+}
+
+export const useTabsStore = create<TabsState>((set, get) => {
+  const loadDir = (tabId: string, path: string) => {
+    void useDirectoryStore.getState().load(tabId, path);
+  };
+
+  const updateTab = (paneId: PaneId, tabId: string, patch: Partial<Tab>) => {
+    set((s) => {
+      const pane = s.panes[paneId];
+      return {
+        panes: {
+          ...s.panes,
+          [paneId]: {
+            ...pane,
+            tabs: pane.tabs.map((t) => (t.id === tabId ? { ...t, ...patch } : t)),
+          },
+        },
+      };
+    });
+  };
+
+  return {
+    panes: { left: makePane("left"), right: makePane("right") },
+    activePaneId: "left",
+
+    load: async () => {
+      try {
+        const saved = await store.get<SavedSession>("session");
+        if (saved) {
+          const restore = (id: PaneId): Pane => {
+            const paths = saved.panes[id]?.paths?.length ? saved.panes[id].paths : [DEFAULT_PATH];
+            const tabs = paths.map(makeTab);
+            const idx = Math.min(Math.max(saved.panes[id]?.activeIndex ?? 0, 0), tabs.length - 1);
+            return { id, tabs, activeTabId: tabs[idx].id };
+          };
+          set({
+            panes: { left: restore("left"), right: restore("right") },
+            activePaneId: saved.activePaneId ?? "left",
+          });
+        }
+      } catch {
+        // 保存なしはデフォルトのまま
+      }
+      const s = get();
+      for (const pane of Object.values(s.panes)) {
+        for (const tab of pane.tabs) loadDir(tab.id, tab.path);
+      }
+    },
+
+    setActivePane: (paneId) => set({ activePaneId: paneId }),
+
+    activeTab: (paneId) => {
+      const pane = get().panes[paneId];
+      return pane.tabs.find((t) => t.id === pane.activeTabId) ?? pane.tabs[0];
+    },
+
+    openTab: (paneId, path) => {
+      const tab = makeTab(path);
+      set((s) => {
+        const pane = s.panes[paneId];
+        return {
+          panes: {
+            ...s.panes,
+            [paneId]: { ...pane, tabs: [...pane.tabs, tab], activeTabId: tab.id },
+          },
+          activePaneId: paneId,
+        };
+      });
+      loadDir(tab.id, path);
+      persist(get());
+    },
+
+    closeTab: (paneId, tabId) => {
+      const s = get();
+      const pane = s.panes[paneId];
+      if (pane.tabs.length <= 1) return; // 最後の1枚は閉じない
+      const idx = pane.tabs.findIndex((t) => t.id === tabId);
+      const tabs = pane.tabs.filter((t) => t.id !== tabId);
+      const activeTabId =
+        pane.activeTabId === tabId ? tabs[Math.min(idx, tabs.length - 1)].id : pane.activeTabId;
+      set({ panes: { ...s.panes, [paneId]: { ...pane, tabs, activeTabId } } });
+      useDirectoryStore.getState().dispose(tabId);
+      persist(get());
+    },
+
+    activateTab: (paneId, tabId) => {
+      set((s) => ({
+        panes: { ...s.panes, [paneId]: { ...s.panes[paneId], activeTabId: tabId } },
+        activePaneId: paneId,
+      }));
+      persist(get());
+    },
+
+    navigate: (paneId, path) => {
+      const tab = get().activeTab(paneId);
+      const history = [...tab.history.slice(0, tab.historyIndex + 1), path];
+      updateTab(paneId, tab.id, { path, history, historyIndex: history.length - 1 });
+      loadDir(tab.id, path);
+      persist(get());
+    },
+
+    goBack: (paneId) => {
+      const tab = get().activeTab(paneId);
+      if (tab.historyIndex <= 0) return;
+      const idx = tab.historyIndex - 1;
+      updateTab(paneId, tab.id, { path: tab.history[idx], historyIndex: idx });
+      loadDir(tab.id, tab.history[idx]);
+      persist(get());
+    },
+
+    goForward: (paneId) => {
+      const tab = get().activeTab(paneId);
+      if (tab.historyIndex >= tab.history.length - 1) return;
+      const idx = tab.historyIndex + 1;
+      updateTab(paneId, tab.id, { path: tab.history[idx], historyIndex: idx });
+      loadDir(tab.id, tab.history[idx]);
+      persist(get());
+    },
+
+    goUp: (paneId) => {
+      const tab = get().activeTab(paneId);
+      const trimmed = tab.path.replace(/[\\/]+$/, "");
+      const idx = trimmed.lastIndexOf("\\");
+      if (idx < 0) return;
+      let parent = trimmed.slice(0, idx);
+      if (/^[A-Za-z]:$/.test(parent)) parent += "\\";
+      if (!parent) return;
+      get().navigate(paneId, parent);
+    },
+
+    refresh: (paneId) => {
+      const tab = get().activeTab(paneId);
+      loadDir(tab.id, tab.path);
+    },
+  };
+});

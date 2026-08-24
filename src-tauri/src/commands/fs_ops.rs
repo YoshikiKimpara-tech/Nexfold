@@ -1,0 +1,318 @@
+use crate::commands::rename_batch::validate_name;
+use crate::error::AppError;
+use crate::state::OpRegistry;
+use serde::Serialize;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter, Manager, State};
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct FileOpProgress {
+    op_id: String,
+    current_name: String,
+    done_count: u64,
+    total_count: u64,
+    done_bytes: u64,
+    total_bytes: u64,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct FileOpDone {
+    op_id: String,
+    error: Option<String>,
+    canceled: bool,
+}
+
+const CHUNK: usize = 1024 * 1024;
+const EMIT_INTERVAL: Duration = Duration::from_millis(100);
+
+struct OpCtx {
+    app: AppHandle,
+    op_id: String,
+    cancel: Arc<AtomicBool>,
+    done_count: u64,
+    total_count: u64,
+    done_bytes: u64,
+    total_bytes: u64,
+    current_name: String,
+    last_emit: Instant,
+}
+
+impl OpCtx {
+    fn canceled(&self) -> bool {
+        self.cancel.load(Ordering::Relaxed)
+    }
+
+    fn emit_progress(&mut self, force: bool) {
+        if !force && self.last_emit.elapsed() < EMIT_INTERVAL {
+            return;
+        }
+        let _ = self.app.emit(
+            "file-op:progress",
+            FileOpProgress {
+                op_id: self.op_id.clone(),
+                current_name: self.current_name.clone(),
+                done_count: self.done_count,
+                total_count: self.total_count,
+                done_bytes: self.done_bytes,
+                total_bytes: self.total_bytes,
+            },
+        );
+        self.last_emit = Instant::now();
+    }
+}
+
+/// 総ファイル数と総バイト数を数える(進捗の分母)
+fn collect_totals(path: &Path, count: &mut u64, bytes: &mut u64) -> std::io::Result<()> {
+    let meta = path.symlink_metadata()?;
+    if meta.is_dir() {
+        for e in std::fs::read_dir(path)? {
+            let e = e?;
+            collect_totals(&e.path(), count, bytes)?;
+        }
+    } else {
+        *count += 1;
+        *bytes += meta.len();
+    }
+    Ok(())
+}
+
+fn copy_file_chunked(src: &Path, dst: &Path, ctx: &mut OpCtx) -> Result<(), AppError> {
+    let mut reader = std::fs::File::open(src)?;
+    let mut writer = std::fs::File::create(dst)?;
+    let mut buf = vec![0u8; CHUNK];
+    loop {
+        if ctx.canceled() {
+            drop(writer);
+            let _ = std::fs::remove_file(dst); // 書きかけを残さない
+            return Err(AppError::msg("__canceled__"));
+        }
+        let n = reader.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        writer.write_all(&buf[..n])?;
+        ctx.done_bytes += n as u64;
+        ctx.emit_progress(false);
+    }
+    Ok(())
+}
+
+fn copy_recursive(src: &Path, dst: &Path, ctx: &mut OpCtx) -> Result<(), AppError> {
+    if ctx.canceled() {
+        return Err(AppError::msg("__canceled__"));
+    }
+    let meta = src.symlink_metadata()?;
+    if meta.is_dir() {
+        std::fs::create_dir_all(dst)?;
+        for e in std::fs::read_dir(src)? {
+            let e = e?;
+            copy_recursive(&e.path(), &dst.join(e.file_name()), ctx)?;
+        }
+    } else {
+        ctx.current_name = src
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        copy_file_chunked(src, dst, ctx)?;
+        ctx.done_count += 1;
+        ctx.emit_progress(false);
+    }
+    Ok(())
+}
+
+fn dest_path_for(src: &str, dest_dir: &str) -> Result<(PathBuf, PathBuf), AppError> {
+    let src_path = PathBuf::from(src);
+    let name = src_path
+        .file_name()
+        .ok_or_else(|| AppError::msg("不正なパスです"))?
+        .to_owned();
+    let dst = Path::new(dest_dir).join(name);
+    Ok((src_path, dst))
+}
+
+fn run_op(
+    app: AppHandle,
+    op_id: String,
+    sources: Vec<String>,
+    dest_dir: String,
+    overwrite: bool,
+    is_move: bool,
+) -> Result<(), AppError> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    app.state::<OpRegistry>().0.insert(op_id.clone(), cancel.clone());
+
+    let result: Result<(), AppError> = (|| {
+        let mut ctx = OpCtx {
+            app: app.clone(),
+            op_id: op_id.clone(),
+            cancel: cancel.clone(),
+            done_count: 0,
+            total_count: 0,
+            done_bytes: 0,
+            total_bytes: 0,
+            current_name: String::new(),
+            last_emit: Instant::now(),
+        };
+
+        // 移動はまず同一ボリューム内の rename(瞬時)を試し、残りだけコピー対象にする
+        let mut to_copy: Vec<(PathBuf, PathBuf)> = Vec::new();
+        for src in &sources {
+            let (src_path, dst) = dest_path_for(src, &dest_dir)?;
+            if src_path == dst {
+                continue; // 同じ場所への操作は no-op
+            }
+            if dst.exists() {
+                if !overwrite {
+                    continue; // 衝突スキップ(事前に exists_conflicts で確認済みの想定)
+                }
+                if dst.is_dir() {
+                    std::fs::remove_dir_all(&dst)?;
+                } else {
+                    std::fs::remove_file(&dst)?;
+                }
+            }
+            if is_move {
+                if std::fs::rename(&src_path, &dst).is_ok() {
+                    continue;
+                }
+            }
+            to_copy.push((src_path, dst));
+        }
+
+        for (src, _) in &to_copy {
+            let _ = collect_totals(src, &mut ctx.total_count, &mut ctx.total_bytes);
+        }
+        ctx.emit_progress(true);
+
+        for (src, dst) in &to_copy {
+            copy_recursive(src, dst, &mut ctx)?;
+            if is_move {
+                if src.is_dir() {
+                    std::fs::remove_dir_all(src)?;
+                } else {
+                    std::fs::remove_file(src)?;
+                }
+            }
+        }
+        ctx.emit_progress(true);
+        Ok(())
+    })();
+
+    app.state::<OpRegistry>().0.remove(&op_id);
+    let canceled = matches!(&result, Err(AppError::Message(m)) if m == "__canceled__");
+    let error = match &result {
+        Err(e) if !canceled => Some(e.to_string()),
+        _ => None,
+    };
+    let _ = app.emit(
+        "file-op:done",
+        FileOpDone {
+            op_id,
+            error: error.clone(),
+            canceled,
+        },
+    );
+    if canceled { Ok(()) } else { result }
+}
+
+#[tauri::command]
+pub async fn copy_items(
+    app: AppHandle,
+    op_id: String,
+    sources: Vec<String>,
+    dest_dir: String,
+    overwrite: bool,
+) -> Result<(), AppError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        run_op(app, op_id, sources, dest_dir, overwrite, false)
+    })
+    .await
+    .map_err(|e| AppError::msg(e.to_string()))?
+}
+
+#[tauri::command]
+pub async fn move_items(
+    app: AppHandle,
+    op_id: String,
+    sources: Vec<String>,
+    dest_dir: String,
+    overwrite: bool,
+) -> Result<(), AppError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        run_op(app, op_id, sources, dest_dir, overwrite, true)
+    })
+    .await
+    .map_err(|e| AppError::msg(e.to_string()))?
+}
+
+#[tauri::command]
+pub fn cancel_file_op(state: State<'_, OpRegistry>, op_id: String) {
+    if let Some(flag) = state.0.get(&op_id) {
+        flag.store(true, Ordering::Relaxed);
+    }
+}
+
+#[tauri::command]
+pub async fn delete_to_trash(paths: Vec<String>) -> Result<(), AppError> {
+    tauri::async_runtime::spawn_blocking(move || Ok(trash::delete_all(&paths)?))
+        .await
+        .map_err(|e| AppError::msg(e.to_string()))?
+}
+
+#[tauri::command]
+pub fn create_folder(parent: String, name: String) -> Result<String, AppError> {
+    validate_name(&name).map_err(AppError::Message)?;
+    let parent = PathBuf::from(parent);
+    let mut candidate = parent.join(&name);
+    let mut i = 2;
+    while candidate.exists() {
+        candidate = parent.join(format!("{} ({})", name, i));
+        i += 1;
+    }
+    std::fs::create_dir(&candidate)?;
+    Ok(candidate.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn rename_item(path: String, new_name: String) -> Result<String, AppError> {
+    validate_name(&new_name).map_err(AppError::Message)?;
+    let old = PathBuf::from(&path);
+    let parent = old
+        .parent()
+        .ok_or_else(|| AppError::msg("不正なパスです"))?;
+    let new_path = parent.join(&new_name);
+    if new_path == old {
+        return Ok(path);
+    }
+    // 大文字小文字だけの変更は同名判定から除外
+    if new_path.exists()
+        && old.to_string_lossy().to_lowercase() != new_path.to_string_lossy().to_lowercase()
+    {
+        return Err(AppError::msg("同名のファイルが既に存在します"));
+    }
+    std::fs::rename(&old, &new_path)?;
+    Ok(new_path.to_string_lossy().into_owned())
+}
+
+/// ペースト/ドロップ前の衝突検出。衝突するファイル名(拡張子付き)を返す
+#[tauri::command]
+pub fn exists_conflicts(sources: Vec<String>, dest_dir: String) -> Result<Vec<String>, AppError> {
+    let mut conflicts = Vec::new();
+    for src in &sources {
+        let (src_path, dst) = dest_path_for(src, &dest_dir)?;
+        if src_path != dst && dst.exists() {
+            conflicts.push(
+                dst.file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+            );
+        }
+    }
+    Ok(conflicts)
+}

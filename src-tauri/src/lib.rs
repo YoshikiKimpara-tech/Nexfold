@@ -1,0 +1,34 @@
+mod commands;
+mod error;
+mod state;
+
+use commands::{drives, folder_size, fs_list, fs_ops, icons, rename_batch};
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_store::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_window_state::Builder::new().build())
+        .manage(state::ScanRegistry::default())
+        .manage(state::OpRegistry::default())
+        .manage(state::IconCache::default())
+        .invoke_handler(tauri::generate_handler![
+            fs_list::list_dir,
+            drives::list_drives,
+            folder_size::start_folder_size_scan,
+            folder_size::cancel_folder_size_scan,
+            fs_ops::copy_items,
+            fs_ops::move_items,
+            fs_ops::cancel_file_op,
+            fs_ops::delete_to_trash,
+            fs_ops::create_folder,
+            fs_ops::rename_item,
+            fs_ops::exists_conflicts,
+            rename_batch::apply_batch_rename,
+            icons::get_file_icon,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
