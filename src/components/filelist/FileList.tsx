@@ -3,7 +3,6 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import clsx from "clsx";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
-  newFolderInActiveDir,
   openBatchRename,
   openEntry,
   openInNewTab,
@@ -12,7 +11,11 @@ import {
   togglePin,
 } from "../../actions/fileActions";
 import { ja } from "../../i18n/ja";
-import { showShellContextMenu, type ExtraMenuItem } from "../../ipc/commands";
+import {
+  showShellBackgroundMenu,
+  showShellContextMenu,
+  type ExtraMenuItem,
+} from "../../ipc/commands";
 import { sortEntries, useDirectoryStore } from "../../stores/directoryStore";
 import { rowHeightFor } from "../../themes/applyTheme";
 import { useFavoritesStore } from "../../stores/favoritesStore";
@@ -156,25 +159,25 @@ export function FileList({ paneId, tabId }: Props) {
     (e: React.MouseEvent) => {
       e.preventDefault();
       setActivePane(paneId);
+      const current = useDirectoryStore.getState().views[tabId];
+      if (!current || current.searchQuery != null) return; // 検索結果には背景メニューなし
       const hasClipboard = (useFileOpsStore.getState().clipboard?.paths.length ?? 0) > 0;
-      useUiStore.getState().openMenu(e.clientX, e.clientY, [
-        {
-          label: `${ja.contextMenu.paste} (Ctrl+V)`,
-          disabled: !hasClipboard,
-          onClick: () => void pasteIntoActiveDir(),
-        },
-        {
-          label: `${ja.contextMenu.newFolder} (Ctrl+Shift+N)`,
-          onClick: () => newFolderInActiveDir(),
-        },
-        { separator: true, label: "" },
-        {
-          label: `${ja.toolbar.refresh}`,
-          onClick: () => useTabsStore.getState().refresh(paneId),
-        },
-      ]);
+      const extras: ExtraMenuItem[] = hasClipboard
+        ? [{ id: "appPaste", label: `${ja.contextMenu.paste} (Ctrl+V)` }]
+        : [];
+      void showShellBackgroundMenu(
+        current.path,
+        extras,
+        useSettingsStore.getState().hiddenMenuItems,
+      )
+        .then((action) => {
+          // 新規作成・貼り付け等の結果を反映
+          setTimeout(() => useDirectoryStore.getState().reloadByPath(current.path), 800);
+          if (action === "appPaste") void pasteIntoActiveDir();
+        })
+        .catch(() => {});
     },
-    [paneId, setActivePane],
+    [paneId, tabId, setActivePane],
   );
 
   const handleBackgroundClick = useCallback(

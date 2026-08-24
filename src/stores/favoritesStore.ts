@@ -1,53 +1,101 @@
 import { create } from "zustand";
 import { LazyStore } from "@tauri-apps/plugin-store";
+import { getWithRetry } from "../utils/storeLoad";
 
 export interface Favorite {
   name: string;
   path: string;
   /** 旧データは undefined = フォルダ扱い */
   isDir?: boolean;
+  /** 所属グループ名 (undefined = グループなし) */
+  group?: string;
 }
 
 const store = new LazyStore("favorites.json");
 
 interface FavoritesState {
   favorites: Favorite[];
+  groups: string[];
+  collapsed: string[];
   loaded: boolean;
   load: () => Promise<void>;
   pin: (path: string, isDir: boolean) => void;
   unpin: (path: string) => void;
   isPinned: (path: string) => boolean;
+  addGroup: (name: string) => void;
+  removeGroup: (name: string) => void;
+  setGroup: (path: string, group: string | null) => void;
+  toggleCollapsed: (group: string) => void;
 }
 
-function persist(favorites: Favorite[]) {
-  void store.set("favorites", favorites).then(() => store.save());
+function persist(s: { favorites: Favorite[]; groups: string[]; collapsed: string[] }) {
+  void (async () => {
+    await store.set("favorites", s.favorites);
+    await store.set("groups", s.groups);
+    await store.set("collapsed", s.collapsed);
+    await store.save();
+  })();
 }
 
-export const useFavoritesStore = create<FavoritesState>((set, get) => ({
-  favorites: [],
-  loaded: false,
-  load: async () => {
-    try {
-      const saved = await store.get<Favorite[]>("favorites");
-      if (saved) set({ favorites: saved });
-      set({ loaded: true });
-    } catch {
-      // 読込に失敗した場合は loaded=false のままにして、
-      // 以後の pin/unpin が保存済みデータを空リストで上書きしないようにする
-    }
-  },
-  pin: (path, isDir) => {
-    if (!get().loaded || get().favorites.some((f) => f.path === path)) return;
-    const name = path.replace(/[\\/]+$/, "").split("\\").pop() || path;
-    const favorites = [...get().favorites, { name, path, isDir }];
-    set({ favorites });
-    persist(favorites);
-  },
-  unpin: (path) => {
+export const useFavoritesStore = create<FavoritesState>((set, get) => {
+  const commit = (patch: Partial<Pick<FavoritesState, "favorites" | "groups" | "collapsed">>) => {
     if (!get().loaded) return;
-    const favorites = get().favorites.filter((f) => f.path !== path);
-    set({ favorites });
-    persist(favorites);
-  },
-  isPinned: (path) => get().favorites.some((f) => f.path === path),
-}));
+    set(patch);
+    const s = get();
+    persist({ favorites: s.favorites, groups: s.groups, collapsed: s.collapsed });
+  };
+
+  return {
+    favorites: [],
+    groups: [],
+    collapsed: [],
+    loaded: false,
+    load: async () => {
+      try {
+        const favorites = (await getWithRetry<Favorite[]>(store, "favorites")) ?? [];
+        const groups = (await getWithRetry<string[]>(store, "groups")) ?? [];
+        const collapsed = (await getWithRetry<string[]>(store, "collapsed")) ?? [];
+        set({ favorites, groups, collapsed, loaded: true });
+      } catch {
+        // 読込に失敗した場合は loaded=false のままにして、
+        // 以後の操作が保存済みデータを上書きしないようにする
+      }
+    },
+    pin: (path, isDir) => {
+      if (get().favorites.some((f) => f.path === path)) return;
+      const name = path.replace(/[\\/]+$/, "").split("\\").pop() || path;
+      commit({ favorites: [...get().favorites, { name, path, isDir }] });
+    },
+    unpin: (path) => {
+      commit({ favorites: get().favorites.filter((f) => f.path !== path) });
+    },
+    isPinned: (path) => get().favorites.some((f) => f.path === path),
+    addGroup: (name) => {
+      const n = name.trim();
+      if (!n || get().groups.includes(n)) return;
+      commit({ groups: [...get().groups, n] });
+    },
+    removeGroup: (name) => {
+      commit({
+        groups: get().groups.filter((g) => g !== name),
+        collapsed: get().collapsed.filter((g) => g !== name),
+        favorites: get().favorites.map((f) =>
+          f.group === name ? { ...f, group: undefined } : f,
+        ),
+      });
+    },
+    setGroup: (path, group) => {
+      commit({
+        favorites: get().favorites.map((f) =>
+          f.path === path ? { ...f, group: group ?? undefined } : f,
+        ),
+      });
+    },
+    toggleCollapsed: (group) => {
+      const collapsed = get().collapsed.includes(group)
+        ? get().collapsed.filter((g) => g !== group)
+        : [...get().collapsed, group];
+      commit({ collapsed });
+    },
+  };
+});

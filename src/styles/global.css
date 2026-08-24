@@ -169,6 +169,19 @@ input:focus {
   color: var(--color-text-muted);
 }
 
+.sidebar-item.group-header {
+  color: var(--color-text-muted);
+  gap: 4px;
+}
+
+.sidebar-item.group-header .label {
+  font-size: var(--font-size-small);
+}
+
+.sidebar-item.grouped {
+  padding-left: 28px;
+}
+
 .sidebar-empty {
   padding: 4px 12px;
   font-size: var(--font-size-small);
@@ -196,16 +209,33 @@ input:focus {
   min-width: 0;
 }
 
+.pane-wrap {
+  display: flex;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.pane-wrap:last-child {
+  flex-shrink: 1;
+}
+
 .pane {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
-  border-right: 1px solid var(--color-border);
 }
 
-.pane:last-child {
-  border-right: none;
+.pane-divider {
+  width: 5px;
+  flex-shrink: 0;
+  cursor: col-resize;
+  background: var(--color-border);
+}
+
+.pane-divider:hover,
+.pane-divider:active {
+  background: var(--color-accent);
 }
 
 .pane.inactive-pane {

@@ -2,12 +2,24 @@ import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { downloadDir, pictureDir } from "@tauri-apps/api/path";
 import { openPath } from "@tauri-apps/plugin-opener";
 import clsx from "clsx";
-import { Download, FileText, HardDrive, Image, Pin, Usb, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Download,
+  FileText,
+  Folder,
+  HardDrive,
+  Image,
+  Pin,
+  Usb,
+  X,
+} from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { listDrives } from "../../ipc/commands";
 import { ja } from "../../i18n/ja";
 import { useFavoritesStore, type Favorite } from "../../stores/favoritesStore";
 import { useTabsStore } from "../../stores/tabsStore";
+import { useUiStore, type MenuItem } from "../../stores/uiStore";
 import type { DriveInfo } from "../../types/fs";
 import { formatBytes } from "../../utils/format";
 
@@ -40,6 +52,47 @@ function SystemFolderItem({ path, label, icon }: { path: string; label: string; 
   );
 }
 
+function favoriteContextMenu(e: React.MouseEvent, favorite: Favorite) {
+  e.preventDefault();
+  const fav = useFavoritesStore.getState();
+  const items: MenuItem[] = [];
+  for (const g of fav.groups) {
+    if (favorite.group !== g) {
+      items.push({
+        label: ja.sidebar.moveToGroup(g),
+        onClick: () => fav.setGroup(favorite.path, g),
+      });
+    }
+  }
+  items.push({
+    label: ja.sidebar.newGroup,
+    onClick: () =>
+      useUiStore.getState().openDialog({
+        kind: "input",
+        title: ja.sidebar.newGroupTitle,
+        placeholder: ja.sidebar.newGroupPlaceholder,
+        onSubmit: (name) => {
+          const s = useFavoritesStore.getState();
+          s.addGroup(name);
+          s.setGroup(favorite.path, name.trim());
+        },
+      }),
+  });
+  if (favorite.group) {
+    items.push({
+      label: ja.sidebar.removeFromGroup,
+      onClick: () => fav.setGroup(favorite.path, null),
+    });
+  }
+  items.push({ separator: true, label: "" });
+  items.push({
+    label: ja.contextMenu.unpinFromFavorites,
+    danger: true,
+    onClick: () => fav.unpin(favorite.path),
+  });
+  useUiStore.getState().openMenu(e.clientX, e.clientY, items);
+}
+
 function FavoriteItem({ favorite }: { favorite: Favorite }) {
   const unpin = useFavoritesStore((s) => s.unpin);
   const isFile = favorite.isDir === false;
@@ -60,9 +113,10 @@ function FavoriteItem({ favorite }: { favorite: Favorite }) {
         drag.setNodeRef(el);
       }}
       {...drag.listeners}
-      className={clsx("sidebar-item", { "drop-target": drop.isOver })}
+      className={clsx("sidebar-item", { "drop-target": drop.isOver, grouped: !!favorite.group })}
       title={favorite.path}
       onClick={() => (isFile ? void openPath(favorite.path) : openInActivePane(favorite.path))}
+      onContextMenu={(e) => favoriteContextMenu(e, favorite)}
     >
       {isFile ? (
         <FileText size={14} color="var(--color-accent)" />
@@ -115,6 +169,9 @@ function DriveItem({ drive }: { drive: DriveInfo }) {
 
 export function Sidebar() {
   const favorites = useFavoritesStore((s) => s.favorites);
+  const groups = useFavoritesStore((s) => s.groups);
+  const collapsed = useFavoritesStore((s) => s.collapsed);
+  const toggleCollapsed = useFavoritesStore((s) => s.toggleCollapsed);
   const [drives, setDrives] = useState<DriveInfo[]>([]);
   const [systemDirs, setSystemDirs] = useState<{ downloads: string; pictures: string } | null>(
     null,
@@ -150,7 +207,41 @@ export function Sidebar() {
       {favorites.length === 0 ? (
         <div className="sidebar-empty">{ja.sidebar.noFavorites}</div>
       ) : (
-        favorites.map((f) => <FavoriteItem key={f.path} favorite={f} />)
+        <>
+          {favorites
+            .filter((f) => !f.group || !groups.includes(f.group))
+            .map((f) => (
+              <FavoriteItem key={f.path} favorite={f} />
+            ))}
+          {groups.map((g) => {
+            const members = favorites.filter((f) => f.group === g);
+            const isCollapsed = collapsed.includes(g);
+            return (
+              <div key={g}>
+                <button
+                  className="sidebar-item group-header"
+                  onClick={() => toggleCollapsed(g)}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    useUiStore.getState().openMenu(e.clientX, e.clientY, [
+                      {
+                        label: ja.sidebar.deleteGroup,
+                        danger: true,
+                        onClick: () => useFavoritesStore.getState().removeGroup(g),
+                      },
+                    ]);
+                  }}
+                >
+                  {isCollapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+                  <Folder size={13} color="var(--color-text-muted)" />
+                  <span className="label">{g}</span>
+                  <span className="sub">{members.length}</span>
+                </button>
+                {!isCollapsed && members.map((f) => <FavoriteItem key={f.path} favorite={f} />)}
+              </div>
+            );
+          })}
+        </>
       )}
 
       <div className="sidebar-section-title" style={{ marginTop: 12 }}>

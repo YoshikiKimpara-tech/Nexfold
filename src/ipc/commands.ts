@@ -97,3 +97,10 @@ export const showShellContextMenu = (
   extraItems: ExtraMenuItem[],
   hiddenItems: string[],
 ) => invoke<string | null>("show_shell_context_menu", { paths, extraItems, hiddenItems });
+
+/** フォルダ背景のネイティブメニュー(新規作成・表示・プロパティなど) */
+export const showShellBackgroundMenu = (
+  dir: string,
+  extraItems: ExtraMenuItem[],
+  hiddenItems: string[],
+) => invoke<string | null>("show_shell_background_menu", { dir, extraItems, hiddenItems });

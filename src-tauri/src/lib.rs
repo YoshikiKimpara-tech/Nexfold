@@ -33,6 +33,7 @@ pub fn run() {
             icons::get_file_icon,
             themes::read_user_themes,
             shell_menu::show_shell_context_menu,
+            shell_menu::show_shell_background_menu,
             cleanup::scan_cleanup,
             cleanup::run_cleanup,
             cleanup::scan_junk,

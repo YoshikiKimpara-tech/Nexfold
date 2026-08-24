@@ -42,6 +42,7 @@ if (import.meta.env.DEV) {
       tabs: useTabsStore,
       ops: useFileOpsStore,
       settings: useSettingsStore,
+      fav: useFavoritesStore,
     },
   });
 }

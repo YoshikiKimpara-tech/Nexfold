@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { LazyStore } from "@tauri-apps/plugin-store";
+import { getWithRetry } from "../utils/storeLoad";
 import { useDirectoryStore } from "./directoryStore";
 
 export type PaneId = "left" | "right";
@@ -54,7 +55,11 @@ interface SavedSession {
   activePaneId: PaneId;
 }
 
+// セッション読込が完了するまで書き込まない(復元前の状態での上書き防止)
+let canPersistSession = false;
+
 function persist(state: TabsState) {
+  if (!canPersistSession) return;
   const session: SavedSession = {
     activePaneId: state.activePaneId,
     panes: {
@@ -99,7 +104,8 @@ export const useTabsStore = create<TabsState>((set, get) => {
 
     load: async () => {
       try {
-        const saved = await store.get<SavedSession>("session");
+        const saved = await getWithRetry<SavedSession>(store, "session");
+        canPersistSession = true;
         if (saved) {
           const restore = (id: PaneId): Pane => {
             const paths = saved.panes[id]?.paths?.length ? saved.panes[id].paths : [DEFAULT_PATH];
