@@ -21,34 +21,45 @@ export type DialogState =
   | { kind: "settings" }
   | null;
 
+export interface DragState {
+  kind: "file" | "favorite";
+  paths: string[];
+  sourceTabId?: string;
+}
+
 interface UiState {
   menu: { x: number; y: number; items: MenuItem[] } | null;
   dialog: DialogState;
-  /** 内部DnDでドラッグ中のパス一覧(DragOverlay表示用) */
-  dragPaths: string[] | null;
+  /** 内部DnDでドラッグ中の内容(DragOverlay表示用) */
+  drag: DragState | null;
   dropMode: "move" | "copy";
+  /** ドラッグ中にホバーしているドロップ先の種類(バッジ表示用) */
+  dragOverType: string | null;
   /** OSからのドラッグのドロップ先ディレクトリ(ハイライト用) */
   osDropDir: string | null;
   openMenu: (x: number, y: number, items: MenuItem[]) => void;
   closeMenu: () => void;
   openDialog: (dialog: DialogState) => void;
   closeDialog: () => void;
-  setDragPaths: (paths: string[] | null) => void;
+  setDrag: (drag: DragState | null) => void;
   setDropMode: (mode: "move" | "copy") => void;
+  setDragOverType: (type: string | null) => void;
   setOsDropDir: (dir: string | null) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
   menu: null,
   dialog: null,
-  dragPaths: null,
+  drag: null,
   dropMode: "move",
+  dragOverType: null,
   osDropDir: null,
   openMenu: (x, y, items) => set({ menu: { x, y, items } }),
   closeMenu: () => set({ menu: null }),
   openDialog: (dialog) => set({ dialog }),
   closeDialog: () => set({ dialog: null }),
-  setDragPaths: (dragPaths) => set({ dragPaths }),
+  setDrag: (drag) => set({ drag }),
   setDropMode: (dropMode) => set({ dropMode }),
+  setDragOverType: (dragOverType) => set({ dragOverType }),
   setOsDropDir: (osDropDir) => set({ osDropDir }),
 }));

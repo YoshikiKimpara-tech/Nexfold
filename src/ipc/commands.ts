@@ -44,3 +44,12 @@ export interface UserThemesResult {
 }
 
 export const readUserThemes = () => invoke<UserThemesResult>("read_user_themes");
+
+export interface ExtraMenuItem {
+  id: string;
+  label: string;
+}
+
+/** ネイティブシェルメニューを表示。独自項目が選ばれたらそのidを返す */
+export const showShellContextMenu = (paths: string[], extraItems: ExtraMenuItem[]) =>
+  invoke<string | null>("show_shell_context_menu", { paths, extraItems });

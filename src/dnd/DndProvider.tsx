@@ -2,40 +2,60 @@ import {
   DndContext,
   DragOverlay,
   PointerSensor,
+  pointerWithin,
+  rectIntersection,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
+  type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { Copy, MoveRight } from "lucide-react";
+import { Copy, ExternalLink, FolderOpen, MoveRight } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { transferItems } from "../actions/fileActions";
+import { ja } from "../i18n/ja";
 import { useDirectoryStore } from "../stores/directoryStore";
+import { useTabsStore, type PaneId } from "../stores/tabsStore";
 import { useUiStore } from "../stores/uiStore";
 
-export interface DragData {
-  path: string;
-  tabId: string;
-}
+export type DragData =
+  | { kind: "file"; path: string; tabId: string }
+  | { kind: "favorite"; path: string };
 
 export interface DropData {
-  dir: string;
+  type: "list" | "dir" | "tab" | "tabbar" | "fav";
+  dir?: string;
+  paneId?: PaneId;
+  tabId?: string;
 }
 
 function parentDir(p: string): string {
   return p.slice(0, p.lastIndexOf("\\")) || p;
 }
 
+// 行・タブなど「具体的な」ターゲットを、それを包むリスト/タブバーより優先する
+const collisionDetection: CollisionDetection = (args) => {
+  const within = pointerWithin(args);
+  const pool = within.length ? within : rectIntersection(args);
+  const specific = pool.filter((c) => {
+    const t = (c.data?.droppableContainer?.data?.current as DropData | undefined)?.type;
+    return t === "dir" || t === "tab" || t === "fav";
+  });
+  return specific.length ? specific : pool;
+};
+
 export function DndProvider({ children }: { children: ReactNode }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   );
-  const dragPaths = useUiStore((s) => s.dragPaths);
+  const drag = useUiStore((s) => s.drag);
   const dropMode = useUiStore((s) => s.dropMode);
+  const overType = useUiStore((s) => s.dragOverType);
 
   // ドラッグ中のみ Ctrl キーを監視して移動/コピーを切り替える
   useEffect(() => {
-    if (!dragPaths) return;
+    if (!drag) return;
     const update = (e: PointerEvent | KeyboardEvent) =>
       useUiStore.getState().setDropMode(e.ctrlKey ? "copy" : "move");
     window.addEventListener("pointermove", update);
@@ -46,54 +66,120 @@ export function DndProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("keydown", update);
       window.removeEventListener("keyup", update);
     };
-  }, [dragPaths]);
+  }, [drag]);
 
   const onDragStart = (e: DragStartEvent) => {
     const data = e.active.data.current as DragData | undefined;
     if (!data) return;
-    const dir = useDirectoryStore.getState();
-    const view = dir.views[data.tabId];
-    let paths: string[];
-    if (view?.selection.has(data.path)) {
-      paths = [...view.selection];
+    const ui = useUiStore.getState();
+    if (data.kind === "favorite") {
+      ui.setDrag({ kind: "favorite", paths: [data.path] });
     } else {
-      paths = [data.path];
-      if (view) dir.setSelection(data.tabId, new Set([data.path]));
+      const dir = useDirectoryStore.getState();
+      const view = dir.views[data.tabId];
+      let paths: string[];
+      if (view?.selection.has(data.path)) {
+        paths = [...view.selection];
+      } else {
+        paths = [data.path];
+        if (view) dir.setSelection(data.tabId, new Set([data.path]));
+      }
+      ui.setDrag({ kind: "file", paths, sourceTabId: data.tabId });
     }
-    useUiStore.getState().setDragPaths(paths);
-    useUiStore.getState().setDropMode("move");
+    ui.setDropMode("move");
+  };
+
+  const onDragOver = (e: DragOverEvent) => {
+    const over = e.over?.data.current as DropData | undefined;
+    useUiStore.getState().setDragOverType(over?.type ?? null);
   };
 
   const onDragEnd = (e: DragEndEvent) => {
     const ui = useUiStore.getState();
-    const paths = ui.dragPaths;
-    ui.setDragPaths(null);
-    const drop = e.over?.data.current as DropData | undefined;
-    if (!paths || !drop) return;
-    const destDir = drop.dir;
+    const current = ui.drag;
+    ui.setDrag(null);
+    ui.setDragOverType(null);
+    const over = e.over?.data.current as DropData | undefined;
+    if (!current || !over) return;
+    const tabs = useTabsStore.getState();
+
+    // お気に入りのドラッグ = そのフォルダをドロップ先ペイン/タブに表示
+    if (current.kind === "favorite") {
+      const path = current.paths[0];
+      if (over.type === "list" && over.paneId) {
+        tabs.navigate(over.paneId, path);
+      } else if (over.type === "tab" && over.paneId && over.tabId) {
+        tabs.activateTab(over.paneId, over.tabId);
+        tabs.navigate(over.paneId, path);
+      } else if (over.type === "tabbar" && over.paneId) {
+        tabs.openTab(over.paneId, path);
+      }
+      return;
+    }
+
+    // フォルダをタブバー(空き部分)へ = 新しいタブで開く
+    if (over.type === "tabbar") {
+      if (!over.paneId || !current.sourceTabId) return;
+      const view = useDirectoryStore.getState().views[current.sourceTabId];
+      const dirs = current.paths.filter(
+        (p) => view?.entries.find((en) => en.path === p)?.isDir,
+      );
+      for (const d of dirs) tabs.openTab(over.paneId, d);
+      return;
+    }
+
+    // 通常のファイル転送
+    const destDir = over.dir;
+    if (!destDir) return;
     // 自分自身(またはその配下)へのドロップは禁止
-    if (paths.some((p) => destDir === p || destDir.startsWith(p + "\\"))) return;
+    if (current.paths.some((p) => destDir === p || destDir.startsWith(p + "\\"))) return;
     const mode = ui.dropMode;
     // 同じフォルダへの移動は no-op
-    if (mode === "move" && paths.every((p) => parentDir(p) === destDir)) return;
-    void transferItems(paths, destDir, mode);
+    if (mode === "move" && current.paths.every((p) => parentDir(p) === destDir)) return;
+    void transferItems(current.paths, destDir, mode);
+  };
+
+  const badge = () => {
+    if (!drag) return null;
+    if (drag.kind === "favorite") {
+      return (
+        <>
+          <FolderOpen size={13} />
+          {ja.dnd.show}
+        </>
+      );
+    }
+    if (overType === "tabbar") {
+      return (
+        <>
+          <ExternalLink size={13} />
+          {ja.dnd.openAsTab}
+        </>
+      );
+    }
+    return (
+      <>
+        {dropMode === "copy" ? <Copy size={13} /> : <MoveRight size={13} />}
+        {drag.paths.length} {ja.dnd.items}
+      </>
+    );
   };
 
   return (
     <DndContext
       sensors={sensors}
+      collisionDetection={collisionDetection}
       onDragStart={onDragStart}
+      onDragOver={onDragOver}
       onDragEnd={onDragEnd}
-      onDragCancel={() => useUiStore.getState().setDragPaths(null)}
+      onDragCancel={() => {
+        useUiStore.getState().setDrag(null);
+        useUiStore.getState().setDragOverType(null);
+      }}
     >
       {children}
       <DragOverlay dropAnimation={null}>
-        {dragPaths && (
-          <div className="drag-badge">
-            {dropMode === "copy" ? <Copy size={13} /> : <MoveRight size={13} />}
-            {dragPaths.length} 項目
-          </div>
-        )}
+        {drag && <div className="drag-badge">{badge()}</div>}
       </DragOverlay>
     </DndContext>
   );

@@ -26,7 +26,10 @@ function TabItem({
 }) {
   const activateTab = useTabsStore((s) => s.activateTab);
   const closeTab = useTabsStore((s) => s.closeTab);
-  const drop = useDroppable({ id: `tab:${tab.id}`, data: { dir: tab.path } });
+  const drop = useDroppable({
+    id: `tab:${tab.id}`,
+    data: { type: "tab", dir: tab.path, paneId, tabId: tab.id },
+  });
 
   return (
     <div
@@ -58,9 +61,14 @@ function TabItem({
 export function TabBar({ paneId }: Props) {
   const pane = useTabsStore((s) => s.panes[paneId]);
   const openTab = useTabsStore((s) => s.openTab);
+  // タブバーの空き部分へのドロップ = 新しいタブで開く
+  const barDrop = useDroppable({ id: `tabbar:${paneId}`, data: { type: "tabbar", paneId } });
 
   return (
-    <div className="tab-bar">
+    <div
+      ref={barDrop.setNodeRef}
+      className={clsx("tab-bar", { "drop-target-bar": barDrop.isOver })}
+    >
       {pane.tabs.map((tab) => (
         <TabItem
           key={tab.id}

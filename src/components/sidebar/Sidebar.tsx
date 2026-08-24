@@ -1,4 +1,4 @@
-import { useDroppable } from "@dnd-kit/core";
+import { useDraggable, useDroppable } from "@dnd-kit/core";
 import clsx from "clsx";
 import { HardDrive, Pin, Usb, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -16,10 +16,22 @@ function openInActivePane(path: string) {
 
 function FavoriteItem({ favorite }: { favorite: Favorite }) {
   const unpin = useFavoritesStore((s) => s.unpin);
-  const drop = useDroppable({ id: `fav:${favorite.path}`, data: { dir: favorite.path } });
+  const drop = useDroppable({
+    id: `fav:${favorite.path}`,
+    data: { type: "fav", dir: favorite.path },
+  });
+  // お気に入り自体をドラッグしてペイン/タブへ「表示」できる
+  const drag = useDraggable({
+    id: `fav-drag:${favorite.path}`,
+    data: { kind: "favorite", path: favorite.path },
+  });
   return (
     <button
-      ref={drop.setNodeRef}
+      ref={(el) => {
+        drop.setNodeRef(el);
+        drag.setNodeRef(el);
+      }}
+      {...drag.listeners}
       className={clsx("sidebar-item", { "drop-target": drop.isOver })}
       title={favorite.path}
       onClick={() => openInActivePane(favorite.path)}
@@ -42,7 +54,10 @@ function FavoriteItem({ favorite }: { favorite: Favorite }) {
 }
 
 function DriveItem({ drive }: { drive: DriveInfo }) {
-  const drop = useDroppable({ id: `drive:${drive.mountPoint}`, data: { dir: drive.mountPoint } });
+  const drop = useDroppable({
+    id: `drive:${drive.mountPoint}`,
+    data: { type: "fav", dir: drive.mountPoint },
+  });
   const used = drive.totalBytes > 0 ? (drive.totalBytes - drive.freeBytes) / drive.totalBytes : 0;
   return (
     <button

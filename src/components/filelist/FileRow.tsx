@@ -65,15 +65,15 @@ export const FileRow = memo(function FileRow({
 }: Props) {
   const drag = useDraggable({
     id: `row:${tabId}:${entry.path}`,
-    data: { path: entry.path, tabId },
+    data: { kind: "file", path: entry.path, tabId },
   });
   const drop = useDroppable({
     id: `dir:${tabId}:${entry.path}`,
-    data: { dir: entry.path },
+    data: { type: "dir", dir: entry.path },
     disabled: !entry.isDir,
   });
   const osDropTarget = useUiStore((s) => entry.isDir && s.osDropDir === entry.path);
-  const isDragSource = useUiStore((s) => s.dragPaths?.includes(entry.path) ?? false);
+  const isDragSource = useUiStore((s) => s.drag?.paths.includes(entry.path) ?? false);
 
   return (
     <div

@@ -97,6 +97,11 @@ export const ja = {
     newTab: "新しいタブ",
     close: "タブを閉じる",
   },
+  dnd: {
+    show: "表示",
+    openAsTab: "タブで開く",
+    items: "項目",
+  },
   settings: {
     title: "設定",
     theme: "テーマ",

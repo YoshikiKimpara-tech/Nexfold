@@ -3,25 +3,22 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import clsx from "clsx";
 import { useCallback, useMemo, useRef } from "react";
 import {
-  copySelection,
-  deleteSelection,
   newFolderInActiveDir,
   openBatchRename,
   openEntry,
   openInNewTab,
   openInOtherPane,
   pasteIntoActiveDir,
-  renameSelected,
-  revealInExplorer,
   togglePin,
 } from "../../actions/fileActions";
 import { ja } from "../../i18n/ja";
+import { showShellContextMenu, type ExtraMenuItem } from "../../ipc/commands";
 import { sortEntries, useDirectoryStore } from "../../stores/directoryStore";
 import { useFavoritesStore } from "../../stores/favoritesStore";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useTabsStore, type PaneId } from "../../stores/tabsStore";
-import { useUiStore, type MenuItem } from "../../stores/uiStore";
+import { useUiStore } from "../../stores/uiStore";
 import type { FileEntry } from "../../types/fs";
 import { ColumnHeader } from "./ColumnHeader";
 import { FileRow } from "./FileRow";
@@ -44,7 +41,7 @@ export function FileList({ paneId, tabId }: Props) {
 
   const drop = useDroppable({
     id: `list:${tabId}`,
-    data: { dir: view?.path ?? "" },
+    data: { type: "list", dir: view?.path ?? "", paneId, tabId },
     disabled: !view,
   });
 
@@ -102,60 +99,46 @@ export function FileList({ paneId, tabId }: Props) {
         selection = new Set([entry.path]);
         setSelection(tabId, selection, index);
       }
-      const multi = selection.size > 1;
+      const paths = [...selection];
+      const multi = paths.length > 1;
       const isDual = useSettingsStore.getState().layout === "dual";
-      const hasClipboard = (useFileOpsStore.getState().clipboard?.paths.length ?? 0) > 0;
       const pinned = useFavoritesStore.getState().isPinned(entry.path);
 
-      const items: MenuItem[] = [
-        { label: ja.contextMenu.open, onClick: () => openEntry(paneId, entry) },
-        ...(entry.isDir
-          ? [
-              {
-                label: ja.contextMenu.openInNewTab,
-                onClick: () => openInNewTab(paneId, entry.path),
-              },
-              ...(isDual
-                ? [
-                    {
-                      label: ja.contextMenu.openInOtherPane,
-                      onClick: () => openInOtherPane(paneId, entry.path),
-                    },
-                  ]
-                : []),
-            ]
-          : []),
-        { label: ja.contextMenu.revealInExplorer, onClick: () => revealInExplorer(entry.path) },
-        { separator: true, label: "" },
-        { label: `${ja.contextMenu.copy} (Ctrl+C)`, onClick: () => copySelection("copy") },
-        { label: `${ja.contextMenu.cut} (Ctrl+X)`, onClick: () => copySelection("cut") },
-        {
-          label: `${ja.contextMenu.paste} (Ctrl+V)`,
-          disabled: !hasClipboard || !entry.isDir,
-          onClick: () => void pasteIntoActiveDir(),
-        },
-        { separator: true, label: "" },
-        ...(multi
-          ? [{ label: ja.contextMenu.batchRename, onClick: () => openBatchRename() }]
-          : [{ label: `${ja.contextMenu.rename} (F2)`, onClick: () => renameSelected() }]),
-        {
-          label: `${ja.contextMenu.delete} (Del)`,
-          danger: true,
-          onClick: () => void deleteSelection(),
-        },
-        ...(entry.isDir
-          ? [
-              { separator: true, label: "" },
-              {
-                label: pinned
-                  ? ja.contextMenu.unpinFromFavorites
-                  : ja.contextMenu.pinToFavorites,
-                onClick: () => togglePin(entry.path),
-              },
-            ]
-          : []),
-      ];
-      useUiStore.getState().openMenu(e.clientX, e.clientY, items);
+      // ネイティブシェルメニューの先頭に合流させる独自項目
+      const extras: ExtraMenuItem[] = [];
+      if (!multi && entry.isDir) {
+        extras.push({ id: "openNewTab", label: ja.contextMenu.openInNewTab });
+        if (isDual) {
+          extras.push({ id: "openOtherPane", label: ja.contextMenu.openInOtherPane });
+        }
+        extras.push({
+          id: pinned ? "unpin" : "pin",
+          label: pinned ? ja.contextMenu.unpinFromFavorites : ja.contextMenu.pinToFavorites,
+        });
+      }
+      if (multi) extras.push({ id: "batchRename", label: ja.contextMenu.batchRename });
+
+      void showShellContextMenu(paths, extras)
+        .then((action) => {
+          // シェル側の操作(削除・貼り付け等)を反映するため遅延リロード
+          setTimeout(() => useDirectoryStore.getState().reloadByPath(current.path), 800);
+          switch (action) {
+            case "openNewTab":
+              openInNewTab(paneId, entry.path);
+              break;
+            case "openOtherPane":
+              openInOtherPane(paneId, entry.path);
+              break;
+            case "pin":
+            case "unpin":
+              togglePin(entry.path);
+              break;
+            case "batchRename":
+              openBatchRename();
+              break;
+          }
+        })
+        .catch(() => {});
     },
     [paneId, tabId, sorted, setSelection, setActivePane],
   );
