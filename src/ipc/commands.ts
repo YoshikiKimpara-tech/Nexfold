@@ -36,3 +36,11 @@ export const applyBatchRename = (pairs: RenamePair[]) =>
 
 export const getFileIcon = (path: string, ext: string, isDir: boolean) =>
   invoke<string>("get_file_icon", { path, ext, isDir });
+
+export interface UserThemesResult {
+  themes: unknown[];
+  customCss: string | null;
+  themesDir: string;
+}
+
+export const readUserThemes = () => invoke<UserThemesResult>("read_user_themes");

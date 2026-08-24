@@ -1,8 +1,9 @@
-import { Columns2, Eye, EyeOff, Moon, PanelLeft, Square, Sun } from "lucide-react";
+import { Columns2, Eye, EyeOff, Moon, PanelLeft, Settings, Square, Sun } from "lucide-react";
 import { ja } from "../../i18n/ja";
 import { useDirectoryStore } from "../../stores/directoryStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useTabsStore } from "../../stores/tabsStore";
+import { useUiStore } from "../../stores/uiStore";
 import { applyTheme } from "../../themes/applyTheme";
 
 export function GlobalToolbar() {
@@ -54,6 +55,13 @@ export function GlobalToolbar() {
         }}
       >
         {settings.theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+      </button>
+      <button
+        className="icon-button"
+        title={ja.settings.open}
+        onClick={() => useUiStore.getState().openDialog({ kind: "settings" })}
+      >
+        <Settings size={16} />
       </button>
     </div>
   );

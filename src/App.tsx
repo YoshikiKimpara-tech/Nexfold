@@ -1,9 +1,15 @@
 import { useEffect, useRef } from "react";
+import { BatchRenameDialog } from "./components/dialogs/BatchRenameDialog";
+import { InputDialog } from "./components/dialogs/InputDialog";
+import { SettingsDialog } from "./components/dialogs/SettingsDialog";
 import { GlobalToolbar } from "./components/layout/GlobalToolbar";
 import { StatusBar } from "./components/layout/StatusBar";
+import { ContextMenu } from "./components/menu/ContextMenu";
 import { PaneContainer } from "./components/pane/PaneContainer";
 import { Sidebar } from "./components/sidebar/Sidebar";
+import { DndProvider } from "./dnd/DndProvider";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
+import { useOsDrop } from "./hooks/useOsDrop";
 import { onFileOpDone, onFileOpProgress, onFolderSizeProgress } from "./ipc/events";
 import { ja } from "./i18n/ja";
 import { useDirectoryStore } from "./stores/directoryStore";
@@ -11,12 +17,18 @@ import { useFavoritesStore } from "./stores/favoritesStore";
 import { useFileOpsStore } from "./stores/fileOpsStore";
 import { useSettingsStore } from "./stores/settingsStore";
 import { useTabsStore } from "./stores/tabsStore";
-import { applyTheme } from "./themes/applyTheme";
+import { applyTheme, loadUserThemes } from "./themes/applyTheme";
 import "./styles/variables.css";
 import "./styles/global.css";
 
 if (import.meta.env.DEV) {
   // CDP経由のデバッグ用
+  void import("./actions/fileActions").then((actions) => {
+    Object.assign(window as object, { __actions: actions });
+  });
+  void import("./stores/uiStore").then((m) => {
+    Object.assign(window as object, { __ui: m.useUiStore });
+  });
   Object.assign(window as object, {
     __stores: {
       dir: useDirectoryStore,
@@ -38,6 +50,7 @@ export default function App() {
       initialized.current = true;
       void (async () => {
         await useSettingsStore.getState().load();
+        await loadUserThemes();
         applyTheme(useSettingsStore.getState().theme);
         await useFavoritesStore.getState().load();
         await useTabsStore.getState().load();
@@ -64,19 +77,26 @@ export default function App() {
   }, []);
 
   useKeyboardShortcuts();
+  useOsDrop();
 
   if (!loaded) return null;
 
   return (
-    <div className="app-shell">
-      <GlobalToolbar />
-      <div className="app-body">
-        {sidebarVisible && <Sidebar />}
-        <div className="app-main">
-          <PaneContainer />
+    <DndProvider>
+      <div className="app-shell">
+        <GlobalToolbar />
+        <div className="app-body">
+          {sidebarVisible && <Sidebar />}
+          <div className="app-main">
+            <PaneContainer />
+          </div>
         </div>
+        <StatusBar />
       </div>
-      <StatusBar />
-    </div>
+      <ContextMenu />
+      <InputDialog />
+      <BatchRenameDialog />
+      <SettingsDialog />
+    </DndProvider>
   );
 }

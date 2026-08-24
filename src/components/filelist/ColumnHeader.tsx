@@ -34,14 +34,36 @@ export function ColumnHeader({ tabId }: Props) {
         .map((c) => {
           const key = SORTABLE[c.key];
           return (
-            <button
-              key={c.key}
-              className="col"
-              style={{ width: c.width }}
-              onClick={key ? () => setSort(tabId, key) : undefined}
-            >
-              {ja.columns[c.key]} {key ? arrow(key) : null}
-            </button>
+            <div key={c.key} className="col-wrap" style={{ width: c.width }}>
+              <button
+                className="col"
+                style={{ width: "100%" }}
+                onClick={key ? () => setSort(tabId, key) : undefined}
+              >
+                {ja.columns[c.key]} {key ? arrow(key) : null}
+              </button>
+              <div
+                className="col-resize"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  const startX = e.clientX;
+                  const startWidth = c.width;
+                  const onMove = (ev: MouseEvent) => {
+                    const width = Math.max(50, startWidth + ev.clientX - startX);
+                    const s = useSettingsStore.getState();
+                    s.update({
+                      columns: s.columns.map((x) => (x.key === c.key ? { ...x, width } : x)),
+                    });
+                  };
+                  const onUp = () => {
+                    window.removeEventListener("mousemove", onMove);
+                    window.removeEventListener("mouseup", onUp);
+                  };
+                  window.addEventListener("mousemove", onMove);
+                  window.addEventListener("mouseup", onUp);
+                }}
+              />
+            </div>
           );
         })}
     </div>

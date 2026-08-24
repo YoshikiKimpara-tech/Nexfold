@@ -2,7 +2,7 @@ mod commands;
 mod error;
 mod state;
 
-use commands::{drives, folder_size, fs_list, fs_ops, icons, rename_batch};
+use commands::{drives, folder_size, fs_list, fs_ops, icons, rename_batch, themes};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -28,6 +28,7 @@ pub fn run() {
             fs_ops::exists_conflicts,
             rename_batch::apply_batch_rename,
             icons::get_file_icon,
+            themes::read_user_themes,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

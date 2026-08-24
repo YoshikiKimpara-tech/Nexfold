@@ -97,4 +97,13 @@ export const ja = {
     newTab: "新しいタブ",
     close: "タブを閉じる",
   },
+  settings: {
+    title: "設定",
+    theme: "テーマ",
+    userThemes: "ユーザーテーマ",
+    openThemeFolder: "テーマフォルダを開く",
+    reloadThemes: "再読込",
+    columns: "表示する列",
+    open: "設定",
+  },
 } as const;

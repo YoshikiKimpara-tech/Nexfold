@@ -1,3 +1,4 @@
+import { useDraggable, useDroppable } from "@dnd-kit/core";
 import clsx from "clsx";
 import { File, Folder } from "lucide-react";
 import { memo } from "react";
@@ -5,11 +6,13 @@ import { useFileIcon } from "../../hooks/useFileIcon";
 import { ja } from "../../i18n/ja";
 import type { FolderSize } from "../../stores/directoryStore";
 import type { ColumnSetting } from "../../stores/settingsStore";
+import { useUiStore } from "../../stores/uiStore";
 import type { FileEntry } from "../../types/fs";
 import { formatBytes, formatDate } from "../../utils/format";
 
 interface Props {
   entry: FileEntry;
+  tabId: string;
   index: number;
   selected: boolean;
   columns: ColumnSetting[];
@@ -39,8 +42,7 @@ function columnValue(
     case "size":
       return entry.isDir ? "" : formatBytes(entry.size);
     case "folderSize":
-      if (!entry.isDir) return "";
-      if (!folderSize) return "";
+      if (!entry.isDir || !folderSize) return "";
       return folderSize.done ? formatBytes(folderSize.bytes) : `${formatBytes(folderSize.bytes)}…`;
     case "ext":
       return entry.isDir ? ja.list.folderType : entry.ext;
@@ -51,6 +53,7 @@ function columnValue(
 
 export const FileRow = memo(function FileRow({
   entry,
+  tabId,
   index,
   selected,
   columns,
@@ -60,11 +63,30 @@ export const FileRow = memo(function FileRow({
   onDoubleClick,
   onContextMenu,
 }: Props) {
+  const drag = useDraggable({
+    id: `row:${tabId}:${entry.path}`,
+    data: { path: entry.path, tabId },
+  });
+  const drop = useDroppable({
+    id: `dir:${tabId}:${entry.path}`,
+    data: { dir: entry.path },
+    disabled: !entry.isDir,
+  });
+  const osDropTarget = useUiStore((s) => entry.isDir && s.osDropDir === entry.path);
+  const isDragSource = useUiStore((s) => s.dragPaths?.includes(entry.path) ?? false);
+
   return (
     <div
+      ref={(el) => {
+        drag.setNodeRef(el);
+        drop.setNodeRef(el);
+      }}
+      {...drag.listeners}
       className={clsx("file-row", {
         selected,
         "hidden-file": entry.isHidden,
+        "drop-target": (drop.isOver && !isDragSource) || osDropTarget,
+        "drag-source": isDragSource,
       })}
       style={{ transform: `translateY(${top}px)` }}
       onClick={(e) => onClick(e, index)}

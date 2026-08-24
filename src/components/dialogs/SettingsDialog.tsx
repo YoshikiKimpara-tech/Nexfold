@@ -1,0 +1,86 @@
+import { openPath } from "@tauri-apps/plugin-opener";
+import { ja } from "../../i18n/ja";
+import { useSettingsStore } from "../../stores/settingsStore";
+import { useUiStore } from "../../stores/uiStore";
+import { applyTheme, availableThemes, loadUserThemes, userThemesDir } from "../../themes/applyTheme";
+
+export function SettingsDialog() {
+  const dialog = useUiStore((s) => s.dialog);
+  const closeDialog = useUiStore((s) => s.closeDialog);
+  const settings = useSettingsStore();
+
+  if (dialog?.kind !== "settings") return null;
+
+  return (
+    <div className="dialog-backdrop" onMouseDown={closeDialog}>
+      <div className="dialog" onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-title">{ja.settings.title}</div>
+
+        <div className="settings-row">
+          <span>{ja.settings.theme}</span>
+          <select
+            value={settings.theme}
+            onChange={(e) => {
+              settings.update({ theme: e.target.value });
+              applyTheme(e.target.value);
+            }}
+          >
+            {availableThemes().map((t) => (
+              <option key={t.name} value={t.name}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="settings-row">
+          <span>{ja.settings.userThemes}</span>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button
+              className="button secondary"
+              onClick={() => void openPath(userThemesDir())}
+            >
+              {ja.settings.openThemeFolder}
+            </button>
+            <button
+              className="button secondary"
+              onClick={() =>
+                void loadUserThemes().then(() => applyTheme(useSettingsStore.getState().theme))
+              }
+            >
+              {ja.settings.reloadThemes}
+            </button>
+          </div>
+        </div>
+
+        <div className="settings-row">
+          <span>{ja.settings.columns}</span>
+          <div className="settings-checks">
+            {settings.columns.map((c) => (
+              <label key={c.key} className="check">
+                <input
+                  type="checkbox"
+                  checked={c.visible}
+                  onChange={(e) =>
+                    settings.update({
+                      columns: settings.columns.map((x) =>
+                        x.key === c.key ? { ...x, visible: e.target.checked } : x,
+                      ),
+                    })
+                  }
+                />
+                {ja.columns[c.key]}
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div className="dialog-buttons">
+          <button className="button primary" onClick={closeDialog}>
+            {ja.dialogs.ok}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
