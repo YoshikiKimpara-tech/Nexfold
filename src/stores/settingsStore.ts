@@ -28,6 +28,8 @@ export interface Settings {
   backgroundImage: string;
   /** 背景画像の濃さ (0.05-0.6) */
   backgroundOpacity: number;
+  /** ドラッグ&ドロップの移動/コピー前に確認ダイアログを出す */
+  confirmDrop: boolean;
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -47,6 +49,7 @@ const DEFAULT_SETTINGS: Settings = {
   paneSplit: 0.5,
   backgroundImage: "",
   backgroundOpacity: 0.15,
+  confirmDrop: true,
 };
 
 const store = new LazyStore("settings.json");
@@ -108,6 +111,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       paneSplit: s.paneSplit,
       backgroundImage: s.backgroundImage,
       backgroundOpacity: s.backgroundOpacity,
+      confirmDrop: s.confirmDrop,
     });
   },
 }));

@@ -149,9 +149,14 @@ export const ja = {
     show: "表示",
     toGroup: "グループへ移動",
     copyHere: "コピー",
-    copyTitle: "フォルダのコピー",
+    copyTitle: "コピーの確認",
+    moveTitle: "移動の確認",
     confirmTabCopy: (name: string, dest: string) =>
       `「${name}」を以下にコピーしますか?\n${dest}`,
+    confirmTransfer: (n: number, dest: string, mode: "move" | "copy") =>
+      `${n} 個の項目を以下に${mode === "move" ? "移動" : "コピー"}しますか?\n${dest}${
+        mode === "move" ? "\n(Ctrlキーを押しながらドロップするとコピーになります)" : ""
+      }`,
     openAsTab: "タブで開く",
     items: "項目",
   },
@@ -164,6 +169,8 @@ export const ja = {
     columns: "表示する列",
     font: "フォント",
     fontPlaceholder: "既定 (Yu Gothic UI)",
+    confirmDrop: "ドラッグ&ドロップ",
+    confirmDropLabel: "移動/コピー前に確認する",
     background: "背景画像",
     backgroundImages: "画像",
     backgroundSelect: "画像を選択...",

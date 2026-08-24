@@ -161,6 +161,18 @@ export function SettingsDialog() {
         </div>
 
         <div className="settings-row">
+          <span>{ja.settings.confirmDrop}</span>
+          <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <input
+              type="checkbox"
+              checked={settings.confirmDrop}
+              onChange={(e) => settings.update({ confirmDrop: e.target.checked })}
+            />
+            {ja.settings.confirmDropLabel}
+          </label>
+        </div>
+
+        <div className="settings-row">
           <span>{ja.settings.columns}</span>
           <div className="settings-checks">
             {settings.columns.map((c) => (

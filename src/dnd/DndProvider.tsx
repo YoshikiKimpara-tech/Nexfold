@@ -21,6 +21,7 @@ import { ja } from "../i18n/ja";
 import { useDirectoryStore } from "../stores/directoryStore";
 import { useFavoritesStore } from "../stores/favoritesStore";
 import { useFileOpsStore } from "../stores/fileOpsStore";
+import { useSettingsStore } from "../stores/settingsStore";
 import { useTabsStore, type PaneId } from "../stores/tabsStore";
 import { useUiStore } from "../stores/uiStore";
 
@@ -144,11 +145,14 @@ export function DndProvider({ children }: { children: ReactNode }) {
         const destDir = over.dir;
         if (destDir === src || destDir.startsWith(src + "\\")) return; // 自分の中へは不可
         void (async () => {
-          const ok = await confirm(
-            ja.dnd.confirmTabCopy(src.split("\\").pop() ?? src, destDir),
-            { title: ja.dnd.copyTitle },
-          );
-          if (ok) await transferItems([src], destDir, "copy");
+          if (useSettingsStore.getState().confirmDrop) {
+            const ok = await confirm(
+              ja.dnd.confirmTabCopy(src.split("\\").pop() ?? src, destDir),
+              { title: ja.dnd.copyTitle },
+            );
+            if (!ok) return;
+          }
+          await transferItems([src], destDir, "copy");
         })().catch((err) => {
           useFileOpsStore.getState().finishOp("", ja.fileOp.error(String(err)));
         });
@@ -207,7 +211,18 @@ export function DndProvider({ children }: { children: ReactNode }) {
     const mode = ui.dropMode;
     // 同じフォルダへの移動は no-op
     if (mode === "move" && current.paths.every((p) => parentDir(p) === destDir)) return;
-    void transferItems(current.paths, destDir, mode);
+    const paths = current.paths;
+    void (async () => {
+      if (useSettingsStore.getState().confirmDrop) {
+        const ok = await confirm(ja.dnd.confirmTransfer(paths.length, destDir, mode), {
+          title: mode === "move" ? ja.dnd.moveTitle : ja.dnd.copyTitle,
+        });
+        if (!ok) return;
+      }
+      await transferItems(paths, destDir, mode);
+    })().catch((err) => {
+      useFileOpsStore.getState().finishOp("", ja.fileOp.error(String(err)));
+    });
   };
 
   const badge = () => {
