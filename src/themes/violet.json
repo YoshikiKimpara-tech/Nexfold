@@ -1,0 +1,18 @@
+{
+  "name": "violet",
+  "type": "dark",
+  "colors": {
+    "bg": "#17111f",
+    "bg-secondary": "#1e1729",
+    "bg-tertiary": "#271e35",
+    "bg-hover": "#271e35",
+    "bg-selected": "#55337a",
+    "bg-selected-inactive": "#2e2440",
+    "text": "#e8dff5",
+    "text-muted": "#9b8ab5",
+    "accent": "#a855f7",
+    "border": "#322646",
+    "danger": "#ff5c7c",
+    "drop-target": "rgba(168, 85, 247, 0.16)"
+  }
+}

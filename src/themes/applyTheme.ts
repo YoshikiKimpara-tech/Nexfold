@@ -1,6 +1,9 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { readUserThemes } from "../ipc/commands";
 import { useSettingsStore } from "../stores/settingsStore";
+import amberTheme from "./amber.json";
+import azureTheme from "./azure.json";
+import crimsonTheme from "./crimson.json";
 import darkTheme from "./dark.json";
 import draculaTheme from "./dracula.json";
 import forestTheme from "./forest.json";
@@ -13,6 +16,7 @@ import nordTheme from "./nord.json";
 import sakuraTheme from "./sakura.json";
 import solarizedDarkTheme from "./solarized-dark.json";
 import solarizedLightTheme from "./solarized-light.json";
+import violetTheme from "./violet.json";
 
 export interface Theme {
   name: string;
@@ -23,6 +27,10 @@ export interface Theme {
 export const BUILTIN_THEMES: Theme[] = [
   darkTheme,
   midnightTheme,
+  azureTheme,
+  violetTheme,
+  crimsonTheme,
+  amberTheme,
   nordTheme,
   draculaTheme,
   gruvboxTheme,

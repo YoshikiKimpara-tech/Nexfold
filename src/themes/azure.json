@@ -1,0 +1,18 @@
+{
+  "name": "azure",
+  "type": "dark",
+  "colors": {
+    "bg": "#0d1626",
+    "bg-secondary": "#111d33",
+    "bg-tertiary": "#16253f",
+    "bg-hover": "#16253f",
+    "bg-selected": "#1d4f8c",
+    "bg-selected-inactive": "#1c2b45",
+    "text": "#d6e4f7",
+    "text-muted": "#7d93b5",
+    "accent": "#3b82f6",
+    "border": "#1f3050",
+    "danger": "#ff5c5c",
+    "drop-target": "rgba(59, 130, 246, 0.16)"
+  }
+}

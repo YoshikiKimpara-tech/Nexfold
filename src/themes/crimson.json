@@ -1,0 +1,18 @@
+{
+  "name": "crimson",
+  "type": "dark",
+  "colors": {
+    "bg": "#201113",
+    "bg-secondary": "#2a1619",
+    "bg-tertiary": "#351c20",
+    "bg-hover": "#351c20",
+    "bg-selected": "#7a2230",
+    "bg-selected-inactive": "#3d2126",
+    "text": "#f2dfe1",
+    "text-muted": "#a87f86",
+    "accent": "#ff4d6a",
+    "border": "#452229",
+    "danger": "#ff9f1c",
+    "drop-target": "rgba(255, 77, 106, 0.15)"
+  }
+}

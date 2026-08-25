@@ -1,0 +1,18 @@
+{
+  "name": "amber",
+  "type": "dark",
+  "colors": {
+    "bg": "#211c10",
+    "bg-secondary": "#2a2415",
+    "bg-tertiary": "#362e1b",
+    "bg-hover": "#362e1b",
+    "bg-selected": "#6b5618",
+    "bg-selected-inactive": "#3a3220",
+    "text": "#f0e6c8",
+    "text-muted": "#a89a6e",
+    "accent": "#ffc832",
+    "border": "#453b22",
+    "danger": "#ff6b5e",
+    "drop-target": "rgba(255, 200, 50, 0.15)"
+  }
+}
