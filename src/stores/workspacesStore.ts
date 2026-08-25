@@ -90,7 +90,8 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => ({
   applyToPane: (name, paneId) => {
     const ws = get().workspaces.find((w) => w.name === name);
     if (!ws) return;
-    useTabsStore.getState().applyWorkspaceToPane(paneId, ws.left, ws.leftActive);
+    // 既存タブを上書きせず、新規タブとして追加する
+    useTabsStore.getState().appendWorkspaceToPane(paneId, ws.left, ws.leftActive);
   },
   remove: (name) => {
     if (!get().loaded) return;
