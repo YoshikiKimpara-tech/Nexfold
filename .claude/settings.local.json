@@ -15,7 +15,8 @@
       "mcp__gitlab-mcp__get_pipeline",
       "mcp__gitlab-mcp__list_pipeline_jobs",
       "mcp__gitlab-mcp__create_pipeline",
-      "mcp__gitlab-mcp__get_pipeline_job_output"
+      "mcp__gitlab-mcp__get_pipeline_job_output",
+      "Bash(pnpm install *)"
     ]
   }
 }

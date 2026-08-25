@@ -20,6 +20,7 @@ build-windows:
     RUSTUP_HOME: $CI_PROJECT_DIR\.rustup
   cache:
     key: windows-build
+    when: always
     paths:
       - .cargo/
       - .rustup/
@@ -29,7 +30,7 @@ build-windows:
     # Node.js + pnpm
     - choco install -y nodejs-lts --no-progress
     - $env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [System.Environment]::GetEnvironmentVariable('Path','User')
-    - npm install -g pnpm
+    - npm install -g pnpm@10.15.0
     # VS Build Tools (C++) が無いランナーでは導入する
     - |
       $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -44,13 +45,12 @@ build-windows:
     - rustc --version
   script:
     - pnpm install
-    - pnpm tauri build
+    - pnpm tauri build --bundles nsis
     - '"BUILD_JOB_ID=$env:CI_JOB_ID" | Out-File -FilePath build.env -Encoding ascii'
   artifacts:
     name: "CustomExplorer-$CI_COMMIT_TAG"
     paths:
       - src-tauri/target/release/bundle/nsis/*.exe
-      - src-tauri/target/release/bundle/msi/*.msi
     reports:
       dotenv: build.env
     expire_in: never
