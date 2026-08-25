@@ -198,6 +198,7 @@ export const ja = {
   settings: {
     title: "設定",
     theme: "テーマ",
+    vividness: "鮮やかさ",
     userThemes: "ユーザーテーマ",
     openThemeFolder: "テーマフォルダを開く",
     reloadThemes: "再読込",

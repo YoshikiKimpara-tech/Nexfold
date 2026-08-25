@@ -32,6 +32,8 @@ export interface Settings {
   confirmDrop: boolean;
   /** ペイン境界線を表示する(オフでも掴んでリサイズは可能) */
   paneDividerVisible: boolean;
+  /** テーマの彩度係数 (0-2、1=そのまま) */
+  themeVividness: number;
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -53,6 +55,7 @@ const DEFAULT_SETTINGS: Settings = {
   backgroundOpacity: 0.15,
   confirmDrop: true,
   paneDividerVisible: true,
+  themeVividness: 1,
 };
 
 const store = new LazyStore("settings.json");
@@ -116,6 +119,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       backgroundOpacity: s.backgroundOpacity,
       confirmDrop: s.confirmDrop,
       paneDividerVisible: s.paneDividerVisible,
+      themeVividness: s.themeVividness,
     });
   },
 }));

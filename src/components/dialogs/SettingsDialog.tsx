@@ -58,6 +58,32 @@ export function SettingsDialog() {
         </div>
 
         <div className="settings-row">
+          <span>{ja.settings.vividness}</span>
+          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <input
+              type="range"
+              min={0}
+              max={200}
+              step={5}
+              style={{ width: 200 }}
+              value={Math.round(settings.themeVividness * 100)}
+              onChange={(e) => {
+                const themeVividness = Number(e.target.value) / 100;
+                settings.update({ themeVividness });
+                applyTheme(settings.theme, themeVividness);
+              }}
+              onDoubleClick={() => {
+                settings.update({ themeVividness: 1 });
+                applyTheme(settings.theme, 1);
+              }}
+            />
+            <span className="settings-hint" style={{ width: 40 }}>
+              {Math.round(settings.themeVividness * 100)}%
+            </span>
+          </div>
+        </div>
+
+        <div className="settings-row">
           <span>{ja.settings.userThemes}</span>
           <div style={{ display: "flex", gap: 8 }}>
             <button
