@@ -69,13 +69,16 @@ export const FileRow = memo(function FileRow({
   const osDropTarget = useUiStore((s) => entry.isDir && s.osDropDir === entry.path);
   const isDragSource = useUiStore((s) => s.drag?.paths.includes(entry.path) ?? false);
 
-  // Alt+ドラッグ = OSへのドラッグアウト(Teams・エクスプローラー等へドロップ可能)
+  // Alt+ドラッグ = OSへのドラッグアウト(Teams・VSCode・エクスプローラー等へドロップ可能)
   const beginOsDragOut = async () => {
     const view = useDirectoryStore.getState().views[tabId];
     const paths = view?.selection.has(entry.path) ? [...view.selection] : [entry.path];
     try {
       const iconUrl = await getFileIcon(entry.path, entry.ext, entry.isDir).catch(() => "");
-      const icon = iconUrl.replace(/^data:image\/png;base64,/, "");
+      // プラグインは "data:image/png;base64," プレフィックス必須
+      const icon = iconUrl.startsWith("data:image/png;base64,")
+        ? iconUrl
+        : "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
       const { startDrag } = await import("@crabnebula/tauri-plugin-drag");
       await startDrag({ item: paths, icon });
     } catch (e) {
