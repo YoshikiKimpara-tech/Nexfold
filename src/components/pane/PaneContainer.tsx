@@ -5,6 +5,7 @@ import { Pane } from "./Pane";
 export function PaneContainer() {
   const layout = useSettingsStore((s) => s.layout);
   const paneSplit = useSettingsStore((s) => s.paneSplit);
+  const dividerVisible = useSettingsStore((s) => s.paneDividerVisible);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const startResize = (e: React.MouseEvent) => {
@@ -39,7 +40,11 @@ export function PaneContainer() {
       <div className="pane-wrap" style={{ width: `${paneSplit * 100}%` }}>
         <Pane paneId="left" />
       </div>
-      <div className="pane-divider" onMouseDown={startResize} onDoubleClick={() => useSettingsStore.getState().update({ paneSplit: 0.5 })} />
+      <div
+        className={dividerVisible ? "pane-divider" : "pane-divider invisible"}
+        onMouseDown={startResize}
+        onDoubleClick={() => useSettingsStore.getState().update({ paneSplit: 0.5 })}
+      />
       <div className="pane-wrap" style={{ flex: 1 }}>
         <Pane paneId="right" />
       </div>

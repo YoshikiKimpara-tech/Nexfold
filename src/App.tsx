@@ -4,6 +4,7 @@ import { CleanupDialog } from "./components/dialogs/CleanupDialog";
 import { InputDialog } from "./components/dialogs/InputDialog";
 import { PreviewOverlay } from "./components/dialogs/PreviewOverlay";
 import { SearchDialog } from "./components/dialogs/SearchDialog";
+import { SearchResultsOverlay } from "./components/dialogs/SearchResultsOverlay";
 import { SettingsDialog } from "./components/dialogs/SettingsDialog";
 import { WorkspacesDialog } from "./components/dialogs/WorkspacesDialog";
 import { GlobalToolbar } from "./components/layout/GlobalToolbar";
@@ -18,9 +19,11 @@ import {
   onFileOpDone,
   onFileOpProgress,
   onFolderSizeProgress,
+  onFsChanged,
   onSearchDone,
   onSearchResult,
 } from "./ipc/events";
+import { useSearchStore } from "./stores/searchStore";
 import { ja } from "./i18n/ja";
 import { useDirectoryStore } from "./stores/directoryStore";
 import { useFavoritesStore } from "./stores/favoritesStore";
@@ -78,8 +81,13 @@ export default function App() {
         useDirectoryStore.getState().applySizeProgress(p.scanId, p.path, p.bytes, p.done),
       ),
       onFileOpProgress((p) => useFileOpsStore.getState().applyProgress(p)),
-      onSearchResult((p) => useDirectoryStore.getState().appendSearchResults(p.scanId, p.entries)),
-      onSearchDone((p) => useDirectoryStore.getState().finishSearch(p.scanId, p.truncated)),
+      onSearchResult((p) => useSearchStore.getState().append(p.scanId, p.entries)),
+      onSearchDone((p) => useSearchStore.getState().finish(p.scanId, p.truncated)),
+      onFsChanged((watchId) => {
+        if (watchId.startsWith("watch-")) {
+          void useDirectoryStore.getState().softReload(watchId.slice("watch-".length));
+        }
+      }),
       onFileOpDone((p) => {
         useFileOpsStore
           .getState()
@@ -117,6 +125,7 @@ export default function App() {
       <SettingsDialog />
       <CleanupDialog />
       <SearchDialog />
+      <SearchResultsOverlay />
       <PreviewOverlay />
       <WorkspacesDialog />
     </DndProvider>

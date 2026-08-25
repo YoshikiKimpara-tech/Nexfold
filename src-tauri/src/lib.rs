@@ -4,7 +4,7 @@ mod state;
 
 use commands::{
     cleanup, clipboard, drives, folder_size, fonts, fs_list, fs_ops, icons, rename_batch, search,
-    shell_menu, themes, undo,
+    shell_menu, themes, undo, watch,
 };
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -15,6 +15,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_window_state::Builder::new().build())
         .plugin(tauri_plugin_drag::init())
+        .manage(watch::WatchRegistry::default())
         .manage(state::ScanRegistry::default())
         .manage(state::OpRegistry::default())
         .manage(state::IconCache::default())
@@ -48,6 +49,8 @@ pub fn run() {
             clipboard::set_clipboard_text,
             undo::restore_from_trash,
             undo::read_text_preview,
+            watch::start_watch,
+            watch::stop_watch,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

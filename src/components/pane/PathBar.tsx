@@ -1,8 +1,7 @@
-import { ArrowLeft, ArrowRight, ArrowUp, Check, Copy, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ja } from "../../i18n/ja";
 import { setClipboardText } from "../../ipc/commands";
-import { useDirectoryStore } from "../../stores/directoryStore";
 import { useTabsStore, type PaneId } from "../../stores/tabsStore";
 
 interface Props {
@@ -13,7 +12,6 @@ export function PathBar({ paneId }: Props) {
   const pane = useTabsStore((s) => s.panes[paneId]);
   const tab = pane.tabs.find((t) => t.id === pane.activeTabId) ?? pane.tabs[0];
   const { navigate, goBack, goForward, goUp } = useTabsStore.getState();
-  const searchQuery = useDirectoryStore((s) => s.views[tab.id]?.searchQuery ?? null);
 
   const [input, setInput] = useState(tab.path);
   const [copied, setCopied] = useState(false);
@@ -64,20 +62,6 @@ export function PathBar({ paneId }: Props) {
       <button className="icon-button" title={ja.toolbar.copyPath} onClick={copyPath}>
         {copied ? <Check size={14} color="var(--color-accent)" /> : <Copy size={14} />}
       </button>
-      {searchQuery != null && (
-        <div className="search-chip" title={ja.search.results(searchQuery, 0).split(":")[0]}>
-          <Search size={13} />
-          <span className="chip-label">{searchQuery}</span>
-          <button
-            className="icon-button"
-            style={{ width: 20, height: 20 }}
-            title={ja.search.clear}
-            onClick={() => useDirectoryStore.getState().clearSearch(tab.id)}
-          >
-            <X size={12} />
-          </button>
-        </div>
-      )}
     </div>
   );
 }

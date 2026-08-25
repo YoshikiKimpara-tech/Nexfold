@@ -37,6 +37,8 @@ export function PreviewOverlay() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" || e.key === " ") {
         e.preventDefault();
+        // 閉じた直後にショートカット側が同じSpaceで再オープンしないよう伝播を止める
+        e.stopPropagation();
         closeDialog();
       }
     };

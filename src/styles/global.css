@@ -280,6 +280,10 @@ input:focus {
   opacity: 0.35;
 }
 
+.pane-divider.invisible::after {
+  opacity: 0;
+}
+
 .pane-divider:hover::after,
 .pane-divider:active::after {
   left: 2px;
@@ -914,6 +918,115 @@ input:focus {
 .cleanup-message {
   color: var(--color-accent);
   font-size: var(--font-size-small);
+}
+
+/* ---------- Search results pane ---------- */
+.search-pane {
+  position: fixed;
+  top: 37px;
+  right: 0;
+  bottom: 23px;
+  width: 46vw;
+  min-width: 420px;
+  z-index: 800;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg-secondary);
+  border-left: 1px solid var(--color-accent);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
+}
+
+.search-pane-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.search-pane-header .label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.search-pane-header .sub {
+  flex: 1;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+
+.search-pane-body {
+  flex: 1;
+  overflow: auto;
+  position: relative;
+  background: var(--color-bg);
+}
+
+.search-result-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+}
+
+.search-result-row:hover {
+  background: var(--color-bg-hover);
+}
+
+.search-result-row.selected {
+  background: var(--color-bg-selected);
+}
+
+.search-result-row img,
+.search-result-row svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.search-result-row .name {
+  flex-shrink: 0;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-result-row .parent-path {
+  flex: 1;
+}
+
+.search-result-row .num {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-size-small);
+  flex-shrink: 0;
+}
+
+.search-result-row .date {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  flex-shrink: 0;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* ---------- Preview overlay ---------- */

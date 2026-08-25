@@ -13,16 +13,9 @@ export function StatusBar() {
 
   const opList = Object.values(ops);
 
-  const searchStatus =
-    view?.searchQuery != null
-      ? view.loading
-        ? ja.search.searching(view.searchQuery)
-        : `${ja.search.results(view.searchQuery, view.entries.length)}${view.searchTruncated ? ` ${ja.search.truncated}` : ""}`
-      : null;
-
   return (
     <div className="status-bar">
-      <span>{searchStatus ?? (view ? ja.list.itemsCount(view.entries.length) : "")}</span>
+      <span>{view ? ja.list.itemsCount(view.entries.length) : ""}</span>
       {view && view.selection.size > 0 && <span>{ja.list.selectedCount(view.selection.size)}</span>}
       {opList.map((op) => {
         const ratio = op.totalBytes > 0 ? op.doneBytes / op.totalBytes : 0;

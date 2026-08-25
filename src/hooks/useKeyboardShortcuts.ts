@@ -10,7 +10,8 @@ import {
   undoLast,
 } from "../actions/fileActions";
 import { eventToChord, resolveKeymap, type ActionId } from "../keymap";
-import { useDirectoryStore } from "../stores/directoryStore";
+import { openEntry } from "../actions/fileActions";
+import { sortEntries, useDirectoryStore } from "../stores/directoryStore";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useUiStore } from "../stores/uiStore";
 
@@ -20,6 +21,43 @@ export function useKeyboardShortcuts() {
       const target = e.target as HTMLElement;
       if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
       if (useUiStore.getState().dialog) return; // ダイアログ表示中は無効
+
+      // 上下キーでファイル選択を移動 (Shiftで範囲拡張、Enterで開く)
+      if (
+        (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "Enter") &&
+        !e.ctrlKey &&
+        !e.altKey
+      ) {
+        const ctx = activeContext();
+        const v = ctx.view;
+        if (!v || v.entries.length === 0) return;
+        const sorted = sortEntries(v.entries, v.sortKey, v.sortAsc, v.folderSizes);
+        const dirStore = useDirectoryStore.getState();
+        if (e.key === "Enter") {
+          if (v.focusIndex != null && sorted[v.focusIndex]) {
+            e.preventDefault();
+            openEntry(ctx.paneId, sorted[v.focusIndex]);
+          }
+          return;
+        }
+        e.preventDefault();
+        const step = e.key === "ArrowUp" ? -1 : 1;
+        const current = v.focusIndex ?? v.anchorIndex ?? (step === 1 ? -1 : sorted.length);
+        const next = Math.min(sorted.length - 1, Math.max(0, current + step));
+        if (e.shiftKey && v.anchorIndex != null) {
+          const [from, to] = [Math.min(v.anchorIndex, next), Math.max(v.anchorIndex, next)];
+          dirStore.setSelection(
+            ctx.tab.id,
+            new Set(sorted.slice(from, to + 1).map((x) => x.path)),
+            v.anchorIndex,
+            next,
+          );
+        } else {
+          dirStore.setSelection(ctx.tab.id, new Set([sorted[next].path]), next, next);
+        }
+        dirStore.requestScroll(ctx.tab.id, next);
+        return;
+      }
 
       const keymap = resolveKeymap(useSettingsStore.getState().keymapOverrides);
       const action = keymap.get(eventToChord(e));

@@ -87,6 +87,11 @@ export interface TextPreview {
 export const readTextPreview = (path: string) =>
   invoke<TextPreview>("read_text_preview", { path });
 
+export const startWatch = (watchId: string, path: string) =>
+  invoke<void>("start_watch", { watchId, path });
+
+export const stopWatch = (watchId: string) => invoke<void>("stop_watch", { watchId });
+
 export interface CleanupCategory {
   id: string;
   path: string | null;

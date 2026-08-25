@@ -1,10 +1,10 @@
 import { create } from "zustand";
 import {
   cancelFolderSizeScan,
-  cancelSearch,
   listDir,
   startFolderSizeScan,
-  startSearch,
+  startWatch,
+  stopWatch,
 } from "../ipc/commands";
 import type { FileEntry, SortKey } from "../types/fs";
 import { useSettingsStore } from "./settingsStore";
@@ -23,12 +23,12 @@ export interface DirView {
   sortAsc: boolean;
   selection: Set<string>;
   anchorIndex: number | null;
+  /** キーボードナビゲーションの現在位置(ソート済み配列のindex) */
+  focusIndex: number | null;
+  /** FileListへのスクロール要求 */
+  scrollTo: number | null;
   folderSizes: Map<string, FolderSize>;
   scanId: string | null;
-  /** null以外なら検索結果ビュー */
-  searchQuery: string | null;
-  searchId: string | null;
-  searchTruncated: boolean;
 }
 
 const emptyView = (path: string): DirView => ({
@@ -40,11 +40,10 @@ const emptyView = (path: string): DirView => ({
   sortAsc: true,
   selection: new Set(),
   anchorIndex: null,
+  focusIndex: null,
+  scrollTo: null,
   folderSizes: new Map(),
   scanId: null,
-  searchQuery: null,
-  searchId: null,
-  searchTruncated: false,
 });
 
 interface DirectoryState {
@@ -52,13 +51,18 @@ interface DirectoryState {
   load: (tabId: string, path: string) => Promise<void>;
   dispose: (tabId: string) => void;
   setSort: (tabId: string, key: SortKey) => void;
-  setSelection: (tabId: string, selection: Set<string>, anchorIndex?: number | null) => void;
+  setSelection: (
+    tabId: string,
+    selection: Set<string>,
+    anchorIndex?: number | null,
+    focusIndex?: number | null,
+  ) => void;
+  requestScroll: (tabId: string, index: number) => void;
+  clearScroll: (tabId: string) => void;
   applySizeProgress: (scanId: string, path: string, bytes: number, done: boolean) => void;
   reloadByPath: (path: string) => void;
-  startSearch: (tabId: string, query: string, showHidden: boolean, root?: string) => void;
-  appendSearchResults: (searchId: string, entries: FileEntry[]) => void;
-  finishSearch: (searchId: string, truncated: boolean) => void;
-  clearSearch: (tabId: string) => void;
+  /** 選択やフォルダサイズを保ったまま一覧だけ更新(フォルダ監視の自動更新用) */
+  softReload: (tabId: string) => Promise<void>;
 }
 
 let scanSeq = 1;
@@ -69,7 +73,6 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
   load: async (tabId, path) => {
     const prev = get().views[tabId];
     if (prev?.scanId) void cancelFolderSizeScan(prev.scanId);
-    if (prev?.searchId) void cancelSearch(prev.searchId);
 
     set((s) => ({
       views: {
@@ -101,6 +104,8 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
         },
       }));
       if (scanId) void startFolderSizeScan(scanId, dirs);
+      // 外部変更の自動反映用に監視を開始(同idの旧監視は置き換え)
+      void startWatch(`watch-${tabId}`, path).catch(() => {});
     } catch (e) {
       set((s) => ({
         views: {
@@ -114,6 +119,7 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
   dispose: (tabId) => {
     const view = get().views[tabId];
     if (view?.scanId) void cancelFolderSizeScan(view.scanId);
+    void stopWatch(`watch-${tabId}`);
     set((s) => {
       const views = { ...s.views };
       delete views[tabId];
@@ -130,20 +136,38 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
     });
   },
 
-  setSelection: (tabId, selection, anchorIndex) => {
+  setSelection: (tabId, selection, anchorIndex, focusIndex) => {
     set((s) => {
       const view = s.views[tabId];
       if (!view) return s;
+      const anchor = anchorIndex === undefined ? view.anchorIndex : anchorIndex;
       return {
         views: {
           ...s.views,
           [tabId]: {
             ...view,
             selection,
-            anchorIndex: anchorIndex === undefined ? view.anchorIndex : anchorIndex,
+            anchorIndex: anchor,
+            focusIndex: focusIndex === undefined ? anchor : focusIndex,
           },
         },
       };
+    });
+  },
+
+  requestScroll: (tabId, index) => {
+    set((s) => {
+      const view = s.views[tabId];
+      if (!view) return s;
+      return { views: { ...s.views, [tabId]: { ...view, scrollTo: index } } };
+    });
+  },
+
+  clearScroll: (tabId) => {
+    set((s) => {
+      const view = s.views[tabId];
+      if (!view || view.scrollTo === null) return s;
+      return { views: { ...s.views, [tabId]: { ...view, scrollTo: null } } };
     });
   },
 
@@ -162,77 +186,23 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
     });
   },
 
-  startSearch: (tabId, query, showHidden, root) => {
-    const prev = get().views[tabId];
-    if (!prev) return;
-    if (prev.scanId) void cancelFolderSizeScan(prev.scanId);
-    if (prev.searchId) void cancelSearch(prev.searchId);
-    const searchRoot = root || prev.path;
-    const searchId = `search-${scanSeq++}-${tabId}`;
-    set((s) => ({
-      views: {
-        ...s.views,
-        [tabId]: {
-          ...prev,
-          entries: [],
-          loading: true,
-          error: null,
-          selection: new Set(),
-          anchorIndex: null,
-          folderSizes: new Map(),
-          scanId: null,
-          searchQuery: query,
-          searchId,
-          searchTruncated: false,
-        },
-      },
-    }));
-    void startSearch(searchId, searchRoot, query, showHidden).catch((e) => {
+  softReload: async (tabId) => {
+    const view = get().views[tabId];
+    if (!view || view.loading) return;
+    try {
+      const entries = await listDir(view.path, useSettingsStore.getState().showHidden);
       set((s) => {
-        const view = s.views[tabId];
-        if (!view || view.searchId !== searchId) return s;
+        const v = s.views[tabId];
+        if (!v || v.path !== view.path) return s;
+        const alive = new Set(entries.map((e) => e.path));
+        const selection = new Set([...v.selection].filter((p) => alive.has(p)));
         return {
-          views: { ...s.views, [tabId]: { ...view, loading: false, error: String(e) } },
+          views: { ...s.views, [tabId]: { ...v, entries, selection } },
         };
       });
-    });
-  },
-
-  appendSearchResults: (searchId, entries) => {
-    set((s) => {
-      for (const [tabId, view] of Object.entries(s.views)) {
-        if (view.searchId !== searchId) continue;
-        return {
-          views: {
-            ...s.views,
-            [tabId]: { ...view, entries: [...view.entries, ...entries] },
-          },
-        };
-      }
-      return s;
-    });
-  },
-
-  finishSearch: (searchId, truncated) => {
-    set((s) => {
-      for (const [tabId, view] of Object.entries(s.views)) {
-        if (view.searchId !== searchId) continue;
-        return {
-          views: {
-            ...s.views,
-            [tabId]: { ...view, loading: false, searchTruncated: truncated },
-          },
-        };
-      }
-      return s;
-    });
-  },
-
-  clearSearch: (tabId) => {
-    const view = get().views[tabId];
-    if (!view) return;
-    if (view.searchId) void cancelSearch(view.searchId);
-    void get().load(tabId, view.path);
+    } catch {
+      // 一時的な読込失敗(削除直後など)は無視
+    }
   },
 
   // ファイル操作後、対象パスを表示中の全タブを再読込

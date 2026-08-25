@@ -64,6 +64,13 @@ export function FileList({ paneId, tabId }: Props) {
 
   useEffect(() => virtualizer.measure(), [rowHeight, virtualizer]);
 
+  // キーボードナビゲーションからのスクロール要求
+  useEffect(() => {
+    if (view?.scrollTo == null) return;
+    virtualizer.scrollToIndex(view.scrollTo, { align: "auto" });
+    useDirectoryStore.getState().clearScroll(tabId);
+  }, [view?.scrollTo, tabId, virtualizer]);
+
   const handleRowClick = useCallback(
     (e: React.MouseEvent, index: number) => {
       setActivePane(paneId);
@@ -75,7 +82,7 @@ export function FileList({ paneId, tabId }: Props) {
           Math.min(current.anchorIndex, index),
           Math.max(current.anchorIndex, index),
         ];
-        setSelection(tabId, new Set(sorted.slice(from, to + 1).map((x) => x.path)));
+        setSelection(tabId, new Set(sorted.slice(from, to + 1).map((x) => x.path)), undefined, index);
       } else if (e.ctrlKey) {
         const next = new Set(current.selection);
         if (next.has(entry.path)) next.delete(entry.path);
@@ -158,7 +165,7 @@ export function FileList({ paneId, tabId }: Props) {
       e.preventDefault();
       setActivePane(paneId);
       const current = useDirectoryStore.getState().views[tabId];
-      if (!current || current.searchQuery != null) return; // 検索結果には背景メニューなし
+      if (!current) return;
       // 貼り付けはネイティブ項目がWindowsクリップボード(アプリのコピーも書き込む)で動く
       void showShellBackgroundMenu(current.path, [], useSettingsStore.getState().hiddenMenuItems)
         .then(() => {
@@ -219,7 +226,7 @@ export function FileList({ paneId, tabId }: Props) {
                   columns={columns}
                   folderSize={entry.isDir ? view.folderSizes.get(entry.path) : undefined}
                   top={item.start}
-                  showParent={view.searchQuery != null}
+                  showParent={false}
                   onClick={handleRowClick}
                   onDoubleClick={handleDoubleClick}
                   onContextMenu={handleRowContextMenu}

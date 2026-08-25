@@ -173,6 +173,18 @@ export function SettingsDialog() {
         </div>
 
         <div className="settings-row">
+          <span>{ja.settings.paneDivider}</span>
+          <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <input
+              type="checkbox"
+              checked={settings.paneDividerVisible}
+              onChange={(e) => settings.update({ paneDividerVisible: e.target.checked })}
+            />
+            {ja.settings.paneDividerLabel}
+          </label>
+        </div>
+
+        <div className="settings-row">
           <span>{ja.settings.columns}</span>
           <div className="settings-checks">
             {settings.columns.map((c) => (

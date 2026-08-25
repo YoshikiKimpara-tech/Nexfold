@@ -199,6 +199,8 @@ export const ja = {
     fontPlaceholder: "既定 (Yu Gothic UI)",
     confirmDrop: "ドラッグ&ドロップ",
     confirmDropLabel: "移動/コピー前に確認する",
+    paneDivider: "ペイン境界線",
+    paneDividerLabel: "境界線を表示する(掴んでリサイズは常に可能)",
     background: "背景画像",
     backgroundImages: "画像",
     backgroundSelect: "画像を選択...",

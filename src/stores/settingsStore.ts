@@ -30,6 +30,8 @@ export interface Settings {
   backgroundOpacity: number;
   /** ドラッグ&ドロップの移動/コピー前に確認ダイアログを出す */
   confirmDrop: boolean;
+  /** ペイン境界線を表示する(オフでも掴んでリサイズは可能) */
+  paneDividerVisible: boolean;
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -50,6 +52,7 @@ const DEFAULT_SETTINGS: Settings = {
   backgroundImage: "",
   backgroundOpacity: 0.15,
   confirmDrop: true,
+  paneDividerVisible: true,
 };
 
 const store = new LazyStore("settings.json");
@@ -112,6 +115,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       backgroundImage: s.backgroundImage,
       backgroundOpacity: s.backgroundOpacity,
       confirmDrop: s.confirmDrop,
+      paneDividerVisible: s.paneDividerVisible,
     });
   },
 }));

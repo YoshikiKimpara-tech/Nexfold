@@ -34,3 +34,6 @@ export const onSearchResult = (cb: (p: SearchBatchPayload) => void): Promise<Unl
 
 export const onSearchDone = (cb: (p: SearchDonePayload) => void): Promise<UnlistenFn> =>
   listen<SearchDonePayload>("search:done", (e) => cb(e.payload));
+
+export const onFsChanged = (cb: (watchId: string) => void): Promise<UnlistenFn> =>
+  listen<{ watchId: string }>("fs:changed", (e) => cb(e.payload.watchId));

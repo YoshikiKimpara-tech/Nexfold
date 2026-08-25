@@ -11,3 +11,4 @@ pub mod search;
 pub mod shell_menu;
 pub mod themes;
 pub mod undo;
+pub mod watch;

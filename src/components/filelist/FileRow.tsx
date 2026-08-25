@@ -1,9 +1,8 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import clsx from "clsx";
-import { File, Folder } from "lucide-react";
 import { memo } from "react";
-import { useFileIcon } from "../../hooks/useFileIcon";
 import { ja } from "../../i18n/ja";
+import { FileRowIcon } from "./FileRowIcon";
 import { getFileIcon } from "../../ipc/commands";
 import { useDirectoryStore, type FolderSize } from "../../stores/directoryStore";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
@@ -25,16 +24,6 @@ interface Props {
   onClick: (e: React.MouseEvent, index: number) => void;
   onDoubleClick: (entry: FileEntry) => void;
   onContextMenu: (e: React.MouseEvent, index: number) => void;
-}
-
-function Icon({ entry }: { entry: FileEntry }) {
-  const icon = useFileIcon(entry);
-  if (icon) return <img src={icon} alt="" draggable={false} />;
-  return entry.isDir ? (
-    <Folder size={16} color="var(--color-accent)" />
-  ) : (
-    <File size={16} color="var(--color-text-muted)" />
-  );
 }
 
 function columnValue(
@@ -122,7 +111,7 @@ export const FileRow = memo(function FileRow({
       data-is-dir={entry.isDir ? "1" : undefined}
     >
       <div className="col col-name" title={showParent ? entry.path : entry.name}>
-        <Icon entry={entry} />
+        <FileRowIcon entry={entry} />
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", flexShrink: 0 }}>
           {entry.name}
         </span>

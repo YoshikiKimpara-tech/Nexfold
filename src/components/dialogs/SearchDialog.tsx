@@ -2,7 +2,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState } from "react";
 import { activeContext } from "../../actions/fileActions";
 import { ja } from "../../i18n/ja";
-import { useDirectoryStore } from "../../stores/directoryStore";
+import { useSearchStore } from "../../stores/searchStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useUiStore } from "../../stores/uiStore";
 
@@ -36,8 +36,7 @@ export function SearchDialog() {
     const q = query.trim();
     const r = root.trim();
     if (!q || !r) return;
-    const { tab } = activeContext();
-    useDirectoryStore.getState().startSearch(tab.id, q, includeHidden, r);
+    useSearchStore.getState().start(q, r, includeHidden);
     closeDialog();
   };
 
