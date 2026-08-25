@@ -5,6 +5,7 @@ import { applyBatchRename } from "../../ipc/commands";
 import { sortEntries, useDirectoryStore } from "../../stores/directoryStore";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
 import { useUiStore } from "../../stores/uiStore";
+import { useUndoStore } from "../../stores/undoStore";
 
 type Mode = "replace" | "sequence" | "regex";
 
@@ -121,6 +122,16 @@ export function BatchRenameDialog() {
       const results = await applyBatchRename(
         applicable.map((r) => ({ oldPath: r.oldPath, newName: r.newName })),
       );
+      const okPairs = results
+        .filter((r) => r.ok && r.newPath)
+        .map((r) => ({ from: r.oldPath, to: r.newPath as string }));
+      if (okPairs.length > 0) {
+        useUndoStore.getState().push({
+          kind: "rename",
+          pairs: okPairs,
+          desc: ja.undo.renameDesc(okPairs.length),
+        });
+      }
       const okCount = results.filter((r) => r.ok).length;
       const errCount = results.length - okCount;
       useFileOpsStore

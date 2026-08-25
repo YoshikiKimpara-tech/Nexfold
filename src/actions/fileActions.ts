@@ -2,6 +2,7 @@ import { confirm } from "@tauri-apps/plugin-dialog";
 import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { ja } from "../i18n/ja";
 import {
+  applyBatchRename as applyBatchRenameCmd,
   clearClipboard,
   copyItems,
   createFolder,
@@ -10,6 +11,7 @@ import {
   getClipboardFiles,
   moveItems,
   renameItem,
+  restoreFromTrash,
   setClipboardFiles,
 } from "../ipc/commands";
 import { useDirectoryStore } from "../stores/directoryStore";
@@ -17,7 +19,11 @@ import { useFavoritesStore } from "../stores/favoritesStore";
 import { useFileOpsStore } from "../stores/fileOpsStore";
 import { useTabsStore, type PaneId } from "../stores/tabsStore";
 import { useUiStore } from "../stores/uiStore";
+import { useUndoStore } from "../stores/undoStore";
 import type { FileEntry } from "../types/fs";
+
+const basename = (p: string) => p.replace(/[\\/]+$/, "").split("\\").pop() ?? p;
+const parentOf = (p: string) => p.slice(0, p.lastIndexOf("\\")) || p;
 
 export function activeContext() {
   const tabs = useTabsStore.getState();
@@ -48,11 +54,84 @@ export async function transferItems(sources: string[], destDir: string, mode: "c
     if (mode === "move") {
       await moveItems(opId, sources, destDir, overwrite);
       reloadSourceDirs(sources);
+      useUndoStore.getState().push({
+        kind: "move",
+        items: sources.map((s) => ({ from: s, to: `${destDir}\\${basename(s)}` })),
+        desc: ja.undo.moveDesc(sources.length),
+      });
     } else {
       await copyItems(opId, sources, destDir, overwrite);
+      useUndoStore.getState().push({
+        kind: "copy",
+        createdPaths: sources.map((s) => `${destDir}\\${basename(s)}`),
+        desc: ja.undo.copyDesc(sources.length),
+      });
     }
   } finally {
     useDirectoryStore.getState().reloadByPath(destDir);
+  }
+}
+
+/** 直近のファイル操作を取り消す (Ctrl+Z) */
+export async function undoLast() {
+  const entry = useUndoStore.getState().pop();
+  const status = (msg: string) => useFileOpsStore.getState().finishOp("", msg);
+  if (!entry) {
+    status(ja.undo.nothing);
+    return;
+  }
+  try {
+    switch (entry.kind) {
+      case "copy":
+        // コピーの取り消し = 作成物をごみ箱へ(完全削除はしない)
+        await deleteToTrash(entry.createdPaths);
+        for (const p of new Set(entry.createdPaths.map(parentOf))) {
+          useDirectoryStore.getState().reloadByPath(p);
+        }
+        break;
+      case "move": {
+        // 元の場所へ移動し直す(元親フォルダごとにまとめて)
+        const byParent = new Map<string, { from: string; to: string }[]>();
+        for (const item of entry.items) {
+          const parent = parentOf(item.from);
+          byParent.set(parent, [...(byParent.get(parent) ?? []), item]);
+        }
+        for (const [parent, items] of byParent) {
+          await moveItems(crypto.randomUUID(), items.map((i) => i.to), parent, false);
+          useDirectoryStore.getState().reloadByPath(parent);
+        }
+        for (const p of new Set(entry.items.map((i) => parentOf(i.to)))) {
+          useDirectoryStore.getState().reloadByPath(p);
+        }
+        break;
+      }
+      case "rename": {
+        const results = await applyBatchRenameCmd(
+          entry.pairs.map((p) => ({ oldPath: p.to, newName: basename(p.from) })),
+        );
+        const failed = results.filter((r) => !r.ok).length;
+        if (failed > 0) throw new Error(ja.undo.partialFail(failed));
+        for (const p of new Set(entry.pairs.map((x) => parentOf(x.from)))) {
+          useDirectoryStore.getState().reloadByPath(p);
+        }
+        break;
+      }
+      case "delete": {
+        const report = await restoreFromTrash(entry.paths);
+        if (report.failed > 0) throw new Error(ja.undo.partialFail(report.failed));
+        for (const p of new Set(entry.paths.map(parentOf))) {
+          useDirectoryStore.getState().reloadByPath(p);
+        }
+        break;
+      }
+      case "newFolder":
+        await deleteToTrash([entry.path]);
+        useDirectoryStore.getState().reloadByPath(parentOf(entry.path));
+        break;
+    }
+    status(ja.undo.done(entry.desc));
+  } catch (e) {
+    status(ja.undo.failed(entry.desc, String(e)));
   }
 }
 
@@ -88,6 +167,7 @@ export async function deleteSelection() {
   });
   if (!ok) return;
   await deleteToTrash(paths);
+  useUndoStore.getState().push({ kind: "delete", paths, desc: ja.undo.deleteDesc(paths.length) });
   useDirectoryStore.getState().reloadByPath(view.path);
 }
 
@@ -103,7 +183,14 @@ export function renameSelected() {
     selectBaseName: true,
     onSubmit: (value) => {
       void renameItem(path, value)
-        .then(() => useDirectoryStore.getState().reloadByPath(view.path))
+        .then((newPath) => {
+          useUndoStore.getState().push({
+            kind: "rename",
+            pairs: [{ from: path, to: newPath }],
+            desc: ja.undo.renameDesc(1),
+          });
+          useDirectoryStore.getState().reloadByPath(view.path);
+        })
         .catch((e) => useFileOpsStore.getState().finishOp("", ja.fileOp.error(String(e))));
     },
   });
@@ -119,7 +206,14 @@ export function newFolderInActiveDir() {
     initial: ja.contextMenu.newFolder,
     onSubmit: (value) => {
       void createFolder(view.path, value)
-        .then(() => useDirectoryStore.getState().reloadByPath(view.path))
+        .then((created) => {
+          useUndoStore.getState().push({
+            kind: "newFolder",
+            path: created,
+            desc: ja.undo.newFolderDesc,
+          });
+          useDirectoryStore.getState().reloadByPath(view.path);
+        })
         .catch((e) => useFileOpsStore.getState().finishOp("", ja.fileOp.error(String(e))));
     },
   });

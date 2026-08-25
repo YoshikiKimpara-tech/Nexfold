@@ -4,7 +4,9 @@ import { File, Folder } from "lucide-react";
 import { memo } from "react";
 import { useFileIcon } from "../../hooks/useFileIcon";
 import { ja } from "../../i18n/ja";
-import type { FolderSize } from "../../stores/directoryStore";
+import { getFileIcon } from "../../ipc/commands";
+import { useDirectoryStore, type FolderSize } from "../../stores/directoryStore";
+import { useFileOpsStore } from "../../stores/fileOpsStore";
 import type { ColumnSetting } from "../../stores/settingsStore";
 import { useUiStore } from "../../stores/uiStore";
 import type { FileEntry } from "../../types/fs";
@@ -78,6 +80,20 @@ export const FileRow = memo(function FileRow({
   const osDropTarget = useUiStore((s) => entry.isDir && s.osDropDir === entry.path);
   const isDragSource = useUiStore((s) => s.drag?.paths.includes(entry.path) ?? false);
 
+  // Alt+ドラッグ = OSへのドラッグアウト(Teams・エクスプローラー等へドロップ可能)
+  const beginOsDragOut = async () => {
+    const view = useDirectoryStore.getState().views[tabId];
+    const paths = view?.selection.has(entry.path) ? [...view.selection] : [entry.path];
+    try {
+      const iconUrl = await getFileIcon(entry.path, entry.ext, entry.isDir).catch(() => "");
+      const icon = iconUrl.replace(/^data:image\/png;base64,/, "");
+      const { startDrag } = await import("@crabnebula/tauri-plugin-drag");
+      await startDrag({ item: paths, icon });
+    } catch (e) {
+      useFileOpsStore.getState().finishOp("", ja.fileOp.error(String(e)));
+    }
+  };
+
   return (
     <div
       ref={(el) => {
@@ -85,6 +101,13 @@ export const FileRow = memo(function FileRow({
         drop.setNodeRef(el);
       }}
       {...drag.listeners}
+      onPointerDownCapture={(e) => {
+        if (e.altKey && e.button === 0) {
+          e.stopPropagation();
+          e.preventDefault();
+          void beginOsDragOut();
+        }
+      }}
       className={clsx("file-row", {
         selected,
         "hidden-file": entry.isHidden,

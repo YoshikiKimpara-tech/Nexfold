@@ -3,6 +3,7 @@ import {
   Eraser,
   Eye,
   EyeOff,
+  Layers,
   Moon,
   PanelLeft,
   Search,
@@ -68,6 +69,13 @@ export function GlobalToolbar() {
         onClick={() => useUiStore.getState().openDialog({ kind: "cleanup" })}
       >
         <Eraser size={16} />
+      </button>
+      <button
+        className="icon-button"
+        title={ja.workspace.open}
+        onClick={() => useUiStore.getState().openDialog({ kind: "workspaces" })}
+      >
+        <Layers size={16} />
       </button>
       <span className="spacer" />
       <button

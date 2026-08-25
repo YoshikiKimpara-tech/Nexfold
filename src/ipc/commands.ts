@@ -69,6 +69,24 @@ export const getClipboardFiles = () => invoke<ClipboardFiles | null>("get_clipbo
 
 export const clearClipboard = () => invoke<void>("clear_clipboard");
 
+export const setClipboardText = (text: string) => invoke<void>("set_clipboard_text", { text });
+
+export interface RestoreReport {
+  restored: number;
+  failed: number;
+}
+
+export const restoreFromTrash = (paths: string[]) =>
+  invoke<RestoreReport>("restore_from_trash", { paths });
+
+export interface TextPreview {
+  text: string;
+  truncated: boolean;
+}
+
+export const readTextPreview = (path: string) =>
+  invoke<TextPreview>("read_text_preview", { path });
+
 export interface CleanupCategory {
   id: string;
   path: string | null;

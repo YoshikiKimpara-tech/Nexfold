@@ -7,6 +7,7 @@ import {
   openBatchRename,
   pasteIntoActiveDir,
   renameSelected,
+  undoLast,
 } from "../actions/fileActions";
 import { eventToChord, resolveKeymap, type ActionId } from "../keymap";
 import { useDirectoryStore } from "../stores/directoryStore";
@@ -52,6 +53,20 @@ export function useKeyboardShortcuts() {
         rename: () => renameSelected(),
         newFolder: () => newFolderInActiveDir(),
         batchRename: () => openBatchRename(),
+        undo: () => void undoLast(),
+        preview: () => {
+          if (!view || view.selection.size !== 1) return;
+          const path = [...view.selection][0];
+          const entry = view.entries.find((x) => x.path === path);
+          if (!entry || entry.isDir) return;
+          useUiStore.getState().openDialog({
+            kind: "preview",
+            path: entry.path,
+            name: entry.name,
+            ext: entry.ext,
+            size: entry.size,
+          });
+        },
       };
       actions[action]?.();
     };

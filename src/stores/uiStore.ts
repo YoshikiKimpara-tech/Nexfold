@@ -21,6 +21,8 @@ export type DialogState =
   | { kind: "settings" }
   | { kind: "cleanup" }
   | { kind: "search" }
+  | { kind: "preview"; path: string; name: string; ext: string; size: number }
+  | { kind: "workspaces" }
   | null;
 
 export interface DragState {

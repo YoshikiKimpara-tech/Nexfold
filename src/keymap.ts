@@ -14,7 +14,9 @@ export type ActionId =
   | "newTab"
   | "closeTab"
   | "switchPane"
-  | "batchRename";
+  | "batchRename"
+  | "undo"
+  | "preview";
 
 export const DEFAULT_KEYMAP: Record<ActionId, string> = {
   copy: "Ctrl+C",
@@ -32,6 +34,8 @@ export const DEFAULT_KEYMAP: Record<ActionId, string> = {
   closeTab: "Ctrl+W",
   switchPane: "Tab",
   batchRename: "Ctrl+F2",
+  undo: "Ctrl+Z",
+  preview: "Space",
 };
 
 /** KeyboardEvent を "Ctrl+Shift+K" 形式に正規化 */
@@ -40,7 +44,7 @@ export function eventToChord(e: KeyboardEvent): string {
   if (e.ctrlKey) parts.push("Ctrl");
   if (e.altKey) parts.push("Alt");
   if (e.shiftKey) parts.push("Shift");
-  const key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+  const key = e.key === " " ? "Space" : e.key.length === 1 ? e.key.toUpperCase() : e.key;
   if (!["Control", "Alt", "Shift", "Meta"].includes(key)) parts.push(key);
   return parts.join("+");
 }

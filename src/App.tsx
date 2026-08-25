@@ -2,8 +2,10 @@ import { useEffect, useRef } from "react";
 import { BatchRenameDialog } from "./components/dialogs/BatchRenameDialog";
 import { CleanupDialog } from "./components/dialogs/CleanupDialog";
 import { InputDialog } from "./components/dialogs/InputDialog";
+import { PreviewOverlay } from "./components/dialogs/PreviewOverlay";
 import { SearchDialog } from "./components/dialogs/SearchDialog";
 import { SettingsDialog } from "./components/dialogs/SettingsDialog";
+import { WorkspacesDialog } from "./components/dialogs/WorkspacesDialog";
 import { GlobalToolbar } from "./components/layout/GlobalToolbar";
 import { StatusBar } from "./components/layout/StatusBar";
 import { ContextMenu } from "./components/menu/ContextMenu";
@@ -65,6 +67,8 @@ export default function App() {
         applyFont(s.fontFamily, s.fontSize);
         applyBackground(s.backgroundImage, s.backgroundOpacity);
         await useFavoritesStore.getState().load();
+        const { useWorkspacesStore } = await import("./stores/workspacesStore");
+        await useWorkspacesStore.getState().load();
         await useTabsStore.getState().load();
       })();
     }
@@ -113,6 +117,8 @@ export default function App() {
       <SettingsDialog />
       <CleanupDialog />
       <SearchDialog />
+      <PreviewOverlay />
+      <WorkspacesDialog />
     </DndProvider>
   );
 }

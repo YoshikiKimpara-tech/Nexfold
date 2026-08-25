@@ -916,6 +916,85 @@ input:focus {
   font-size: var(--font-size-small);
 }
 
+/* ---------- Preview overlay ---------- */
+.preview-backdrop {
+  z-index: 950;
+}
+
+.preview-frame {
+  display: flex;
+  flex-direction: column;
+  max-width: 88vw;
+  max-height: 88vh;
+  min-width: 360px;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+
+.preview-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.preview-header .label {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-header .sub {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+
+.preview-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  min-height: 120px;
+  background: var(--color-bg);
+}
+
+.preview-media {
+  max-width: 86vw;
+  max-height: 78vh;
+  object-fit: contain;
+}
+
+.preview-pdf {
+  width: 80vw;
+  height: 78vh;
+  border: none;
+}
+
+.preview-text {
+  width: 76vw;
+  max-width: 900px;
+  max-height: 78vh;
+  overflow: auto;
+  padding: 14px;
+  font-family: Consolas, "BIZ UDGothic", monospace;
+  font-size: var(--font-size-small);
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: text;
+  cursor: text;
+}
+
+.preview-unsupported {
+  padding: 40px;
+  color: var(--color-text-muted);
+}
+
 /* ---------- Drag & drop ---------- */
 .drag-badge {
   display: flex;

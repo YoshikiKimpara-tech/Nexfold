@@ -27,6 +27,12 @@ interface TabsState {
   closeTab: (paneId: PaneId, tabId: string) => void;
   activateTab: (paneId: PaneId, tabId: string) => void;
   moveTab: (fromPane: PaneId, tabId: string, toPane: PaneId, toIndex: number) => void;
+  applyWorkspace: (ws: {
+    left: string[];
+    leftActive: number;
+    right: string[];
+    rightActive: number;
+  }) => void;
   navigate: (paneId: PaneId, path: string) => void;
   goBack: (paneId: PaneId) => void;
   goForward: (paneId: PaneId) => void;
@@ -203,6 +209,31 @@ export const useTabsStore = create<TabsState>((set, get) => {
           },
           activePaneId: toPane,
         });
+      }
+      persist(get());
+    },
+
+    applyWorkspace: (ws) => {
+      // 既存タブのビューを破棄して構成を差し替える
+      const dir = useDirectoryStore.getState();
+      for (const pane of Object.values(get().panes)) {
+        for (const tab of pane.tabs) dir.dispose(tab.id);
+      }
+      const build = (id: PaneId, paths: string[], active: number): Pane => {
+        const tabs = (paths.length ? paths : [DEFAULT_PATH]).map(makeTab);
+        return {
+          id,
+          tabs,
+          activeTabId: tabs[Math.min(Math.max(active, 0), tabs.length - 1)].id,
+        };
+      };
+      const panes = {
+        left: build("left", ws.left, ws.leftActive),
+        right: build("right", ws.right, ws.rightActive),
+      };
+      set({ panes, activePaneId: "left" });
+      for (const pane of Object.values(panes)) {
+        for (const tab of pane.tabs) loadDir(tab.id, tab.path);
       }
       persist(get());
     },

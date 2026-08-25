@@ -10,3 +10,4 @@ pub mod rename_batch;
 pub mod search;
 pub mod shell_menu;
 pub mod themes;
+pub mod undo;

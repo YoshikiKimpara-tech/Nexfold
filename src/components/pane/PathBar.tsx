@@ -1,6 +1,7 @@
-import { ArrowLeft, ArrowRight, ArrowUp, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, Check, Copy, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ja } from "../../i18n/ja";
+import { setClipboardText } from "../../ipc/commands";
 import { useDirectoryStore } from "../../stores/directoryStore";
 import { useTabsStore, type PaneId } from "../../stores/tabsStore";
 
@@ -15,7 +16,15 @@ export function PathBar({ paneId }: Props) {
   const searchQuery = useDirectoryStore((s) => s.views[tab.id]?.searchQuery ?? null);
 
   const [input, setInput] = useState(tab.path);
+  const [copied, setCopied] = useState(false);
   useEffect(() => setInput(tab.path), [tab.path, tab.id]);
+
+  const copyPath = () => {
+    void setClipboardText(tab.path).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1200);
+    });
+  };
 
   const canBack = tab.historyIndex > 0;
   const canForward = tab.historyIndex < tab.history.length - 1;
@@ -52,6 +61,9 @@ export function PathBar({ paneId }: Props) {
         }}
         onFocus={(e) => e.target.select()}
       />
+      <button className="icon-button" title={ja.toolbar.copyPath} onClick={copyPath}>
+        {copied ? <Check size={14} color="var(--color-accent)" /> : <Copy size={14} />}
+      </button>
       {searchQuery != null && (
         <div className="search-chip" title={ja.search.results(searchQuery, 0).split(":")[0]}>
           <Search size={13} />

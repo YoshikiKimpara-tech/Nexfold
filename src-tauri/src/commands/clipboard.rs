@@ -124,6 +124,29 @@ pub fn get_clipboard_files() -> Result<Option<ClipboardFiles>, AppError> {
     }
 }
 
+const CF_UNICODETEXT: u32 = 13;
+
+/// テキストをクリップボードへ(パスのコピー用)
+#[tauri::command]
+pub fn set_clipboard_text(text: String) -> Result<(), AppError> {
+    unsafe {
+        let mut wide: Vec<u16> = text.encode_utf16().collect();
+        wide.push(0);
+        let bytes =
+            std::slice::from_raw_parts(wide.as_ptr() as *const u8, wide.len() * 2).to_vec();
+        OpenClipboard(None).map_err(|e| AppError::msg(e.to_string()))?;
+        let result = (|| -> Result<(), AppError> {
+            EmptyClipboard().map_err(|e| AppError::msg(e.to_string()))?;
+            let h = alloc_global(&bytes)?;
+            SetClipboardData(CF_UNICODETEXT, Some(HANDLE(h.0)))
+                .map_err(|e| AppError::msg(e.to_string()))?;
+            Ok(())
+        })();
+        let _ = CloseClipboard();
+        result
+    }
+}
+
 /// 切り取り→貼り付け完了後にクリップボードを空にする
 #[tauri::command]
 pub fn clear_clipboard() -> Result<(), AppError> {
