@@ -14,10 +14,11 @@ import {
 } from "@dnd-kit/core";
 import { getEventCoordinates } from "@dnd-kit/utilities";
 import { Copy, ExternalLink, FolderOpen, MoveRight } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { confirm } from "@tauri-apps/plugin-dialog";
 import { transferItems } from "../actions/fileActions";
 import { ja } from "../i18n/ja";
+import { getFileIcon } from "../ipc/commands";
 import { useDirectoryStore } from "../stores/directoryStore";
 import { useFavoritesStore } from "../stores/favoritesStore";
 import { useFileOpsStore } from "../stores/fileOpsStore";
@@ -71,6 +72,9 @@ const collisionDetection: CollisionDetection = (args) => {
   return specific.length ? specific : pool;
 };
 
+const FALLBACK_DRAG_ICON =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
 export function DndProvider({ children }: { children: ReactNode }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -78,12 +82,42 @@ export function DndProvider({ children }: { children: ReactNode }) {
   const drag = useUiStore((s) => s.drag);
   const dropMode = useUiStore((s) => s.dropMode);
   const overType = useUiStore((s) => s.dragOverType);
+  const osIconRef = useRef("");
+  const promotedRef = useRef(false);
 
-  // ドラッグ中のみ Ctrl キーを監視して移動/コピーを切り替える
+  // ドラッグ中のみ Ctrl キーを監視して移動/コピーを切り替える。
+  // ファイルドラッグでポインタがウィンドウ外へ出たらOSドラッグへ昇格
+  // (Teams・VSCode・エクスプローラー等へそのままドロップできる)
   useEffect(() => {
     if (!drag) return;
-    const update = (e: PointerEvent | KeyboardEvent) =>
+    const update = (e: PointerEvent | KeyboardEvent) => {
       useUiStore.getState().setDropMode(e.ctrlKey ? "copy" : "move");
+      if (
+        e instanceof PointerEvent &&
+        drag.kind === "file" &&
+        !promotedRef.current &&
+        (e.clientX < 0 ||
+          e.clientY < 0 ||
+          e.clientX > window.innerWidth ||
+          e.clientY > window.innerHeight)
+      ) {
+        promotedRef.current = true;
+        const paths = drag.paths;
+        const ui = useUiStore.getState();
+        ui.setDrag(null);
+        ui.setDragOverType(null);
+        void (async () => {
+          try {
+            const { startDrag } = await import("@crabnebula/tauri-plugin-drag");
+            await startDrag({ item: paths, icon: osIconRef.current || FALLBACK_DRAG_ICON });
+          } catch {
+            // OSドラッグ不可でも内部状態は既にクリア済み
+          }
+          // dnd-kit側の掴みっぱなし状態をEscapeで解除
+          window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+        })();
+      }
+    };
     window.addEventListener("pointermove", update);
     window.addEventListener("keydown", update);
     window.addEventListener("keyup", update);
@@ -119,6 +153,18 @@ export function DndProvider({ children }: { children: ReactNode }) {
         if (view) dir.setSelection(data.tabId, new Set([data.path]));
       }
       ui.setDrag({ kind: "file", paths, sourceTabId: data.tabId });
+      // ウィンドウ外へのOSドラッグ昇格に備えてアイコンを先読み
+      promotedRef.current = false;
+      osIconRef.current = "";
+      const srcView = useDirectoryStore.getState().views[data.tabId];
+      const first = srcView?.entries.find((en) => en.path === paths[0]);
+      if (first) {
+        void getFileIcon(first.path, first.ext, first.isDir)
+          .then((u) => {
+            if (u.startsWith("data:image/png;base64,")) osIconRef.current = u;
+          })
+          .catch(() => {});
+      }
     }
     ui.setDropMode("move");
   };
