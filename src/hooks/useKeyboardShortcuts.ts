@@ -24,6 +24,14 @@ export function useKeyboardShortcuts() {
       if (useUiStore.getState().dialog) return; // ダイアログ表示中は無効
       if (useSearchStore.getState().open) return; // 検索結果表示中はそちらのキー操作を優先
 
+      // Backspace = 1つ前のフォルダへ戻る(エクスプローラー互換)
+      if (e.key === "Backspace" && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        const ctx = activeContext();
+        ctx.tabs.goBack(ctx.paneId);
+        return;
+      }
+
       // 上下キーでファイル選択を移動 (Shiftで範囲拡張、Enterで開く)
       if (
         (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "Enter") &&

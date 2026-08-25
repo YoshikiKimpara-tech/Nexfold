@@ -25,6 +25,7 @@ export function PreviewOverlay() {
   const textRef = useRef<HTMLTextAreaElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const findRef = useRef<HTMLInputElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
   const jumpedRef = useRef(false);
 
   // 検索語の一致位置(先頭2000件まで)
@@ -54,6 +55,10 @@ export function PreviewOverlay() {
       parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5 || 18;
     const line = text.text.slice(0, pos).split("\n").length - 1;
     ta.scrollTop = Math.max(0, line * lineHeight - ta.clientHeight / 3);
+    if (backdropRef.current) {
+      backdropRef.current.scrollTop = ta.scrollTop;
+      backdropRef.current.scrollLeft = ta.scrollLeft;
+    }
   };
 
   const ext = isOpen ? dialog.ext : "";
@@ -138,16 +143,48 @@ export function PreviewOverlay() {
   } else if (ext === "pdf") {
     body = <iframe className="preview-pdf" src={src} title={dialog.name} />;
   } else if (isText) {
+    const fullText = text
+      ? text.text + (text.truncated ? `\n\n${ja.preview.truncated}` : "")
+      : "...";
+    // ヒットのハイライト層(テキストエリアの文字は透明にし、下の層で描画する)
+    let highlightNodes: React.ReactNode = fullText;
+    if (matches.length > 0 && text) {
+      const nodes: React.ReactNode[] = [];
+      let last = 0;
+      matches.forEach((pos, i) => {
+        if (pos > last) nodes.push(fullText.slice(last, pos));
+        nodes.push(
+          <mark key={i} className={i === matchIdx ? "hit current" : "hit"}>
+            {fullText.slice(pos, pos + find.length)}
+          </mark>,
+        );
+        last = pos + find.length;
+      });
+      nodes.push(fullText.slice(last));
+      highlightNodes = nodes;
+    }
     // readonlyテキストエリア: ↑↓スクロール・Shift+矢印選択・Ctrl+Cコピーがそのまま使える
     body = (
-      <textarea
-        ref={textRef}
-        className="preview-text"
-        readOnly
-        spellCheck={false}
-        wrap="off"
-        value={text ? text.text + (text.truncated ? `\n\n${ja.preview.truncated}` : "") : "..."}
-      />
+      <div className="preview-text-wrap">
+        <div className="preview-text preview-text-backdrop" aria-hidden ref={backdropRef}>
+          {highlightNodes}
+        </div>
+        <textarea
+          ref={textRef}
+          className="preview-text preview-text-input"
+          readOnly
+          spellCheck={false}
+          wrap="off"
+          value={fullText}
+          onScroll={(e) => {
+            const b = backdropRef.current;
+            if (b) {
+              b.scrollTop = e.currentTarget.scrollTop;
+              b.scrollLeft = e.currentTarget.scrollLeft;
+            }
+          }}
+        />
+      </div>
     );
   } else {
     body = <div className="preview-unsupported">{ja.preview.unsupported}</div>;

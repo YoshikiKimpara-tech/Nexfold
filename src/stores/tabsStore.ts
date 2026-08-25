@@ -213,8 +213,22 @@ export const useTabsStore = create<TabsState>((set, get) => {
         const idx = Math.min(Math.max(toIndex, 0), tabs.length);
         tabs.splice(idx, 0, tab);
         set({ panes: { ...s.panes, [fromPane]: { ...from, tabs } } });
+      } else if (from.tabs.length <= 1) {
+        // 最後の1枚を反対ペインへ移動 → 移動先に挿入してシングルペインへ畳む
+        const to = s.panes[toPane];
+        const toTabs = [...to.tabs];
+        toTabs.splice(Math.min(Math.max(toIndex, 0), toTabs.length), 0, tab);
+        const fresh = makeTab(DEFAULT_PATH);
+        set({
+          panes: {
+            left: { id: "left", tabs: toTabs, activeTabId: tab.id },
+            right: { id: "right", tabs: [fresh], activeTabId: fresh.id },
+          },
+          activePaneId: "left",
+        });
+        loadDir(fresh.id, fresh.path);
+        useSettingsStore.getState().update({ layout: "single" });
       } else {
-        if (from.tabs.length <= 1) return; // 最後の1枚は移動させない
         const to = s.panes[toPane];
         const removedIdx = from.tabs.findIndex((t) => t.id === tabId);
         const fromTabs = from.tabs.filter((t) => t.id !== tabId);
