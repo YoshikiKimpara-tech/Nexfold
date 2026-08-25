@@ -1,0 +1,18 @@
+{
+  "name": "forest",
+  "type": "dark",
+  "colors": {
+    "bg": "#15211b",
+    "bg-secondary": "#1b2a22",
+    "bg-tertiary": "#22352b",
+    "bg-hover": "#22352b",
+    "bg-selected": "#2e5c46",
+    "bg-selected-inactive": "#27392f",
+    "text": "#d3e5d8",
+    "text-muted": "#7d9887",
+    "accent": "#4fd08a",
+    "border": "#2b4034",
+    "danger": "#e06c5e",
+    "drop-target": "rgba(79, 208, 138, 0.15)"
+  }
+}

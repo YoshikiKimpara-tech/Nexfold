@@ -1,0 +1,18 @@
+{
+  "name": "latte",
+  "type": "light",
+  "colors": {
+    "bg": "#faf6ef",
+    "bg-secondary": "#f1ece2",
+    "bg-tertiary": "#e9e2d4",
+    "bg-hover": "#e9e2d4",
+    "bg-selected": "#f0e0cf",
+    "bg-selected-inactive": "#ece5d8",
+    "text": "#4a4238",
+    "text-muted": "#9a8f80",
+    "accent": "#c26d3d",
+    "border": "#ded5c4",
+    "danger": "#c0392b",
+    "drop-target": "rgba(194, 109, 61, 0.13)"
+  }
+}

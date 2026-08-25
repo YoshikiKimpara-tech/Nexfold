@@ -1,0 +1,18 @@
+{
+  "name": "nord",
+  "type": "dark",
+  "colors": {
+    "bg": "#2e3440",
+    "bg-secondary": "#3b4252",
+    "bg-tertiary": "#434c5e",
+    "bg-hover": "#434c5e",
+    "bg-selected": "#5e81ac",
+    "bg-selected-inactive": "#4c566a",
+    "text": "#d8dee9",
+    "text-muted": "#7f8ca3",
+    "accent": "#88c0d0",
+    "border": "#4c566a",
+    "danger": "#bf616a",
+    "drop-target": "rgba(136, 192, 208, 0.15)"
+  }
+}

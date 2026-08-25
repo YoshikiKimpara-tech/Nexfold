@@ -1,0 +1,18 @@
+{
+  "name": "midnight",
+  "type": "dark",
+  "colors": {
+    "bg": "#000000",
+    "bg-secondary": "#0d0d0f",
+    "bg-tertiary": "#17171a",
+    "bg-hover": "#1c1c20",
+    "bg-selected": "#1f3a5f",
+    "bg-selected-inactive": "#222228",
+    "text": "#d0d0d5",
+    "text-muted": "#6e6e78",
+    "accent": "#3d9bff",
+    "border": "#26262c",
+    "danger": "#ff5c5c",
+    "drop-target": "rgba(61, 155, 255, 0.16)"
+  }
+}

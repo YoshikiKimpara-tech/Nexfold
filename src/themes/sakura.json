@@ -1,0 +1,18 @@
+{
+  "name": "sakura",
+  "type": "light",
+  "colors": {
+    "bg": "#fff7f9",
+    "bg-secondary": "#fcecf1",
+    "bg-tertiary": "#f8e0e8",
+    "bg-hover": "#f8e0e8",
+    "bg-selected": "#f2c9d6",
+    "bg-selected-inactive": "#f0dde3",
+    "text": "#4a3238",
+    "text-muted": "#a3808c",
+    "accent": "#d4638b",
+    "border": "#ecd2da",
+    "danger": "#c62b45",
+    "drop-target": "rgba(212, 99, 139, 0.13)"
+  }
+}

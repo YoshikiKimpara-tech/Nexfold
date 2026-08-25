@@ -1,0 +1,18 @@
+{
+  "name": "dracula",
+  "type": "dark",
+  "colors": {
+    "bg": "#282a36",
+    "bg-secondary": "#232530",
+    "bg-tertiary": "#343746",
+    "bg-hover": "#343746",
+    "bg-selected": "#44475a",
+    "bg-selected-inactive": "#3a3d4d",
+    "text": "#f8f8f2",
+    "text-muted": "#6272a4",
+    "accent": "#bd93f9",
+    "border": "#44475a",
+    "danger": "#ff5555",
+    "drop-target": "rgba(189, 147, 249, 0.18)"
+  }
+}

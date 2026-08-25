@@ -1,0 +1,18 @@
+{
+  "name": "monokai",
+  "type": "dark",
+  "colors": {
+    "bg": "#272822",
+    "bg-secondary": "#1e1f1c",
+    "bg-tertiary": "#34352f",
+    "bg-hover": "#3e3d32",
+    "bg-selected": "#49483e",
+    "bg-selected-inactive": "#3e3d32",
+    "text": "#f8f8f2",
+    "text-muted": "#75715e",
+    "accent": "#66d9ef",
+    "border": "#3e3d32",
+    "danger": "#f92672",
+    "drop-target": "rgba(102, 217, 239, 0.15)"
+  }
+}
