@@ -1,0 +1,71 @@
+stages:
+  - build
+  - release
+
+# タグを打つとWindowsインストーラをビルドして成果物に添付する
+build-windows:
+  stage: build
+  tags:
+    - saas-windows-medium-amd64
+  rules:
+    - if: $CI_COMMIT_TAG
+  timeout: 2h
+  variables:
+    CARGO_HOME: $CI_PROJECT_DIR\.cargo
+    RUSTUP_HOME: $CI_PROJECT_DIR\.rustup
+  cache:
+    key: windows-build
+    paths:
+      - .cargo/
+      - .rustup/
+      - node_modules/
+      - src-tauri/target/
+  before_script:
+    # Node.js + pnpm
+    - choco install -y nodejs-lts --no-progress
+    - $env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [System.Environment]::GetEnvironmentVariable('Path','User')
+    - npm install -g pnpm
+    # VS Build Tools (C++) が無いランナーでは導入する
+    - |
+      $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+      $hasVC = (Test-Path $vswhere) -and ($null -ne (& $vswhere -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath))
+      if (-not $hasVC) {
+        choco install -y visualstudio2022buildtools --no-progress --package-parameters "--quiet --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+      }
+    # Rust (stable-msvc)
+    - Invoke-WebRequest https://win.rustup.rs/x86_64 -OutFile rustup-init.exe
+    - .\rustup-init.exe -y --default-toolchain stable-x86_64-pc-windows-msvc --no-modify-path
+    - $env:Path += ";$env:CARGO_HOME\bin"
+    - rustc --version
+  script:
+    - pnpm install
+    - pnpm tauri build
+    - '"BUILD_JOB_ID=$env:CI_JOB_ID" | Out-File -FilePath build.env -Encoding ascii'
+  artifacts:
+    name: "CustomExplorer-$CI_COMMIT_TAG"
+    paths:
+      - src-tauri/target/release/bundle/nsis/*.exe
+      - src-tauri/target/release/bundle/msi/*.msi
+    reports:
+      dotenv: build.env
+    expire_in: never
+
+# タグにGitLab Releaseを作成し、成果物へのリンクを添付
+release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  rules:
+    - if: $CI_COMMIT_TAG
+  needs:
+    - job: build-windows
+      artifacts: true
+  script:
+    - echo "Creating release for $CI_COMMIT_TAG"
+  release:
+    tag_name: $CI_COMMIT_TAG
+    name: "CustomExplorer $CI_COMMIT_TAG"
+    description: "Windowsインストーラ (NSIS/MSI) は Assets のリンクからダウンロードできます。"
+    assets:
+      links:
+        - name: "インストーラ一式 (ビルド成果物)"
+          url: "$CI_PROJECT_URL/-/jobs/$BUILD_JOB_ID/artifacts/browse/src-tauri/target/release/bundle/"
