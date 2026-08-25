@@ -12,6 +12,7 @@ import {
 import { eventToChord, resolveKeymap, type ActionId } from "../keymap";
 import { openEntry } from "../actions/fileActions";
 import { sortEntries, useDirectoryStore } from "../stores/directoryStore";
+import { useSearchStore } from "../stores/searchStore";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useUiStore } from "../stores/uiStore";
 
@@ -21,6 +22,7 @@ export function useKeyboardShortcuts() {
       const target = e.target as HTMLElement;
       if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
       if (useUiStore.getState().dialog) return; // ダイアログ表示中は無効
+      if (useSearchStore.getState().open) return; // 検索結果表示中はそちらのキー操作を優先
 
       // 上下キーでファイル選択を移動 (Shiftで範囲拡張、Enterで開く)
       if (

@@ -26,18 +26,24 @@ export function PreviewOverlay() {
   const path = isOpen ? dialog.path : "";
   const isText = TEXT_EXTS.has(ext);
 
-  // クリック不要で最初から↑↓キーが効くようフォーカスを移す
+  // クリック不要で最初から↑↓キーが効くようフォーカスを移す(描画後にリトライ)
   useEffect(() => {
     if (!isOpen) return;
-    const t = setTimeout(() => {
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries++;
       if (isText && textRef.current) {
         textRef.current.focus();
         textRef.current.setSelectionRange(0, 0);
-      } else {
+        if (document.activeElement === textRef.current || tries > 10) clearInterval(timer);
+      } else if (!isText) {
         bodyRef.current?.focus();
+        clearInterval(timer);
+      } else if (tries > 10) {
+        clearInterval(timer);
       }
-    }, 50);
-    return () => clearTimeout(t);
+    }, 60);
+    return () => clearInterval(timer);
   }, [isOpen, isText, text != null]);
 
   useEffect(() => {
@@ -99,7 +105,14 @@ export function PreviewOverlay() {
             {formatBytes(dialog.size)} — {ja.preview.hint}
           </span>
         </div>
-        <div className="preview-body" ref={bodyRef} tabIndex={-1}>
+        <div
+          className={isText ? "preview-body text-mode" : "preview-body"}
+          ref={bodyRef}
+          tabIndex={isText ? undefined : -1}
+          onMouseDown={() => {
+            if (isText) setTimeout(() => textRef.current?.focus(), 0);
+          }}
+        >
           {body}
         </div>
       </div>

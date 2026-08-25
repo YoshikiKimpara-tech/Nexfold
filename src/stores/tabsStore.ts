@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { LazyStore } from "@tauri-apps/plugin-store";
 import { getWithRetry } from "../utils/storeLoad";
 import { useDirectoryStore } from "./directoryStore";
+import { useSettingsStore } from "./settingsStore";
 
 export type PaneId = "left" | "right";
 
@@ -162,7 +163,25 @@ export const useTabsStore = create<TabsState>((set, get) => {
     closeTab: (paneId, tabId) => {
       const s = get();
       const pane = s.panes[paneId];
-      if (pane.tabs.length <= 1) return; // 最後の1枚は閉じない
+      if (pane.tabs.length <= 1) {
+        // デュアル表示中なら最後の1枚も閉じられる → シングルペインへ畳む
+        if (useSettingsStore.getState().layout !== "dual") return;
+        useDirectoryStore.getState().dispose(tabId);
+        const other: PaneId = paneId === "left" ? "right" : "left";
+        const survivor = s.panes[other];
+        const freshTab = makeTab(DEFAULT_PATH);
+        set({
+          panes: {
+            left: { id: "left", tabs: survivor.tabs, activeTabId: survivor.activeTabId },
+            right: { id: "right", tabs: [freshTab], activeTabId: freshTab.id },
+          },
+          activePaneId: "left",
+        });
+        loadDir(freshTab.id, freshTab.path);
+        useSettingsStore.getState().update({ layout: "single" });
+        persist(get());
+        return;
+      }
       const idx = pane.tabs.findIndex((t) => t.id === tabId);
       const tabs = pane.tabs.filter((t) => t.id !== tabId);
       const activeTabId =

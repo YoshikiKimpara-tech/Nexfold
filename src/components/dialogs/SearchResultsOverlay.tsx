@@ -8,6 +8,7 @@ import { showShellContextMenu } from "../../ipc/commands";
 import { useSearchStore } from "../../stores/searchStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useTabsStore } from "../../stores/tabsStore";
+import { useUiStore } from "../../stores/uiStore";
 import { FileRowIcon } from "../filelist/FileRowIcon";
 import type { FileEntry } from "../../types/fs";
 import { formatBytes, formatDate } from "../../utils/format";
@@ -15,7 +16,7 @@ import { formatBytes, formatDate } from "../../utils/format";
 /** 検索結果を第3のペインとして表示するオーバーレイ */
 export function SearchResultsOverlay() {
   const s = useSearchStore();
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const virtualizer = useVirtualizer({
@@ -27,15 +28,58 @@ export function SearchResultsOverlay() {
 
   useEffect(() => {
     if (!s.open) return;
+    setSelectedIndex(null);
+  }, [s.open, s.searchId]);
+
+  // ペインと同等のキーボード操作: ↑↓移動 / Enterで開く / Spaceプレビュー / Escで閉じる
+  useEffect(() => {
+    if (!s.open) return;
     const onKey = (e: KeyboardEvent) => {
+      // プレビュー等のダイアログが上に開いているときはそちらに任せる
+      if (useUiStore.getState().dialog) return;
+      const state = useSearchStore.getState();
       if (e.key === "Escape") {
         e.stopPropagation();
-        useSearchStore.getState().close();
+        state.close();
+        return;
+      }
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault();
+        e.stopPropagation();
+        setSelectedIndex((cur) => {
+          const step = e.key === "ArrowUp" ? -1 : 1;
+          const base = cur ?? (step === 1 ? -1 : state.entries.length);
+          const next = Math.min(state.entries.length - 1, Math.max(0, base + step));
+          virtualizer.scrollToIndex(next, { align: "auto" });
+          return next;
+        });
+        return;
+      }
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        e.stopPropagation();
+        setSelectedIndex((cur) => {
+          const entry = cur != null ? state.entries[cur] : undefined;
+          if (entry) {
+            if (e.key === "Enter") {
+              openResult(entry);
+            } else if (!entry.isDir) {
+              useUiStore.getState().openDialog({
+                kind: "preview",
+                path: entry.path,
+                name: entry.name,
+                ext: entry.ext,
+                size: entry.size,
+              });
+            }
+          }
+          return cur;
+        });
       }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [s.open]);
+  }, [s.open, virtualizer]);
 
   if (!s.open) return null;
 
@@ -49,9 +93,9 @@ export function SearchResultsOverlay() {
     }
   };
 
-  const contextMenu = (e: React.MouseEvent, entry: FileEntry) => {
+  const contextMenu = (e: React.MouseEvent, entry: FileEntry, index: number) => {
     e.preventDefault();
-    setSelected(entry.path);
+    setSelectedIndex(index);
     void showShellContextMenu(
       [entry.path],
       [],
@@ -113,11 +157,11 @@ export function SearchResultsOverlay() {
               return (
                 <div
                   key={entry.path}
-                  className={clsx("search-result-row", { selected: selected === entry.path })}
+                  className={clsx("search-result-row", { selected: selectedIndex === item.index })}
                   style={{ transform: `translateY(${item.start}px)` }}
-                  onClick={() => setSelected(entry.path)}
+                  onClick={() => setSelectedIndex(item.index)}
                   onDoubleClick={() => openResult(entry)}
-                  onContextMenu={(e) => contextMenu(e, entry)}
+                  onContextMenu={(e) => contextMenu(e, entry, item.index)}
                   title={entry.path}
                 >
                   <span className="name" style={{ flex: "0 0 38%" }}>

@@ -2,6 +2,7 @@ import { useDraggable, useDroppable } from "@dnd-kit/core";
 import clsx from "clsx";
 import { Plus, X } from "lucide-react";
 import { ja } from "../../i18n/ja";
+import { useSettingsStore } from "../../stores/settingsStore";
 import { useTabsStore, type PaneId, type Tab } from "../../stores/tabsStore";
 
 interface Props {
@@ -70,6 +71,8 @@ function TabItem({
 export function TabBar({ paneId }: Props) {
   const pane = useTabsStore((s) => s.panes[paneId]);
   const openTab = useTabsStore((s) => s.openTab);
+  // デュアル表示中は最後の1枚も閉じられる(閉じるとシングルへ)
+  const isDual = useSettingsStore((s) => s.layout === "dual");
   // タブバーの空き部分へのドロップ = 新しいタブで開く
   const barDrop = useDroppable({ id: `tabbar:${paneId}`, data: { type: "tabbar", paneId } });
 
@@ -84,7 +87,7 @@ export function TabBar({ paneId }: Props) {
           paneId={paneId}
           tab={tab}
           active={tab.id === pane.activeTabId}
-          closable={pane.tabs.length > 1}
+          closable={pane.tabs.length > 1 || isDual}
         />
       ))}
       <button
