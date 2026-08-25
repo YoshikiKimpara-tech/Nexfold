@@ -36,8 +36,6 @@ interface TabsState {
   }) => void;
   /** 指定ペインだけをワークスペースのタブ構成に差し替える */
   applyWorkspaceToPane: (paneId: PaneId, paths: string[], activeIndex: number) => void;
-  /** 既存タブを残したまま、ワークスペースのタブを新規タブとして追加する */
-  appendWorkspaceToPane: (paneId: PaneId, paths: string[], activeIndex: number) => void;
   /** シングルペイン時: タブを右へ切り出してデュアル化(Windowsスナップ風) */
   splitTabToRight: (tabId: string) => void;
   navigate: (paneId: PaneId, path: string) => void;
@@ -288,24 +286,6 @@ export const useTabsStore = create<TabsState>((set, get) => {
       };
       set((s) => ({ panes: { ...s.panes, [paneId]: pane }, activePaneId: paneId }));
       for (const tab of tabs) loadDir(tab.id, tab.path);
-      persist(get());
-    },
-
-    appendWorkspaceToPane: (paneId, paths, activeIndex) => {
-      if (paths.length === 0) return;
-      const newTabs = paths.map(makeTab);
-      const active = newTabs[Math.min(Math.max(activeIndex, 0), newTabs.length - 1)].id;
-      set((s) => {
-        const pane = s.panes[paneId];
-        return {
-          panes: {
-            ...s.panes,
-            [paneId]: { ...pane, tabs: [...pane.tabs, ...newTabs], activeTabId: active },
-          },
-          activePaneId: paneId,
-        };
-      });
-      for (const tab of newTabs) loadDir(tab.id, tab.path);
       persist(get());
     },
 

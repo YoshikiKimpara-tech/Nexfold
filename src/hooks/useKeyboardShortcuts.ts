@@ -24,11 +24,12 @@ export function useKeyboardShortcuts() {
       if (useUiStore.getState().dialog) return; // ダイアログ表示中は無効
       if (useSearchStore.getState().open) return; // 検索結果表示中はそちらのキー操作を優先
 
-      // Backspace = 1つ前のフォルダへ戻る(履歴がなければ親フォルダへ上がる)
-      if (e.key === "Backspace" && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+      // Backspace = 履歴を戻る(なければ親へ)。Shift+Backspace = 常に親フォルダへ
+      if (e.key === "Backspace" && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
         const ctx = activeContext();
-        if (ctx.tab.historyIndex > 0) ctx.tabs.goBack(ctx.paneId);
+        if (e.shiftKey) ctx.tabs.goUp(ctx.paneId);
+        else if (ctx.tab.historyIndex > 0) ctx.tabs.goBack(ctx.paneId);
         else ctx.tabs.goUp(ctx.paneId);
         return;
       }
