@@ -4,7 +4,18 @@
       "Bash(sed -i 's|<title>.*</title>|<title>CustomExplorer</title>|' index.html)",
       "Bash(npx tsc *)",
       "Bash(awk '{print $6, $7, $8}')",
-      "mcp__gitlab-mcp__get_project"
+      "mcp__gitlab-mcp__get_project",
+      "mcp__gitlab-mcp__unprotect_branch",
+      "mcp__gitlab-mcp__protect_branch",
+      "mcp__gitlab-mcp__list_commit_statuses",
+      "mcp__gitlab-mcp__validate_project_ci_lint",
+      "mcp__gitlab-mcp__get_commit",
+      "mcp__gitlab-mcp__discover_tools",
+      "mcp__gitlab-mcp__list_pipelines",
+      "mcp__gitlab-mcp__get_pipeline",
+      "mcp__gitlab-mcp__list_pipeline_jobs",
+      "mcp__gitlab-mcp__create_pipeline",
+      "mcp__gitlab-mcp__get_pipeline_job_output"
     ]
   }
 }
