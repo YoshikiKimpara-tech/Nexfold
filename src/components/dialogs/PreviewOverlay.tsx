@@ -1,5 +1,5 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
 import { readTextPreview } from "../../ipc/commands";
 import { useUiStore } from "../../stores/uiStore";
@@ -19,10 +19,26 @@ export function PreviewOverlay() {
   const closeDialog = useUiStore((s) => s.closeDialog);
   const isOpen = dialog?.kind === "preview";
   const [text, setText] = useState<{ text: string; truncated: boolean } | null>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
 
   const ext = isOpen ? dialog.ext : "";
   const path = isOpen ? dialog.path : "";
   const isText = TEXT_EXTS.has(ext);
+
+  // クリック不要で最初から↑↓キーが効くようフォーカスを移す
+  useEffect(() => {
+    if (!isOpen) return;
+    const t = setTimeout(() => {
+      if (isText && textRef.current) {
+        textRef.current.focus();
+        textRef.current.setSelectionRange(0, 0);
+      } else {
+        bodyRef.current?.focus();
+      }
+    }, 50);
+    return () => clearTimeout(t);
+  }, [isOpen, isText, text != null]);
 
   useEffect(() => {
     setText(null);
@@ -59,10 +75,16 @@ export function PreviewOverlay() {
   } else if (ext === "pdf") {
     body = <iframe className="preview-pdf" src={src} title={dialog.name} />;
   } else if (isText) {
+    // readonlyテキストエリア: ↑↓スクロール・Shift+矢印選択・Ctrl+Cコピーがそのまま使える
     body = (
-      <pre className="preview-text">
-        {text ? text.text + (text.truncated ? `\n\n${ja.preview.truncated}` : "") : "..."}
-      </pre>
+      <textarea
+        ref={textRef}
+        className="preview-text"
+        readOnly
+        spellCheck={false}
+        wrap="off"
+        value={text ? text.text + (text.truncated ? `\n\n${ja.preview.truncated}` : "") : "..."}
+      />
     );
   } else {
     body = <div className="preview-unsupported">{ja.preview.unsupported}</div>;
@@ -77,7 +99,9 @@ export function PreviewOverlay() {
             {formatBytes(dialog.size)} — {ja.preview.hint}
           </span>
         </div>
-        <div className="preview-body">{body}</div>
+        <div className="preview-body" ref={bodyRef} tabIndex={-1}>
+          {body}
+        </div>
       </div>
     </div>
   );

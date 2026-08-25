@@ -60,8 +60,12 @@ export function SearchResultsOverlay() {
   };
 
   return (
-    <div className="search-pane">
-      <div className="search-pane-header">
+    <div
+      className="dialog-backdrop"
+      onMouseDown={() => useSearchStore.getState().close()}
+    >
+      <div className="search-pane" onMouseDown={(e) => e.stopPropagation()}>
+        <div className="search-pane-header">
         {s.loading ? (
           <Loader2 size={14} className="spin" />
         ) : null}
@@ -80,6 +84,20 @@ export function SearchResultsOverlay() {
         >
           <X size={15} />
         </button>
+      </div>
+      <div className="file-list-header">
+        <span className="col" style={{ flex: "0 0 38%" }}>
+          {ja.columns.name}
+        </span>
+        <span className="col" style={{ flex: 1 }}>
+          {ja.search.location}
+        </span>
+        <span className="col" style={{ width: 90 }}>
+          {ja.columns.size}
+        </span>
+        <span className="col" style={{ width: 130 }}>
+          {ja.columns.modified}
+        </span>
       </div>
       <div className="search-pane-body" ref={scrollRef}>
         {s.error ? (
@@ -102,18 +120,25 @@ export function SearchResultsOverlay() {
                   onContextMenu={(e) => contextMenu(e, entry)}
                   title={entry.path}
                 >
-                  <FileRowIcon entry={entry} />
-                  <span className="name">{entry.name}</span>
-                  <span className="parent-path">
+                  <span className="name" style={{ flex: "0 0 38%" }}>
+                    <FileRowIcon entry={entry} />
+                    <span className="name-text">{entry.name}</span>
+                  </span>
+                  <span className="parent-path" style={{ flex: 1 }}>
                     {entry.path.slice(0, entry.path.length - entry.name.length - 1)}
                   </span>
-                  <span className="num">{entry.isDir ? "" : formatBytes(entry.size)}</span>
-                  <span className="date">{formatDate(entry.modifiedMs)}</span>
+                  <span className="num" style={{ width: 90, textAlign: "right" }}>
+                    {entry.isDir ? "" : formatBytes(entry.size)}
+                  </span>
+                  <span className="date" style={{ width: 130 }}>
+                    {formatDate(entry.modifiedMs)}
+                  </span>
                 </div>
               );
             })}
           </div>
         )}
+        </div>
       </div>
     </div>
   );

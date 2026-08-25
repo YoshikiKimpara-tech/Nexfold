@@ -227,8 +227,10 @@ export function sortEntries(
   const dir = sortAsc ? 1 : -1;
   const sizeOf = (e: FileEntry) =>
     e.isDir ? (folderSizes?.get(e.path)?.bytes ?? 0) : e.size;
+  // 名前/種類ソートはフォルダ優先。更新日時/サイズは混在で純粋に並べる
+  const groupDirsFirst = sortKey === "name" || sortKey === "ext";
   return [...entries].sort((a, b) => {
-    if (a.isDir !== b.isDir) return a.isDir ? -1 : 1; // フォルダ優先は常に固定
+    if (groupDirsFirst && a.isDir !== b.isDir) return a.isDir ? -1 : 1;
     let cmp = 0;
     switch (sortKey) {
       case "size":

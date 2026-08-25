@@ -117,6 +117,7 @@ export const ja = {
     includeHidden: "隠しファイルを含める",
     run: "検索",
     clear: "検索を解除",
+    location: "場所",
     searching: (q: string) => `「${q}」を検索中...`,
     results: (q: string, n: number) => `「${q}」の検索結果: ${n} 件`,
     truncated: "(5000件で打ち切り)",
@@ -172,6 +173,10 @@ export const ja = {
     remove: "削除",
     empty: "保存されたワークスペースはありません",
     saved: (name: string) => `ワークスペース「${name}」を保存しました`,
+    paneChoiceTitle: "どちらのペインで開きますか?",
+    paneChoiceBody: (name: string) => `ワークスペース「${name}」を開くペインを選んでください。`,
+    leftPane: "左ペイン",
+    rightPane: "右ペイン",
   },
   dnd: {
     show: "表示",

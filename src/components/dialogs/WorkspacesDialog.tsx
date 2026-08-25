@@ -46,8 +46,16 @@ export function WorkspacesDialog() {
                 <button
                   className="button secondary"
                   onClick={() => {
-                    useWorkspacesStore.getState().apply(w.name);
-                    closeDialog();
+                    const done = useWorkspacesStore.getState().apply(w.name);
+                    if (done) {
+                      closeDialog();
+                    } else {
+                      // シングル保存をデュアル表示中に開く → ペインを選ばせる
+                      useUiStore.getState().openDialog({
+                        kind: "paneChoice",
+                        workspaceName: w.name,
+                      });
+                    }
                   }}
                 >
                   {ja.workspace.apply}

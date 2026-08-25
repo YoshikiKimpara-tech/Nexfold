@@ -33,6 +33,8 @@ interface TabsState {
     right: string[];
     rightActive: number;
   }) => void;
+  /** 指定ペインだけをワークスペースのタブ構成に差し替える */
+  applyWorkspaceToPane: (paneId: PaneId, paths: string[], activeIndex: number) => void;
   navigate: (paneId: PaneId, path: string) => void;
   goBack: (paneId: PaneId) => void;
   goForward: (paneId: PaneId) => void;
@@ -235,6 +237,20 @@ export const useTabsStore = create<TabsState>((set, get) => {
       for (const pane of Object.values(panes)) {
         for (const tab of pane.tabs) loadDir(tab.id, tab.path);
       }
+      persist(get());
+    },
+
+    applyWorkspaceToPane: (paneId, paths, activeIndex) => {
+      const dir = useDirectoryStore.getState();
+      for (const tab of get().panes[paneId].tabs) dir.dispose(tab.id);
+      const tabs = (paths.length ? paths : [DEFAULT_PATH]).map(makeTab);
+      const pane: Pane = {
+        id: paneId,
+        tabs,
+        activeTabId: tabs[Math.min(Math.max(activeIndex, 0), tabs.length - 1)].id,
+      };
+      set((s) => ({ panes: { ...s.panes, [paneId]: pane }, activePaneId: paneId }));
+      for (const tab of tabs) loadDir(tab.id, tab.path);
       persist(get());
     },
 

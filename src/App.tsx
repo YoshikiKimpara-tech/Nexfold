@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { BatchRenameDialog } from "./components/dialogs/BatchRenameDialog";
 import { CleanupDialog } from "./components/dialogs/CleanupDialog";
 import { InputDialog } from "./components/dialogs/InputDialog";
+import { PaneChoiceDialog } from "./components/dialogs/PaneChoiceDialog";
 import { PreviewOverlay } from "./components/dialogs/PreviewOverlay";
 import { SearchDialog } from "./components/dialogs/SearchDialog";
 import { SearchResultsOverlay } from "./components/dialogs/SearchResultsOverlay";
@@ -128,6 +129,7 @@ export default function App() {
       <SearchResultsOverlay />
       <PreviewOverlay />
       <WorkspacesDialog />
+      <PaneChoiceDialog />
     </DndProvider>
   );
 }

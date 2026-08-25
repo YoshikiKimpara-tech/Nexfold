@@ -260,9 +260,12 @@ input:focus {
   min-width: 0;
 }
 
-/* 背景画像を邪魔しないよう、境界は普段ほぼ見えない細線。ホバーで太くハイライト */
+/* 背景画像を邪魔しないよう、境界は普段ほぼ見えない細線。ホバーで太くハイライト。
+   マイナスマージンでペインに重ね、レイアウト上は1px幅(ヘッダー行の隙間を作らない) */
 .pane-divider {
   width: 7px;
+  margin: 0 -3px;
+  z-index: 5;
   flex-shrink: 0;
   cursor: col-resize;
   background: transparent;
@@ -920,20 +923,18 @@ input:focus {
   font-size: var(--font-size-small);
 }
 
-/* ---------- Search results pane ---------- */
+/* ---------- Search results (ペイン風ポップアップ) ---------- */
 .search-pane {
-  position: fixed;
-  top: 37px;
-  right: 0;
-  bottom: 23px;
-  width: 46vw;
-  min-width: 420px;
-  z-index: 800;
+  width: 82vw;
+  height: 76vh;
+  min-width: 480px;
   display: flex;
   flex-direction: column;
   background: var(--color-bg-secondary);
-  border-left: 1px solid var(--color-accent);
-  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
 }
 
 .search-pane-header {
@@ -995,11 +996,16 @@ input:focus {
 }
 
 .search-result-row .name {
-  flex-shrink: 0;
-  max-width: 40%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.search-result-row .name-text {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .search-result-row .parent-path {
@@ -1092,15 +1098,22 @@ input:focus {
 .preview-text {
   width: 76vw;
   max-width: 900px;
-  max-height: 78vh;
+  height: 78vh;
   overflow: auto;
   padding: 14px;
   font-family: Consolas, "BIZ UDGothic", monospace;
   font-size: var(--font-size-small);
-  white-space: pre-wrap;
-  word-break: break-all;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: none;
+  outline: none;
+  resize: none;
   user-select: text;
   cursor: text;
+}
+
+.preview-body:focus {
+  outline: none;
 }
 
 .preview-unsupported {

@@ -20,7 +20,9 @@ interface WorkspacesState {
   loaded: boolean;
   load: () => Promise<void>;
   saveCurrent: (name: string) => void;
-  apply: (name: string) => void;
+  /** 適用完了ならtrue。false = シングル保存×デュアル表示中でペイン選択が必要 */
+  apply: (name: string) => boolean;
+  applyToPane: (name: string, paneId: "left" | "right") => void;
   remove: (name: string) => void;
 }
 
@@ -67,9 +69,28 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => ({
   },
   apply: (name) => {
     const ws = get().workspaces.find((w) => w.name === name);
+    if (!ws) return false;
+    if (ws.layout === "dual") {
+      // デュアル保存 → 全体を差し替え
+      useSettingsStore.getState().update({ layout: "dual" });
+      useTabsStore.getState().applyWorkspace(ws);
+      return true;
+    }
+    // シングル保存
+    if (useSettingsStore.getState().layout === "dual") {
+      // 現在デュアル → どちらのペインに開くか選ばせる(呼び出し側でダイアログ表示)
+      return false;
+    }
+    // 現在シングル → 自動でデュアル化し、今の表示は左に残して右に開く
+    useSettingsStore.getState().update({ layout: "dual" });
+    useTabsStore.getState().applyWorkspaceToPane("right", ws.left, ws.leftActive);
+    return true;
+  },
+
+  applyToPane: (name, paneId) => {
+    const ws = get().workspaces.find((w) => w.name === name);
     if (!ws) return;
-    useSettingsStore.getState().update({ layout: ws.layout });
-    useTabsStore.getState().applyWorkspace(ws);
+    useTabsStore.getState().applyWorkspaceToPane(paneId, ws.left, ws.leftActive);
   },
   remove: (name) => {
     if (!get().loaded) return;
