@@ -1,5 +1,6 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { useEffect, useRef, useState } from "react";
+import { Search } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
 import { readTextPreview } from "../../ipc/commands";
 import { useUiStore } from "../../stores/uiStore";
@@ -19,8 +20,41 @@ export function PreviewOverlay() {
   const closeDialog = useUiStore((s) => s.closeDialog);
   const isOpen = dialog?.kind === "preview";
   const [text, setText] = useState<{ text: string; truncated: boolean } | null>(null);
+  const [find, setFind] = useState("");
+  const [matchIdx, setMatchIdx] = useState(0);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const findRef = useRef<HTMLInputElement>(null);
+  const jumpedRef = useRef(false);
+
+  // 検索語の一致位置(先頭2000件まで)
+  const matches = useMemo(() => {
+    if (!find.trim() || !text) return [];
+    const hay = text.text.toLowerCase();
+    const needle = find.toLowerCase();
+    const idxs: number[] = [];
+    let i = 0;
+    while ((i = hay.indexOf(needle, i)) !== -1 && idxs.length < 2000) {
+      idxs.push(i);
+      i += needle.length;
+    }
+    return idxs;
+  }, [find, text]);
+
+  const gotoMatch = (n: number) => {
+    const ta = textRef.current;
+    if (!ta || matches.length === 0 || !text) return;
+    const idx = ((n % matches.length) + matches.length) % matches.length;
+    setMatchIdx(idx);
+    const pos = matches[idx];
+    ta.setSelectionRange(pos, pos + find.length);
+    // 一致行が見えるようスクロール(折り返しなし前提で行番号から算出)
+    const style = getComputedStyle(ta);
+    const lineHeight =
+      parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5 || 18;
+    const line = text.text.slice(0, pos).split("\n").length - 1;
+    ta.scrollTop = Math.max(0, line * lineHeight - ta.clientHeight / 3);
+  };
 
   const ext = isOpen ? dialog.ext : "";
   const path = isOpen ? dialog.path : "";
@@ -48,6 +82,8 @@ export function PreviewOverlay() {
 
   useEffect(() => {
     setText(null);
+    setFind("");
+    setMatchIdx(0);
     if (!isOpen || !isText) return;
     void readTextPreview(path)
       .then(setText)
@@ -57,7 +93,28 @@ export function PreviewOverlay() {
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" || e.key === " ") {
+      const target = e.target as HTMLElement;
+      const inFindInput = target === findRef.current;
+      // Ctrl+F で検索欄へ
+      if (e.ctrlKey && (e.key === "f" || e.key === "F")) {
+        e.preventDefault();
+        e.stopPropagation();
+        findRef.current?.focus();
+        findRef.current?.select();
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        if (inFindInput) {
+          // 検索欄では本文へ戻るだけ(プレビューは閉じない)
+          textRef.current?.focus();
+        } else {
+          closeDialog();
+        }
+        return;
+      }
+      if (e.key === " " && !inFindInput) {
         e.preventDefault();
         // 閉じた直後にショートカット側が同じSpaceで再オープンしないよう伝播を止める
         e.stopPropagation();
@@ -104,6 +161,37 @@ export function PreviewOverlay() {
           <span className="sub">
             {formatBytes(dialog.size)} — {ja.preview.hint}
           </span>
+          {isText && (
+            <span className="preview-find">
+              <Search size={13} />
+              <input
+                ref={findRef}
+                value={find}
+                placeholder={ja.preview.findPlaceholder}
+                spellCheck={false}
+                onChange={(e) => {
+                  setFind(e.target.value);
+                  setMatchIdx(0);
+                  jumpedRef.current = false;
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" || matches.length === 0) return;
+                  e.preventDefault();
+                  if (e.shiftKey) {
+                    gotoMatch(matchIdx - 1);
+                  } else if (!jumpedRef.current) {
+                    gotoMatch(0);
+                    jumpedRef.current = true;
+                  } else {
+                    gotoMatch(matchIdx + 1);
+                  }
+                }}
+              />
+              <span className="sub">
+                {matches.length > 0 ? `${matchIdx + 1}/${matches.length}` : find ? "0/0" : ""}
+              </span>
+            </span>
+          )}
         </div>
         <div
           className={isText ? "preview-body text-mode" : "preview-body"}

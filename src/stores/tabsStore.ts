@@ -36,6 +36,8 @@ interface TabsState {
   }) => void;
   /** 指定ペインだけをワークスペースのタブ構成に差し替える */
   applyWorkspaceToPane: (paneId: PaneId, paths: string[], activeIndex: number) => void;
+  /** シングルペイン時: タブを右へ切り出してデュアル化(Windowsスナップ風) */
+  splitTabToRight: (tabId: string) => void;
   navigate: (paneId: PaneId, path: string) => void;
   goBack: (paneId: PaneId) => void;
   goForward: (paneId: PaneId) => void;
@@ -270,6 +272,31 @@ export const useTabsStore = create<TabsState>((set, get) => {
       };
       set((s) => ({ panes: { ...s.panes, [paneId]: pane }, activePaneId: paneId }));
       for (const tab of tabs) loadDir(tab.id, tab.path);
+      persist(get());
+    },
+
+    splitTabToRight: (tabId) => {
+      const s = get();
+      const left = s.panes.left;
+      const tab = left.tabs.find((t) => t.id === tabId);
+      if (!tab || left.tabs.length <= 1) return; // 1枚しかないときは分割不可
+      // 右ペインの隠れタブは破棄して、ドラッグしたタブだけにする
+      const dir = useDirectoryStore.getState();
+      for (const t of s.panes.right.tabs) dir.dispose(t.id);
+      const removedIdx = left.tabs.findIndex((t) => t.id === tabId);
+      const leftTabs = left.tabs.filter((t) => t.id !== tabId);
+      const leftActive =
+        left.activeTabId === tabId
+          ? leftTabs[Math.min(removedIdx, leftTabs.length - 1)].id
+          : left.activeTabId;
+      set({
+        panes: {
+          left: { ...left, tabs: leftTabs, activeTabId: leftActive },
+          right: { id: "right", tabs: [tab], activeTabId: tab.id },
+        },
+        activePaneId: "right",
+      });
+      useSettingsStore.getState().update({ layout: "dual" });
       persist(get());
     },
 

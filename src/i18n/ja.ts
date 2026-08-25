@@ -162,6 +162,7 @@ export const ja = {
     unsupported: "このファイルはプレビューできません",
     truncated: "(先頭のみ表示)",
     hint: "Space / Esc で閉じる",
+    findPlaceholder: "検索 (Ctrl+F, Enter=次へ)",
   },
   workspace: {
     title: "ワークスペース",
@@ -182,6 +183,7 @@ export const ja = {
     show: "表示",
     toGroup: "グループへ移動",
     copyHere: "コピー",
+    splitRight: "右に分割",
     copyTitle: "コピーの確認",
     moveTitle: "移動の確認",
     confirmTabCopy: (name: string, dest: string) =>

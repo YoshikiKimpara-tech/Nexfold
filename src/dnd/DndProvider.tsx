@@ -31,7 +31,7 @@ export type DragData =
   | { kind: "tab"; tabId: string; paneId: PaneId; label: string };
 
 export interface DropData {
-  type: "list" | "dir" | "tab" | "tabbar" | "fav" | "group";
+  type: "list" | "dir" | "tab" | "tabbar" | "fav" | "group" | "split";
   dir?: string;
   paneId?: PaneId;
   tabId?: string;
@@ -59,8 +59,13 @@ const followCursor: Modifier = ({ activatorEvent, draggingNodeRect, transform })
 const collisionDetection: CollisionDetection = (args) => {
   const within = pointerWithin(args);
   const pool = within.length ? within : rectIntersection(args);
+  const typeOf = (c: (typeof pool)[number]) =>
+    (c.data?.droppableContainer?.data?.current as DropData | undefined)?.type;
+  // 分割ゾーンはリスト/行に重なるため最優先
+  const split = pool.filter((c) => typeOf(c) === "split");
+  if (split.length) return split;
   const specific = pool.filter((c) => {
-    const t = (c.data?.droppableContainer?.data?.current as DropData | undefined)?.type;
+    const t = typeOf(c);
     return t === "dir" || t === "tab" || t === "fav" || t === "group";
   });
   return specific.length ? specific : pool;
@@ -158,7 +163,9 @@ export function DndProvider({ children }: { children: ReactNode }) {
         });
         return;
       }
-      if (over.type === "tab" && over.paneId && over.tabId) {
+      if (over.type === "split") {
+        tabs.splitTabToRight(current.tabId);
+      } else if (over.type === "tab" && over.paneId && over.tabId) {
         if (over.tabId === current.tabId) return;
         const toIndex = tabs.panes[over.paneId].tabs.findIndex((t) => t.id === over.tabId);
         tabs.moveTab(fromPane, current.tabId, over.paneId, toIndex);
@@ -233,7 +240,7 @@ export function DndProvider({ children }: { children: ReactNode }) {
         <>
           {copyTarget ? <Copy size={13} /> : <ExternalLink size={13} />}
           {drag.label}
-          {copyTarget ? ` を${ja.dnd.copyHere}` : ""}
+          {copyTarget ? ` を${ja.dnd.copyHere}` : overType === "split" ? ` を${ja.dnd.splitRight}` : ""}
         </>
       );
     }

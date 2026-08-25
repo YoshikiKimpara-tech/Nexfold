@@ -296,7 +296,12 @@ input:focus {
 }
 
 .pane.inactive-pane {
-  opacity: 0.92;
+  opacity: 0.82;
+}
+
+/* アクティブペインをはっきり示す: パスバー左端のアクセントバー */
+.pane:not(.inactive-pane) .path-bar {
+  box-shadow: inset 3px 0 0 var(--color-accent);
 }
 
 /* ---------- Tab bar ---------- */
@@ -923,6 +928,31 @@ input:focus {
   font-size: var(--font-size-small);
 }
 
+/* シングルペイン時のタブドラッグで出る分割ゾーン */
+.split-zone {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 30%;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--color-text-muted);
+  background: var(--color-drop-target);
+  border-left: 2px dashed var(--color-accent);
+  font-size: var(--font-size-small);
+}
+
+.split-zone.over {
+  background: var(--color-bg-selected);
+  color: var(--color-text);
+  border-left-style: solid;
+}
+
 /* ---------- Search results (ペイン風ポップアップ) ---------- */
 .search-pane {
   width: 82vw;
@@ -1072,6 +1102,23 @@ input:focus {
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
   white-space: nowrap;
+}
+
+.preview-find {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--color-text-muted);
+}
+
+.preview-find input {
+  width: 180px;
+  height: 24px;
+}
+
+.preview-text {
+  line-height: 1.5;
 }
 
 .preview-body {
