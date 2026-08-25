@@ -539,7 +539,6 @@ input:focus {
 
 .file-row .num {
   text-align: right;
-  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1043,14 +1042,12 @@ input:focus {
 }
 
 .search-result-row .num {
-  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
   font-size: var(--font-size-small);
   flex-shrink: 0;
 }
 
 .search-result-row .date {
-  color: var(--color-text-muted);
   font-size: var(--font-size-small);
   flex-shrink: 0;
 }
