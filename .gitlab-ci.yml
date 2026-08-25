@@ -18,12 +18,13 @@ build-windows:
   variables:
     CARGO_HOME: $CI_PROJECT_DIR\.cargo
     RUSTUP_HOME: $CI_PROJECT_DIR\.rustup
+  # .rustupはファイル数が膨大(6万超)でアーカイブが遅いため対象外
+  # (minimalプロファイルの再ダウンロードの方が速い)
   cache:
     key: windows-build
     when: always
     paths:
-      - .cargo/
-      - .rustup/
+      - .cargo/registry/
       - node_modules/
       - src-tauri/target/
   before_script:
