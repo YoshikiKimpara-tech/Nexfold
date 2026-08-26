@@ -1,0 +1,185 @@
+# バックエンド設計 (Rust / Tauri)
+
+対象: `src-tauri/src/` 配下。バージョン 1.0.1 時点の実装ベース。
+
+## 1. モジュール構成
+
+```
+src-tauri/src/
+├── main.rs          # エントリポイント (tauri_app_lib::run() を呼ぶのみ)
+├── lib.rs           # Builder構築・プラグイン登録・managed state・コマンド登録
+├── error.rs         # AppError (thiserror + 手動Serialize)
+├── state.rs         # ScanRegistry / OpRegistry / IconCache
+└── commands/
+    ├── mod.rs           # 14モジュールの宣言
+    ├── fs_list.rs       # ディレクトリ列挙 + FileEntry 型
+    ├── drives.rs        # ドライブ一覧 (sysinfo)
+    ├── fs_ops.rs        # コピー/移動/削除/新規フォルダ/リネーム/衝突検出
+    ├── folder_size.rs   # フォルダサイズ非同期スキャン (jwalk)
+    ├── rename_batch.rs  # 二段階一括リネーム + 名前バリデーション
+    ├── icons.rs         # SHGetFileInfoW → PNG data URL
+    ├── themes.rs        # ユーザーテーマ JSON / custom.css 読み込み
+    ├── shell_menu.rs    # Win32 シェルコンテキストメニュー
+    ├── cleanup.rs       # システムクリーンアップ + ジャンク検出
+    ├── search.rs        # ファイル名検索 (ストリーミング)
+    ├── fonts.rs         # システムフォント列挙 (fontdb)
+    ├── clipboard.rs     # Win32 クリップボード (CF_HDROP / テキスト)
+    ├── undo.rs          # ごみ箱復元 + テキストプレビュー
+    └── watch.rs         # フォルダ監視 (notify) + WatchRegistry
+```
+
+## 2. Tauriコマンド一覧 (全30個)
+
+すべて戻り値は `Result<T, AppError>`(戻り値なしのキャンセル系を除く)。重い処理は `async` +
+`spawn_blocking`、またはスレッド起動 + イベントemitのストリーミング型。
+
+### ファイルシステム
+
+| コマンド | 引数 | 戻り値 | 説明 |
+|---|---|---|---|
+| `list_dir` | `path, show_hidden` | `Vec<FileEntry>` | `read_dir` 1階層列挙。`symlink_metadata` でリパースポイント解決を回避。hidden/system属性の除外制御 |
+| `list_drives` | — | `Vec<DriveInfo>` | sysinfoでドライブ列挙。mount_pointでソート・重複除去 |
+| `create_folder` | `parent, name` | `String` (作成パス) | 既存なら `"名前 (2)"` 形式で連番付与 |
+| `rename_item` | `path, new_name` | `String` (新パス) | 同名チェック(大文字小文字のみの変更は許可) |
+| `exists_conflicts` | `sources, dest_dir` | `Vec<String>` | ペースト/ドロップ前の衝突ファイル名検出 |
+
+### ファイル操作(進捗ストリーミング型)
+
+| コマンド | 引数 | 説明 |
+|---|---|---|
+| `copy_items` | `op_id, sources, dest_dir, overwrite` | 1MBチャンクの再帰コピー。100ms間隔で `file-op:progress` をemit |
+| `move_items` | 同上 | まず `fs::rename`(同一ボリューム)を試行、失敗分のみコピー→削除 |
+| `cancel_file_op` | `op_id` | OpRegistryのキャンセルフラグを立てる |
+| `delete_to_trash` | `paths` | `trash::delete_all` |
+| `apply_batch_rename` | `pairs: Vec<RenamePair>` | 二段階リネーム: 全件を `{uuid}.renaming.tmp` に退避→最終名へ。A↔Bスワップ対応。失敗時ロールバック |
+
+### フォルダサイズ / 検索(ScanRegistry共用)
+
+| コマンド | 説明 |
+|---|---|
+| `start_folder_size_scan(scan_id, paths)` | jwalk (`RayonNewPool(2)`) でパスごとの合計バイトを集計。200ms間隔で `folder-size:progress`、完了で `folder-size:done` |
+| `cancel_folder_size_scan(scan_id)` | キャンセルフラグを立てる |
+| `start_search(scan_id, root, query, show_hidden)` | ファイル名の小文字部分一致。jwalk (`RayonNewPool(4)`)。200件 or 150msごとに `search:result` をバッチemit、終了時 `search:done`。最大5000件で `truncated=true` |
+| `cancel_search(scan_id)` | キャンセルフラグを立てる |
+
+### Windowsシェル統合
+
+| コマンド | 説明 |
+|---|---|
+| `get_file_icon(path, ext, is_dir)` | SHGetFileInfoW → GDIでRGBA化 → PNG base64 data URL。IconCacheでキャッシュ |
+| `show_shell_context_menu(paths, extra_items, hidden_items)` | 選択アイテムのシェルメニュー表示。アプリ独自項目が選ばれたらその `id` を返す(シェル項目実行/キャンセルは `None`) |
+| `show_shell_background_menu(dir, extra_items, hidden_items)` | フォルダ背景メニュー(新規作成・プロパティ等) |
+| `set_clipboard_files(paths, cut)` | CF_HDROP + "Preferred DropEffect"(copy=5 / cut=2)。エクスプローラー互換 |
+| `get_clipboard_files()` | `Option<ClipboardFiles>`。DropEffectからcut判定 |
+| `clear_clipboard()` / `set_clipboard_text(text)` | 切り取り貼り付け後のクリア / パスコピー用テキスト書き込み |
+
+### その他
+
+| コマンド | 説明 |
+|---|---|
+| `read_user_themes()` | `app_config_dir()/themes` の `*.json`(`name` フィールド必須)と `custom.css` を収集 |
+| `list_fonts()` | fontdbでシステムフォントファミリ列挙(BTreeSetで重複排除+ソート) |
+| `scan_cleanup()` | user_temp / windows_temp / recycle_bin(SHQueryRecycleBinW)の3カテゴリのサイズ・件数 |
+| `run_cleanup(categories)` | temp内を1件ずつ削除(使用中はスキップ)、ごみ箱は SHEmptyRecycleBinW |
+| `scan_junk(dir)` | ジャンク検出(下記ルール)。サイズ降順、最大1000件 |
+| `delete_junk(paths, permanent)` | 物理削除 or ごみ箱 |
+| `restore_from_trash(paths)` | `trash::os_limited::list()` から元パス一致を探し `restore_all`(複数候補は削除時刻が最新を採用) |
+| `read_text_preview(path)` | 先頭最大200,000バイトを `from_utf8_lossy` で返す |
+| `start_watch(watch_id, path)` | notify `NonRecursive` 監視。400msデバウンスで `fs:changed` をemit |
+| `stop_watch(watch_id)` | watcherをdropして停止 |
+
+**ジャンク判定ルール** (`cleanup.rs`):
+- ディレクトリ名: `node_modules`, `__pycache__`, `.pytest_cache`
+- `target` は親に `Cargo.toml` がある場合のみ(Rustビルドディレクトリと確定できる場合のみ)
+- 拡張子: `tmp`, `temp`, `bak`, `old` / ファイル名 `thumbs.db` / `~$` 始まり(Officeロックファイル)
+- リパースポイントはスキップ。検出したジャンクフォルダの内部には潜らない
+
+## 3. イベント (Rust → フロント)
+
+ペイロードはすべて `#[serde(rename_all = "camelCase")]`。
+
+| イベント名 | ペイロード | 発行タイミング |
+|---|---|---|
+| `folder-size:progress` | `{scanId, path, bytes, done}` | 200ms間隔 |
+| `folder-size:done` | `{scanId}` | スキャン完了 |
+| `file-op:progress` | `{opId, currentName, doneCount, totalCount, doneBytes, totalBytes}` | 100ms間隔 |
+| `file-op:done` | `{opId, error?, canceled}` | 操作完了/失敗/キャンセル |
+| `search:result` | `{scanId, entries: FileEntry[]}` | 200件 or 150msごとのバッチ |
+| `search:done` | `{scanId, total, truncated}` | 検索完了(5000件超過で truncated) |
+| `fs:changed` | `{watchId}` | フォルダ変更(400msデバウンス) |
+
+キャンセルは `AppError::Message("__canceled__")` を内部センチネルとして伝播し、
+`file-op:done` の `canceled: true` に変換される(コマンド自体は `Ok` を返す)。
+
+## 4. Managed State
+
+| 型 | 中身 | 用途 |
+|---|---|---|
+| `WatchRegistry` | `DashMap<String, RecommendedWatcher>` | タブごとの監視。同一idへのinsertで旧watcherがdropされ自動停止 |
+| `ScanRegistry` | `DashMap<String, Arc<AtomicBool>>` | scan_id→キャンセルフラグ。**フォルダサイズと検索で共用** |
+| `OpRegistry` | `DashMap<String, Arc<AtomicBool>>` | op_id→キャンセルフラグ(コピー/移動) |
+| `IconCache` | `DashMap<String, String>` | アイコンキャッシュ(プロセス寿命、上限なし)。キー: dir→`"\0dir"`、exe/lnk/ico/url→フルパス、その他→拡張子 |
+
+## 5. エラー設計
+
+```rust
+pub enum AppError {
+    Io(#[from] std::io::Error),
+    Trash(#[from] trash::Error),
+    Message(String),
+}
+```
+
+- `Serialize` は手動実装で **常に文字列** (`to_string()`) としてフロントに渡す。表示文言の組み立てはフロント側の責務
+- バリデーションメッセージは日本語リテラル(例: `"名前に使えない文字が含まれています (\ / : * ? " < > |)"`)
+- 名前検証 `validate_name()` は rename_batch / create_folder / rename_item で共用
+
+## 6. Win32 API 直接使用箇所
+
+windows crate 0.62 (features: Win32_UI_Shell, Win32_UI_Shell_Common, Win32_UI_WindowsAndMessaging,
+Win32_Graphics_Gdi, Win32_Storage_FileSystem, Win32_Foundation, Win32_System_Com,
+Win32_System_DataExchange, Win32_System_Memory)。
+
+### icons.rs — アイコン取得
+`SHGetFileInfoW` (SMALLICON、失敗時は `SHGFI_USEFILEATTRIBUTES` で拡張子ベースにフォールバック)
+→ `GetIconInfo` → `GetDIBits`(top-down 32bit)→ BGRA→RGBAスワップ(全アルファ0の旧形式は不透明扱い)
+→ `image` crateでPNGエンコード。`DeleteObject` / `DestroyIcon` を必ず実行。
+
+### shell_menu.rs — コンテキストメニュー
+- `run_on_main()`: `window.run_on_main_thread()` + mpscチャネルでUIスレッドにディスパッチ(COMはSTA初期化)
+- アイテムメニュー: `SHParseDisplayName` → `SHBindToParent` → `GetUIObjectOf` で `IContextMenu`
+- 背景メニュー: `BindToObject` → `CreateViewObject`
+- アプリ独自項目は `EXTRA_ID_BASE = 0x7000` 起点で先頭に `AppendMenuW`、シェル項目は ID 1〜0x6FFF で `QueryContextMenu`
+- `hidden_items` はラベル部分一致(`&` 除去+小文字化)で `DeleteMenu`、その後セパレータの連続/先頭/末尾を整理
+- `GetCursorPos` の物理座標で `TrackPopupMenuEx`(`TPM_RETURNCMD`)、直前に `SetForegroundWindow`、直後に `PostMessageW(WM_NULL)`
+- シェル項目は `InvokeCommand`(序数verb)で実行
+
+### clipboard.rs — クリップボード
+`DROPFILES`(fWide=true)+ワイド文字パス列を `GlobalAlloc(GMEM_MOVEABLE)` で確保して
+`CF_HDROP` に設定。`RegisterClipboardFormatW("Preferred DropEffect")` で copy(5)/cut(2) を区別。
+読み取りは `DragQueryFileW`。
+
+### cleanup.rs — ごみ箱
+`SHQueryRecycleBinW`(全ドライブのサイズ・件数)、`SHEmptyRecycleBinW`(確認/進捗UI/音なしフラグ)。
+
+## 7. プラグインとパーミッション
+
+lib.rs で登録: `opener` / `store` / `dialog` / `window-state` / `drag`。
+tauri本体は `protocol-asset` feature(背景画像用)。
+
+`capabilities/default.json`(mainウィンドウのみ):
+- `core:default`, `store:default`, `dialog:default`, `window-state:default`, `drag:default`
+- `opener:default` + `opener:allow-open-path` **scope `{"path": "**"}`**(お気に入りファイルを既定アプリで開くために全パス許可が必要)
+- `opener:allow-reveal-item-in-dir`
+
+## 8. フロントとの型契約(主要構造体)
+
+| 構造体 | フィールド |
+|---|---|
+| `FileEntry` | `name, path, isDir, size`(dirは常に0)`, modifiedMs?, isHidden, isReadonly, ext`(小文字) |
+| `DriveInfo` | `mountPoint, label, totalBytes, freeBytes, isRemovable` |
+| `RenamePair` / `RenameResult` | `oldPath, newName` / `oldPath, newPath?, ok, error?` |
+| `ClipboardFiles` | `paths, cut` |
+| `CleanupCategory` / `JunkItem` / `DeleteReport` | クリーンアップ画面用 |
+| `RestoreReport` / `TextPreview` | `restored, failed` / `text, truncated` |
+| `UserThemes` | `themes, customCss?, themesDir` |

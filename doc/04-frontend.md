@@ -1,0 +1,193 @@
+# フロントエンド設計 (React / TypeScript)
+
+対象: `src/` 配下。React 19 + Vite + TypeScript。状態管理は Zustand v5、
+仮想化は @tanstack/react-virtual、DnDは @dnd-kit/core。UIフレームワーク・ルーター・i18nライブラリは不使用
+(日本語文言は `src/i18n/ja.ts` の定数オブジェクト、スタイルは素のCSS + CSS変数)。
+
+## 1. ディレクトリ構成
+
+```
+src/
+├── App.tsx              # ルート: 初期ロード・イベント購読・レイアウト組み立て・DEVフック公開
+├── main.tsx             # ReactDOM.createRoot / StrictMode
+├── keymap.ts            # ActionId / DEFAULT_KEYMAP / eventToChord / resolveKeymap
+├── actions/fileActions.ts   # ファイル操作のユースケース層(ストア横断処理)
+├── components/
+│   ├── layout/          # GlobalToolbar, StatusBar
+│   ├── pane/            # PaneContainer, Pane, TabBar, PathBar
+│   ├── filelist/        # FileList, FileRow, FileRowIcon, ColumnHeader
+│   ├── sidebar/         # Sidebar
+│   ├── menu/            # ContextMenu (アプリ内自前メニュー)
+│   └── dialogs/         # Input/BatchRename/Settings/Cleanup/Search/
+│                        # SearchResultsOverlay/Preview/Workspaces/PaneChoice
+├── dnd/DndProvider.tsx  # DndContext + DragOverlay + OSドラッグ昇格
+├── hooks/               # useFileIcon, useKeyboardShortcuts, useOsDrop
+├── ipc/                 # commands.ts (invoke), events.ts (listen) の型付きラッパー
+├── stores/              # Zustandストア 9本
+├── styles/              # variables.css (トークン), global.css
+├── themes/              # applyTheme.ts + 組み込みテーマ *.json ×16
+├── types/fs.ts          # Rust構造体と1:1の型
+├── utils/               # format.ts, storeLoad.ts (getWithRetry)
+└── i18n/ja.ts           # 日本語文言定数
+```
+
+## 2. 状態管理(Zustandストア 9本)
+
+永続化は zustand/persist ではなく、**plugin-store の `LazyStore` を各ストアが手書きで呼ぶ**方式。
+起動直後のIPCレースで保存データが空で返る事故を防ぐため、共通で次のガードを敷いている:
+
+- `utils/storeLoad.ts` の `getWithRetry`: 2秒タイムアウト×5回リトライで読み込み
+- `loaded` / `canPersist` フラグ: **読み込みが成功するまで書き込みを一切行わない**
+  (失敗時に空データで上書きしてユーザーデータを消すのを防ぐ)
+
+| ストア | 永続化先 | 責務 |
+|---|---|---|
+| `tabsStore` | session.json | ペイン×タブ×履歴。`Pane{left,right}` / `Tab{id,path,history,historyIndex}`。navigate/goBack/goUp、タブ移動・分割・ワークスペース適用 |
+| `directoryStore` | — | タブごとの `DirView`(entries/sort/selection/focusIndex/folderSizes/scanId)。load/softReload/dispose、サイズスキャンとフォルダ監視のライフサイクル管理 |
+| `settingsStore` | settings.json | 全設定(下記 §8)。300msデバウンス保存。未知キー除去+不足キー補完のマイグレーション |
+| `favoritesStore` | favorites.json | お気に入り(`{name,path,isDir?,group?}`)・グループ・折りたたみ状態 |
+| `workspacesStore` | workspaces.json | 名前付きタブレイアウト。`apply()` は「single保存×現在dual」のとき false を返し、呼び出し側が PaneChoiceDialog を出す |
+| `fileOpsStore` | — | アプリ内クリップボード状態、進行中操作の進捗、ステータスバーメッセージ |
+| `uiStore` | — | コンテキストメニュー / ダイアログ(判別ユニオン `DialogState`)/ ドラッグ状態 / dropMode(move⇔copy) |
+| `searchStore` | — | 検索セッション(searchId発番、結果ストリーミング追記、キャンセル) |
+| `undoStore` | — | Undoスタック(上限20)。copy/move/rename/delete/newFolder の5バリアント |
+
+### DirView(1タブ=1ビュー)の要点
+
+- `selection: Set<path>` + `anchorIndex`(Shift範囲選択の基点)+ `focusIndex`(キーボードナビ位置)
+- `folderSizes: Map<path, {bytes, done}>` — スキャン進捗イベントでインクリメンタル更新
+- `load()` は旧スキャンをキャンセルし、`scan-{seq}-{tabId}` / `watch-{tabId}` の命名でスキャン・監視を開始
+- `softReload()` は一覧だけ再取得し選択・フォルダサイズを維持(自動更新用)
+- ソートは `Intl.Collator("ja", {numeric:true})`。name/ext はフォルダ優先、size/modified は混在順
+
+## 3. IPC層
+
+- `ipc/commands.ts`: 全30 Rustコマンドの `invoke<T>` ラッパー(camelCase引数、型付き戻り値)
+- `ipc/events.ts`: 7イベントの `listen` ラッパー
+- App.tsx がマウント時に全イベントを購読し、各ストアへディスパッチする
+  (`folder-size:progress`→directoryStore、`file-op:*`→fileOpsStore、`search:*`→searchStore、
+  `fs:changed`→softReload)
+- **注意**: React StrictMode の二重マウントでリスナーが外れる事故があったため、
+  購読はマウントごとに行い、初期化処理のみガードする
+
+## 4. アクション層 (`actions/fileActions.ts`)
+
+ストア横断のユースケースを集約。コンポーネントはここを呼ぶだけにする。
+
+- `transferItems(sources, destDir, mode)` — 衝突検出→確認→copy/move→undoスタック→両側再読込。
+  DnDとペーストの共通経路
+- `copySelection` / `pasteIntoActiveDir` — Windowsクリップボード(CF_HDROP)経由。エクスプローラー由来のペーストも受ける
+- `undoLast` — スタックをpopして種別ごとに逆操作
+- `deleteSelection` / `renameSelected` / `newFolderInActiveDir` / `openBatchRename`
+- `openEntry`(フォルダ=navigate、ファイル=既定アプリ)/ `openInNewTab` / `openInOtherPane` /
+  `revealInExplorer` / `togglePin`
+
+## 5. コンポーネント階層
+
+```
+App
+└── DndProvider (DndContext + DragOverlay)
+    ├── GlobalToolbar     # サイドバー/レイアウト/隠しファイル/検索/クリーンアップ/WS/テーマ/設定
+    ├── Sidebar           # 固定フォルダ + お気に入り(グループ) + ドライブ(容量ゲージ)
+    ├── PaneContainer     # single/dual 切替、スプリッター、SplitDropZone
+    │   └── Pane ×1〜2    # mousedown captureでアクティブペイン切替
+    │       ├── TabBar → TabItem×n
+    │       ├── PathBar   # 戻る/進む/上へ、パス直接入力、パスコピー
+    │       └── FileList  # useVirtualizer + ColumnHeader + FileRow(memo)×n
+    ├── StatusBar         # 件数/選択数、操作進捗+キャンセル、通知
+    ├── ContextMenu       # アプリ内自前メニュー(お気に入り等で使用)
+    └── ダイアログ群       # 全てApp直下に常時マウントし、uiStore.dialog.kind で自己表示判定
+```
+
+- 仮想化: 行高は `--row-height`(= `max(28, fontSize+15)`)、フォント変更時に再測定
+- ファイル一覧の右クリックはネイティブシェルメニュー(`show_shell_context_menu` /
+  `show_shell_background_menu`)にアプリ独自項目(ExtraMenuItem)を合流させる
+- ダイアログ・検索オーバーレイ表示中は `useKeyboardShortcuts` がグローバルキーを無効化
+
+## 6. ドラッグ&ドロップ設計 (`dnd/DndProvider.tsx`)
+
+HTML5 DnD は Tauri の dragDrop 機構と競合するため、アプリ内DnDは @dnd-kit で実装。
+
+### draggable / droppable の id 規約
+
+| 種別 | draggable id | droppable id (type) |
+|---|---|---|
+| ファイル行 | `row:{tabId}:{path}` | `dir:{tabId}:{path}` (dir、フォルダのみ有効) |
+| タブ | `tabdrag:{tabId}` | `tab:{tabId}` (tab) / `tabbar:{paneId}` (tabbar) |
+| お気に入り | `fav-drag:{path}` | `fav:{path}` (fav) / `group:{name}` (group) |
+| 固定フォルダ/ドライブ | `sys-drag:{path}` | `sys:{path}` / `drive:{mount}` (fav) |
+| リスト全体 | — | `list:{tabId}` (list) |
+| 分割ゾーン | — | `split-right` (split、シングル表示+タブドラッグ中のみ) |
+
+### collisionDetection の優先順位
+
+`pointerWithin`(空なら `rectIntersection`)の結果から、
+**split > dir/tab/fav/group(具体ターゲット) > list/tabbar(コンテナ)** の順で採用。
+
+### 挙動
+
+- Ctrl押下で `dropMode` を copy に切替(バッジ表示も追従)。既定は move
+- DragOverlay のバッジはカーソル右下(+12,+16)に追従する自前 Modifier
+- **OSドラッグ昇格**: fileドラッグ中にポインタがウィンドウ外へ出ると
+  `@crabnebula/tauri-plugin-drag` の `startDrag` へ自動移行(アイコンはドラッグ開始時に先読み。
+  data URLの `data:image/png;base64,` プレフィックスは必須。合成EscapeでdndKit側を解除)
+- Alt+左ドラッグは FileRow の `onPointerDownCapture` で即OSドラッグアウト
+- **OS→アプリ**: `useOsDrop` が `onDragDropEvent` の物理座標を `devicePixelRatio` で割って
+  `elementFromPoint` からドロップ先ディレクトリを解決し、`transferItems(copy)` へ
+
+## 7. キーバインド (`keymap.ts`)
+
+- `DEFAULT_KEYMAP: Record<ActionId, chord>`(17アクション)。
+  `settings.keymapOverrides` で上書き可能な構造(設定UIは未実装)
+- `eventToChord(e)` が `"Ctrl+Shift+K"` 形式に正規化、`resolveKeymap` が chord→ActionId のMapを返す
+- 矢印キーによるフォーカス移動 / Shift範囲選択 / Enter / Backspace(履歴戻る)/
+  Shift+Backspace(常に親へ)は `useKeyboardShortcuts` にハードコード
+- PreviewOverlay / SearchResultsOverlay は capture フェーズの独自ハンドラで
+  ↑↓ / Enter / Space / Esc / Ctrl+F を処理
+
+## 8. 設定項目 (`settingsStore`)
+
+| キー | デフォルト | 意味 |
+|---|---|---|
+| `theme` | `"dark"` | テーマ名(組み込み16 + ユーザーテーマ) |
+| `themeVividness` | `1` | 彩度係数 0〜2(スライダ0〜200%) |
+| `layout` | `"single"` | single / dual |
+| `sidebarVisible` | `true` | サイドバー表示 |
+| `showHidden` | `false` | 隠しファイル表示(変更時に全ビュー再読込) |
+| `columns` | size/ext/modified 各visible | 列の表示可否と幅(ヘッダドラッグで変更、最小50px) |
+| `keymapOverrides` | `{}` | actionId→chord の上書き(UIは将来) |
+| `hiddenMenuItems` | `["クイック アクセスにピン留め"]` | ネイティブメニューから隠す項目(部分一致) |
+| `fontFamily` / `fontSize` | `""` / `13` | UIフォント(空=既定)/ 10〜24px |
+| `paneSplit` | `0.5` | 左ペイン幅比率 0.15〜0.85 |
+| `backgroundImage` / `backgroundOpacity` | `""` / `0.15` | 背景画像パス / 濃さ 0.05〜0.6 |
+| `confirmDrop` | `true` | DnD前の確認ダイアログ |
+| `paneDividerVisible` | `true` | ペイン境界線の表示 |
+
+## 9. テーマシステム
+
+- `styles/variables.css` が `:root` に全トークンを定義。テーマの色は `--color-*` 12キー固定:
+  `bg / bg-secondary / bg-tertiary / bg-hover / bg-selected / bg-selected-inactive /
+  text / text-muted / accent / border / danger / drop-target`
+- 組み込み16テーマは `src/themes/*.json`(`{name, type: "dark"|"light", colors}`)。
+  dark系12 + light系4
+- `applyTheme(name, vividness)`: colors を `--color-*` に流し込み。彩度係数≠1のときは
+  RGB→HSL変換してSのみ乗算(H/L不変、rgbaのアルファ維持)→RGBに戻す
+- ユーザーテーマ: `read_user_themes` で `%APPDATA%\com.customexplorer.app\themes\*.json` を読み、
+  組み込みと名前が衝突しないものを追加。`custom.css` は `<style id="user-css">` としてheadに注入
+- 背景画像: `.app-main::before` 疑似要素に `convertFileSrc()` のasset URLを敷く
+  (左右ペインをまたいで1枚。`pointer-events:none`、コンテンツは z-index で上に載せるため
+  行のhover/選択色は不透明を維持)
+- フォント: `applyFont` が `--font-family` / `--font-size-base` / `--row-height` を更新し、
+  仮想リストの行高が追従
+
+## 10. DEV専用フック(ヘッドレスE2E用)
+
+`App.tsx` モジュールトップで `import.meta.env.DEV` のときのみ window に公開
+(プロダクションではViteの定数畳み込みで除去される):
+
+- `window.__stores` — `{dir, tabs, ops, settings, fav}` のZustandフック(`getState/setState/subscribe` 可)
+- `window.__actions` — `fileActions` モジュール名前空間(動的importのため非同期に生える)
+- `window.__ui` — `useUiStore` フック本体
+
+WebView2 の `--remote-debugging-port` + CDP の `Runtime.evaluate` からこれらを叩いて
+UI操作・状態検証を自動化する(詳細は `doc/06-build-release.md`)。
