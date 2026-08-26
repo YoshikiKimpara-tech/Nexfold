@@ -28,7 +28,7 @@ src-tauri/src/
     └── watch.rs         # フォルダ監視 (notify) + WatchRegistry
 ```
 
-## 2. Tauriコマンド一覧 (全30個)
+## 2. Tauriコマンド一覧 (全31個)
 
 すべて戻り値は `Result<T, AppError>`(戻り値なしのキャンセル系を除く)。重い処理は `async` +
 `spawn_blocking`、またはスレッド起動 + イベントemitのストリーミング型。

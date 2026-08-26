@@ -20,21 +20,30 @@ WebView2のリモートデバッグを使いCDP経由でUI操作・検証がで�
 
 ```bash
 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9222" pnpm tauri dev
-node cdp.mjs "<JS式>"   # Runtime.evaluate をWebSocketで叩くスクリプト
+node scripts/cdp.mjs "<JS式>"   # Runtime.evaluate をWebSocketで叩くスクリプト
 ```
 
 DEVビルドのみ `App.tsx` が `window.__stores`(各Zustandストア)/ `window.__actions` /
 `window.__ui` を公開しており、ストア状態の検査やアクション実行を自動化できる。
 
+**罠**: インストール版CustomExplorerが起動中だと、WebView2が同一ユーザーデータフォルダの
+ブラウザプロセスを共有するため `--remote-debugging-port` が無視される(ポート9222が開かない)。
+`WEBVIEW2_USER_DATA_FOLDER` で dev 専用の別フォルダを指定すれば回避できる:
+
+```bash
+WEBVIEW2_USER_DATA_FOLDER="$LOCALAPPDATA\CustomExplorerDevProfile" \
+WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9222" pnpm tauri dev
+```
+
 ## 2. バージョニング
 
-バージョンは **3箇所** を同時に上げる(CIが不一致を検出して失敗させる):
+バージョンは **3箇所** を同時に上げる:
 
-1. `src-tauri/tauri.conf.json` の `version`
-2. `package.json` の `version`
-3. `src-tauri/Cargo.toml` の `version`
+1. `src-tauri/tauri.conf.json` の `version` — **CIがタグとの一致をチェックし、不一致なら失敗する**
+2. `package.json` の `version` — チェックなし(手動で揃える)
+3. `src-tauri/Cargo.toml` の `version` — チェックなし(手動で揃える。`Cargo.lock` も追随させる)
 
-タグは `v{version}` 形式(例: `v1.0.1`)。
+タグは `v{version}` 形式(例: `v1.0.1`)。CIが検出するのは 1 のみなので、2・3 の上げ忘れに注意。
 
 ## 3. CI/CD (GitLab)
 
@@ -51,6 +60,10 @@ DEVビルドのみ `App.tsx` が `window.__stores`(各Zustandストア)/ `window
 - buildsディレクトリが永続するため `target/` のインクリメンタルビルドが効く(コールド約16分 → ウォーム数分)
 - CIの `cache:` 機構は使わない(zipアーカイブの往復が逆効果。pnpmのsymlinkでアーカイブが壊れる問題もあった)
 - 共有Windowsランナー(saas-windows-medium-amd64)は1回54分+キャッシュ保存が壊れるため廃止した経緯がある
+- **再構築手順**(PC買い替え・再インストール時): 認証トークンは再利用できないため、
+  GitLab UI の Settings → CI/CD → Runners で新規プロジェクトランナー(タグ `self-windows`)を作成し、
+  公式バイナリを配置して `gitlab-runner register --executor shell --shell powershell` で登録し直す。
+  `config.toml` にはトークンが平文で入るので共有・コミットしないこと
 
 ### パイプライン定義 (`.gitlab-ci.yml`)
 
@@ -83,3 +96,27 @@ release (stage: release, image: release-cli, 共有Linuxランナー)
 - 注意: アイコン差し替え後にexeへ反映されない場合は cargo のリソースキャッシュが原因。
   `touch src-tauri/build.rs` してからリビルドすると確実に埋め込み直される。
   また Windows のアイコン表示は **パス単位でキャッシュ**されるため、確認はexeをリネームコピーして行うこと
+- **タスクバー等で古いアイコンが表示され続ける場合**(exe本体は新アイコンなのに直らないとき)は
+  Windowsのアイコンキャッシュを削除する:
+
+  ```powershell
+  Stop-Process -Name explorer -Force
+  Remove-Item "$env:LocalAppData\IconCache.db" -Force -ErrorAction SilentlyContinue
+  Remove-Item "$env:LocalAppData\Microsoft\Windows\Explorer\iconcache_*.db" -Force -ErrorAction SilentlyContinue
+  Start-Process explorer
+  ```
+
+  ピン留めしている場合はピンの `.lnk` も独自キャッシュを持つため、ピン外し→再ピンも必要
+- アイコンのソース画像は**実際に透過している**ことを確認すること。生成AIの出力は市松模様が
+  ピクセルとして焼き込まれた偽透過(アルファチャンネルなし)の場合がある。
+  `PixelFormat` が `Format32bppArgb` で四隅の alpha=0 なら本物
+
+## 5. 配布時の注意(コード署名なし)
+
+インストーラは**未署名**のため、配布先で実行すると Microsoft Defender SmartScreen の
+「WindowsによってPCが保護されました」警告が出る。「**詳細情報**」→「**実行**」で
+インストール可能(個人配布の標準的な運用)。
+
+将来警告を消したい場合の選択肢: OV/EVコード署名証明書(年1〜7万円)、
+Azure Trusted Signing(月約$10)、Microsoft Store配布。署名する場合、セルフホストランナーなら
+証明書をPC内に置いたまま `tauri.conf.json` の `bundle.windows.signCommand` でCIに組み込める。

@@ -7,7 +7,7 @@ Tauri 2 の標準構成。1つのRustプロセス(コア)と1つのWebView2ウ�
 ```
 ┌─────────────────────────────────────────────────────────┐
 │ Rust コア (tauri-app.exe)                                │
-│  ├─ Tauriコマンド ×30 (invoke で呼ばれる)                  │
+│  ├─ Tauriコマンド ×31 (invoke で呼ばれる)                  │
 │  ├─ managed state: WatchRegistry / ScanRegistry /        │
 │  │                 OpRegistry / IconCache                │
 │  ├─ バックグラウンドスレッド: jwalkスキャン / notify監視 /   │
@@ -75,6 +75,10 @@ ID発番はフロント側(連番+tabId)。イベント受信側はIDの一致�
 - 各ストアは `loaded` / `canPersist` フラグを持ち、**読み込み成功まで書き込み禁止**
 
 このほか `themes/*.json` と `custom.css` を同じ `%APPDATA%` ディレクトリから読む(ユーザーテーマ)。
+
+**注意**: `%APPDATA%\com.customexplorer.app\` はインストーラの上書きインストールでも
+アンインストールでも**削除されない**。設定・お気に入り等はバージョンを跨いで引き継がれる
+(まっさらな状態を確認したいときはこのフォルダを退避/削除する)。
 
 ## 5. ウィンドウ・セキュリティ設定 (`tauri.conf.json`)
 

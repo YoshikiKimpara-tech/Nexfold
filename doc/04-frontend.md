@@ -62,7 +62,7 @@ src/
 
 ## 3. IPC層
 
-- `ipc/commands.ts`: 全30 Rustコマンドの `invoke<T>` ラッパー(camelCase引数、型付き戻り値)
+- `ipc/commands.ts`: 全31 Rustコマンドの `invoke<T>` ラッパー(camelCase引数、型付き戻り値)
 - `ipc/events.ts`: 7イベントの `listen` ラッパー
 - App.tsx がマウント時に全イベントを購読し、各ストアへディスパッチする
   (`folder-size:progress`→directoryStore、`file-op:*`→fileOpsStore、`search:*`→searchStore、
