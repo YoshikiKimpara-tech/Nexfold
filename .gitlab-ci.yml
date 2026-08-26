@@ -17,6 +17,10 @@ build-windows:
   rules:
     - if: $CI_COMMIT_TAG
   timeout: 1h
+  variables:
+    # git cleanでtarget/とnode_modules/を消させない(インクリメンタルビルド維持。
+    # target/削除はWindowsのパス長制限でも失敗する)
+    GIT_CLEAN_FLAGS: -ffdx -e src-tauri/target/ -e node_modules/
   before_script:
     - $env:Path += ";$env:USERPROFILE\.cargo\bin"
     - rustc --version
