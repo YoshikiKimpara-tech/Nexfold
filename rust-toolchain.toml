@@ -1,0 +1,4 @@
+[toolchain]
+# CIとローカルでrustcを固定(stable更新による不意の全再コンパイルを防ぐ)
+channel = "1.98.0"
+profile = "minimal"

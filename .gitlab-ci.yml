@@ -8,46 +8,37 @@ stages:
   - release
 
 # タグを打つとWindowsインストーラをビルドして成果物に添付する
+# セルフホストランナー(このPC)で実行。ツールチェーンは導入済み前提で、
+# builds ディレクトリが永続するため target/ のインクリメンタルビルドが効く
 build-windows:
   stage: build
   tags:
-    - saas-windows-medium-amd64
+    - self-windows
   rules:
     - if: $CI_COMMIT_TAG
-  timeout: 2h
-  variables:
-    CARGO_HOME: $CI_PROJECT_DIR\.cargo
-    RUSTUP_HOME: $CI_PROJECT_DIR\.rustup
-  # .rustupはファイル数が膨大(6万超)でアーカイブが遅いため対象外
-  # (minimalプロファイルの再ダウンロードの方が速い)
-  cache:
-    key: windows-build
-    when: always
-    paths:
-      - .cargo/registry/
-      - node_modules/
-      - src-tauri/target/
+  timeout: 1h
   before_script:
-    # Node.js + pnpm
-    - choco install -y nodejs-lts --no-progress
-    - $env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [System.Environment]::GetEnvironmentVariable('Path','User')
-    - npm install -g pnpm@10.15.0
-    # VS Build Tools (C++) が無いランナーでは導入する
-    - |
-      $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-      $hasVC = (Test-Path $vswhere) -and ($null -ne (& $vswhere -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath))
-      if (-not $hasVC) {
-        choco install -y visualstudio2022buildtools --no-progress --package-parameters "--quiet --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
-      }
-    # Rust (stable-msvc)
-    - Invoke-WebRequest https://win.rustup.rs/x86_64 -OutFile rustup-init.exe
-    - .\rustup-init.exe -y --profile minimal --default-toolchain stable-x86_64-pc-windows-msvc --no-modify-path
-    - $env:Path += ";$env:CARGO_HOME\bin"
+    - $env:Path += ";$env:USERPROFILE\.cargo\bin"
     - rustc --version
+    - node --version
+    - pnpm --version
+    # タグとtauri.conf.jsonのversionの一致チェック(タグと中身のズレたexeを作らない)
+    - |
+      $tagVersion = $env:CI_COMMIT_TAG -replace '^v', ''
+      $confVersion = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
+      if ($tagVersion -ne $confVersion) {
+        Write-Error "タグ($tagVersion)とtauri.conf.jsonのversion($confVersion)が一致しません"
+        exit 1
+      }
   script:
-    - pnpm install
+    - pnpm install --frozen-lockfile
     - pnpm tauri build --bundles nsis
-    - '"BUILD_JOB_ID=$env:CI_JOB_ID" | Out-File -FilePath build.env -Encoding ascii'
+    - |
+      $version = $env:CI_COMMIT_TAG -replace '^v', ''
+      @(
+        "BUILD_JOB_ID=$env:CI_JOB_ID"
+        "INSTALLER_NAME=CustomExplorer_${version}_x64-setup.exe"
+      ) | Out-File -FilePath build.env -Encoding ascii
   artifacts:
     name: "CustomExplorer-$CI_COMMIT_TAG"
     paths:
@@ -70,8 +61,8 @@ release:
   release:
     tag_name: $CI_COMMIT_TAG
     name: "CustomExplorer $CI_COMMIT_TAG"
-    description: "Windowsインストーラ (NSIS/MSI) は Assets のリンクからダウンロードできます。"
+    description: "Windowsインストーラ (NSIS) は Assets のリンクからダウンロードできます。"
     assets:
       links:
-        - name: "インストーラ一式 (ビルド成果物)"
-          url: "$CI_PROJECT_URL/-/jobs/$BUILD_JOB_ID/artifacts/browse/src-tauri/target/release/bundle/"
+        - name: "$INSTALLER_NAME"
+          url: "$CI_PROJECT_URL/-/jobs/$BUILD_JOB_ID/artifacts/raw/src-tauri/target/release/bundle/nsis/$INSTALLER_NAME"
