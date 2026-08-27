@@ -22,12 +22,21 @@ export interface Settings {
   /** 空文字 = 既定フォント */
   fontFamily: string;
   fontSize: number;
-  /** デュアルペイン時の左ペイン幅の割合 (0.15-0.85) */
+  /** デュアルペイン時の左(上)ペインの割合 (0.15-0.85) */
   paneSplit: number;
+  /** デュアルペインの並び方向: row=左右 / column=上下 */
+  paneDirection: "row" | "column";
   /** ファイルリストの背景画像 (ローカルパス、空 = なし) */
   backgroundImage: string;
   /** 背景画像の濃さ (0.05-0.6) */
   backgroundOpacity: number;
+  /** 背景画像の表示位置 (0-100%、50=中央) */
+  backgroundPosX: number;
+  backgroundPosY: number;
+  /** 背景画像の拡大率 (横幅に対する%、50-300、100=横幅フィット) */
+  backgroundScale: number;
+  /** フォルダサイズをバックグラウンド計算してサイズ列に表示する */
+  folderSizeEnabled: boolean;
   /** ドラッグ&ドロップの移動/コピー前に確認ダイアログを出す */
   confirmDrop: boolean;
   /** ペイン境界線を表示する(オフでも掴んでリサイズは可能) */
@@ -51,8 +60,13 @@ const DEFAULT_SETTINGS: Settings = {
   fontFamily: "",
   fontSize: 13,
   paneSplit: 0.5,
+  paneDirection: "row",
   backgroundImage: "",
   backgroundOpacity: 0.15,
+  backgroundPosX: 50,
+  backgroundPosY: 50,
+  backgroundScale: 100,
+  folderSizeEnabled: false,
   confirmDrop: true,
   paneDividerVisible: true,
   themeVividness: 1,
@@ -115,8 +129,13 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       fontFamily: s.fontFamily,
       fontSize: s.fontSize,
       paneSplit: s.paneSplit,
+      paneDirection: s.paneDirection,
       backgroundImage: s.backgroundImage,
       backgroundOpacity: s.backgroundOpacity,
+      backgroundPosX: s.backgroundPosX,
+      backgroundPosY: s.backgroundPosY,
+      backgroundScale: s.backgroundScale,
+      folderSizeEnabled: s.folderSizeEnabled,
       confirmDrop: s.confirmDrop,
       paneDividerVisible: s.paneDividerVisible,
       themeVividness: s.themeVividness,

@@ -91,9 +91,10 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
       const view = get().views[tabId];
       if (!view || view.path !== path) return; // その間に別パスへ移動済み
 
-      const folderSizeVisible = useSettingsStore
-        .getState()
-        .columns.some((c) => c.key === "size" && c.visible);
+      const settings = useSettingsStore.getState();
+      const folderSizeVisible =
+        settings.folderSizeEnabled &&
+        settings.columns.some((c) => c.key === "size" && c.visible);
       const dirs = entries.filter((e) => e.isDir).map((e) => e.path);
       const scanId = folderSizeVisible && dirs.length > 0 ? `scan-${scanSeq++}-${tabId}` : null;
 

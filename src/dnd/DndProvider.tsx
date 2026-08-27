@@ -13,7 +13,7 @@ import {
   type Modifier,
 } from "@dnd-kit/core";
 import { getEventCoordinates } from "@dnd-kit/utilities";
-import { Copy, ExternalLink, FolderOpen, MoveRight } from "lucide-react";
+import { ArrowUpDown, Copy, ExternalLink, FolderOpen, MoveRight, Pin } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { confirm } from "@tauri-apps/plugin-dialog";
 import { transferItems } from "../actions/fileActions";
@@ -28,7 +28,7 @@ import { useUiStore } from "../stores/uiStore";
 
 export type DragData =
   | { kind: "file"; path: string; tabId: string }
-  | { kind: "favorite"; path: string; isDir: boolean }
+  | { kind: "favorite"; path: string; isDir: boolean; fromFavorites?: boolean }
   | { kind: "tab"; tabId: string; paneId: PaneId; label: string };
 
 export interface DropData {
@@ -38,6 +38,10 @@ export interface DropData {
   tabId?: string;
   /** type=group: 移動先グループ名 (null=グループなしへ) */
   group?: string | null;
+  /** type=fav かつお気に入り一覧の項目のとき: 並び替えの挿入先 */
+  favPath?: string;
+  /** type=split: 分割方向 (row=右に分割 / column=下に分割) */
+  splitDirection?: "row" | "column";
 }
 
 function parentDir(p: string): string {
@@ -91,7 +95,8 @@ export function DndProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!drag) return;
     const update = (e: PointerEvent | KeyboardEvent) => {
-      useUiStore.getState().setDropMode(e.ctrlKey ? "copy" : "move");
+      // 既定はコピー、Ctrl押下中のみ移動
+      useUiStore.getState().setDropMode(e.ctrlKey ? "move" : "copy");
       if (
         e instanceof PointerEvent &&
         drag.kind === "file" &&
@@ -141,7 +146,12 @@ export function DndProvider({ children }: { children: ReactNode }) {
         label: data.label,
       });
     } else if (data.kind === "favorite") {
-      ui.setDrag({ kind: "favorite", paths: [data.path], favoriteIsDir: data.isDir });
+      ui.setDrag({
+        kind: "favorite",
+        paths: [data.path],
+        favoriteIsDir: data.isDir,
+        favoriteReorderable: data.fromFavorites,
+      });
     } else {
       const dir = useDirectoryStore.getState();
       const view = dir.views[data.tabId];
@@ -166,12 +176,15 @@ export function DndProvider({ children }: { children: ReactNode }) {
           .catch(() => {});
       }
     }
-    ui.setDropMode("move");
+    ui.setDropMode("copy");
   };
 
   const onDragOver = (e: DragOverEvent) => {
     const over = e.over?.data.current as DropData | undefined;
-    useUiStore.getState().setDragOverType(over?.type ?? null);
+    // 分割ゾーンはバッジに方向を出すため "split-row" / "split-column" として区別する
+    const type =
+      over?.type === "split" ? `split-${over.splitDirection ?? "row"}` : (over?.type ?? null);
+    useUiStore.getState().setDragOverType(type);
   };
 
   const onDragEnd = (e: DragEndEvent) => {
@@ -210,6 +223,10 @@ export function DndProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (over.type === "split") {
+        // ドロップしたゾーンの向きでデュアルペインの並び方向を決める
+        useSettingsStore
+          .getState()
+          .update({ paneDirection: over.splitDirection === "column" ? "column" : "row" });
         tabs.splitTabToRight(current.tabId);
       } else if (over.type === "tab" && over.paneId && over.tabId) {
         if (over.tabId === current.tabId) return;
@@ -229,6 +246,11 @@ export function DndProvider({ children }: { children: ReactNode }) {
         useFavoritesStore.getState().setGroup(path, over.group ?? null);
         return;
       }
+      // 別のお気に入り項目へのドロップ = その項目の前へ並び替え
+      if (over.type === "fav" && over.favPath && current.favoriteReorderable) {
+        useFavoritesStore.getState().reorder(path, over.favPath);
+        return;
+      }
       if (current.favoriteIsDir === false) {
         // ファイルのお気に入りはどこに落としても直接開く
         import("@tauri-apps/plugin-opener").then((m) => void m.openPath(path));
@@ -241,6 +263,18 @@ export function DndProvider({ children }: { children: ReactNode }) {
         tabs.navigate(over.paneId, path);
       } else if (over.type === "tabbar" && over.paneId) {
         tabs.openTab(over.paneId, path);
+      }
+      return;
+    }
+
+    // ファイル/フォルダを「お気に入り」タイトルやグループヘッダーへ = ピン留め
+    if (over.type === "group") {
+      const fav = useFavoritesStore.getState();
+      const view = useDirectoryStore.getState().views[current.sourceTabId ?? ""];
+      for (const p of current.paths) {
+        const entry = view?.entries.find((en) => en.path === p);
+        fav.pin(p, entry?.isDir ?? true);
+        fav.setGroup(p, over.group ?? null);
       }
       return;
     }
@@ -262,8 +296,8 @@ export function DndProvider({ children }: { children: ReactNode }) {
     // 自分自身(またはその配下)へのドロップは禁止
     if (current.paths.some((p) => destDir === p || destDir.startsWith(p + "\\"))) return;
     const mode = ui.dropMode;
-    // 同じフォルダへの移動は no-op
-    if (mode === "move" && current.paths.every((p) => parentDir(p) === destDir)) return;
+    // 同じフォルダへのドロップは no-op(コピーでも自分自身への上書きになるだけなので弾く)
+    if (current.paths.every((p) => parentDir(p) === destDir)) return;
     const paths = current.paths;
     void (async () => {
       if (useSettingsStore.getState().confirmDrop) {
@@ -286,15 +320,37 @@ export function DndProvider({ children }: { children: ReactNode }) {
         <>
           {copyTarget ? <Copy size={13} /> : <ExternalLink size={13} />}
           {drag.label}
-          {copyTarget ? ` を${ja.dnd.copyHere}` : overType === "split" ? ` を${ja.dnd.splitRight}` : ""}
+          {copyTarget
+            ? ` を${ja.dnd.copyHere}`
+            : overType === "split-column"
+              ? ` を${ja.dnd.splitDown}`
+              : overType === "split-row"
+                ? ` を${ja.dnd.splitRight}`
+                : ""}
         </>
       );
     }
     if (drag.kind === "favorite") {
+      if (overType === "fav" && drag.favoriteReorderable) {
+        return (
+          <>
+            <ArrowUpDown size={13} />
+            {ja.dnd.reorder}
+          </>
+        );
+      }
       return (
         <>
           <FolderOpen size={13} />
           {overType === "group" ? ja.dnd.toGroup : ja.dnd.show}
+        </>
+      );
+    }
+    if (overType === "group") {
+      return (
+        <>
+          <Pin size={13} />
+          {ja.dnd.addFavorite}
         </>
       );
     }

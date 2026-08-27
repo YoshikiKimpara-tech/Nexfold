@@ -87,8 +87,11 @@ input:focus {
   position: absolute;
   inset: 0;
   background-image: var(--bg-image);
-  background-size: cover;
-  background-position: center;
+  /* 拡大率=横幅に対する%(既定100=横幅フィット)。cover を使わないのは、
+     画像によっては軸がぴったり収まり位置調整が効かなくなるため(余白/はみ出しは許容) */
+  background-size: var(--bg-image-size, 100% auto);
+  background-repeat: no-repeat;
+  background-position: var(--bg-image-position, center);
   opacity: var(--bg-image-opacity);
   pointer-events: none;
   z-index: 0;
@@ -179,6 +182,19 @@ input:focus {
   outline-offset: -1px;
 }
 
+/* お気に入り並び替え: ドロップでこの項目の前に挿入されることを上辺の線で示す */
+.sidebar-item.reorder-target {
+  box-shadow: inset 0 2px 0 var(--color-accent);
+  background: var(--color-bg-hover);
+}
+
+.sidebar-empty.drop-target {
+  background: var(--color-drop-target);
+  outline: 1px solid var(--color-accent);
+  outline-offset: -1px;
+  border-radius: var(--radius);
+}
+
 .sidebar-item .label {
   flex: 1;
   overflow: hidden;
@@ -241,11 +257,17 @@ input:focus {
   display: flex;
   flex: 1;
   min-width: 0;
+  min-height: 0;
+}
+
+.pane-container.vertical {
+  flex-direction: column;
 }
 
 .pane-wrap {
   display: flex;
   min-width: 0;
+  min-height: 0;
   flex-shrink: 0;
 }
 
@@ -295,6 +317,31 @@ input:focus {
   opacity: 1;
 }
 
+/* 上下レイアウト時の仕切り(横向き) */
+.pane-divider.horizontal {
+  width: auto;
+  height: 7px;
+  margin: -3px 0;
+  cursor: row-resize;
+}
+
+.pane-divider.horizontal::after {
+  top: 3px;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 1px;
+}
+
+.pane-divider.horizontal:hover::after,
+.pane-divider.horizontal:active::after {
+  top: 2px;
+  left: 0;
+  width: auto;
+  height: 3px;
+}
+
 .pane.inactive-pane {
   opacity: 0.82;
 }
@@ -305,13 +352,32 @@ input:focus {
 }
 
 /* ---------- Tab bar ---------- */
+.tab-bar-row {
+  display: flex;
+  align-items: stretch;
+  background: var(--color-bg-secondary);
+  border-bottom: 1px solid var(--color-border);
+}
+
 .tab-bar {
   display: flex;
   align-items: center;
-  background: var(--color-bg-secondary);
-  border-bottom: 1px solid var(--color-border);
+  flex: 1;
+  min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
+}
+
+.tab-list-button {
+  flex-shrink: 0;
+  padding: 0 6px;
+  color: var(--color-text-muted);
+  border-left: 1px solid var(--color-border);
+}
+
+.tab-list-button:hover {
+  color: var(--color-text);
+  background: var(--color-bg-hover);
 }
 
 .tab-bar::-webkit-scrollbar {
@@ -323,11 +389,13 @@ input:focus {
   align-items: center;
   gap: 6px;
   max-width: 180px;
+  /* タブが増えたらブラウザ同様に縮小し、下限を超えたらタブバーが横スクロールする */
+  min-width: 56px;
+  flex-shrink: 1;
   padding: 5px 8px 5px 12px;
   border-right: 1px solid var(--color-border);
   color: var(--color-text-muted);
   white-space: nowrap;
-  flex-shrink: 0;
 }
 
 .tab.active {
@@ -337,8 +405,14 @@ input:focus {
 }
 
 .tab .tab-title {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.tab .close {
+  flex-shrink: 0;
 }
 
 .tab .close {
@@ -380,6 +454,52 @@ input:focus {
   flex: 1;
   min-width: 0;
   height: 26px;
+}
+
+/* ブレッドクラム: 空き領域クリックでパス入力モードに切替 */
+.path-crumbs {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  background: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 0 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  cursor: text;
+  white-space: nowrap;
+}
+
+.path-crumbs::-webkit-scrollbar {
+  display: none;
+}
+
+.crumb-unit {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  pointer-events: none; /* 空き領域クリック判定を親に通す(ボタン側で復活) */
+}
+
+.crumb {
+  pointer-events: auto;
+  padding: 2px 5px;
+  border-radius: var(--radius);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.crumb:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-accent);
+}
+
+.crumb-sep {
+  color: var(--color-text-muted);
+  flex-shrink: 0;
 }
 
 .search-box {
@@ -606,6 +726,36 @@ input:focus {
 
 .settings-hint {
   font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+/* 設定内のショートカット一覧 */
+.shortcut-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 5px 14px;
+  align-items: center;
+  width: 320px;
+  font-size: var(--font-size-small);
+}
+
+.shortcut-list .shortcut-row {
+  display: contents;
+}
+
+.shortcut-list kbd {
+  justify-self: start;
+  font-family: inherit;
+  font-size: var(--font-size-small);
+  color: var(--color-text);
+  background: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+.shortcut-list span {
   color: var(--color-text-muted);
 }
 
@@ -951,6 +1101,22 @@ input:focus {
   background: var(--color-bg-selected);
   color: var(--color-text);
   border-left-style: solid;
+}
+
+/* 「下に分割」ゾーン(下端30%)。右の「右に分割」ゾーンと重ならないよう右30%を空ける */
+.split-zone.bottom {
+  top: auto;
+  left: 0;
+  right: 30%;
+  bottom: 0;
+  width: auto;
+  height: 30%;
+  border-left: none;
+  border-top: 2px dashed var(--color-accent);
+}
+
+.split-zone.bottom.over {
+  border-top-style: solid;
 }
 
 /* ---------- Search results (ペイン風ポップアップ) ---------- */

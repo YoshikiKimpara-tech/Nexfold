@@ -7,6 +7,7 @@ export const ja = {
     up: "上のフォルダへ",
     refresh: "更新 (F5)",
     pathPlaceholder: "パスを入力して Enter",
+    editPath: "空き領域クリックでパスを直接入力",
     copyPath: "パスをコピー",
     showHidden: "隠しファイルを表示",
     layoutSingle: "シングルペイン",
@@ -27,7 +28,7 @@ export const ja = {
     renameGroup: "グループ名を変更",
     renameGroupTitle: "グループ名の変更",
     deleteGroup: "グループを削除",
-    noFavorites: "右クリックからフォルダをピン留めできます",
+    noFavorites: "右クリックまたはここへのドラッグでフォルダをピン留めできます",
     removableDrive: "リムーバブル",
     freeOf: (free: string, total: string) => `空き ${free} / ${total}`,
   },
@@ -107,6 +108,7 @@ export const ja = {
   tabs: {
     newTab: "新しいタブ",
     close: "タブを閉じる",
+    listAll: "タブの一覧を表示",
   },
   search: {
     title: "検索",
@@ -182,15 +184,18 @@ export const ja = {
   dnd: {
     show: "表示",
     toGroup: "グループへ移動",
+    addFavorite: "お気に入りに追加",
+    reorder: "並び替え",
     copyHere: "コピー",
     splitRight: "右に分割",
+    splitDown: "下に分割",
     copyTitle: "コピーの確認",
     moveTitle: "移動の確認",
     confirmTabCopy: (name: string, dest: string) =>
       `「${name}」を以下にコピーしますか?\n${dest}`,
     confirmTransfer: (n: number, dest: string, mode: "move" | "copy") =>
       `${n} 個の項目を以下に${mode === "move" ? "移動" : "コピー"}しますか?\n${dest}${
-        mode === "move" ? "\n(Ctrlキーを押しながらドロップするとコピーになります)" : ""
+        mode === "copy" ? "\n(Ctrlキーを押しながらドロップすると移動になります)" : ""
       }`,
     openAsTab: "タブで開く",
     items: "項目",
@@ -209,13 +214,36 @@ export const ja = {
     confirmDropLabel: "移動/コピー前に確認する",
     paneDivider: "ペイン境界線",
     paneDividerLabel: "境界線を表示する(掴んでリサイズは常に可能)",
+    paneDirection: "デュアルペインの向き",
+    paneDirectionRow: "左右に分割",
+    paneDirectionColumn: "上下に分割",
     background: "背景画像",
     backgroundImages: "画像",
     backgroundSelect: "画像を選択...",
     backgroundClear: "解除",
     backgroundOpacity: "濃さ",
+    backgroundScale: "背景の拡大率",
+    backgroundScaleHint: "ペイン横幅に対する%。ダブルクリックで100%",
+    backgroundPosition: "背景の表示位置",
+    backgroundPositionHint: "50=中央。大きくすると画像が右/下へ移動 (端を超えて余白も作れます)。ダブルクリックで中央",
+    backgroundPosX: "横",
+    backgroundPosY: "縦",
+    folderSize: "フォルダサイズ",
+    folderSizeLabel: "フォルダのサイズを計算して表示する",
     hiddenMenu: "右クリックで隠す項目",
     hiddenMenuHint: "部分一致・1行に1つ",
+    shortcuts: "キーボードショートカット",
     open: "設定",
   },
+  // 設定ダイアログのショートカット一覧用。キーは keymap.ts の ActionId と1:1
+  shortcutActions: {
+    switchPane: "ペイン切り替え",
+    preview: "プレビュー展開 / 閉じる",
+  },
+  // keymap.ts にないハードコードされたキー操作
+  shortcutExtras: [
+    ["Backspace", "履歴を戻る (履歴が無ければ親フォルダへ)"],
+    ["Shift+Backspace", "常に親フォルダへ"],
+    ["Ctrl+ドロップ", "ドラッグ&ドロップをコピーではなく移動に"],
+  ],
 } as const;

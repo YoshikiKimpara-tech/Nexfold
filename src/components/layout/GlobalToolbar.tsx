@@ -6,6 +6,7 @@ import {
   Layers,
   Moon,
   PanelLeft,
+  Rows2,
   Search,
   Settings,
   Square,
@@ -44,7 +45,13 @@ export function GlobalToolbar() {
         title={settings.layout === "dual" ? ja.toolbar.layoutSingle : ja.toolbar.layoutDual}
         onClick={() => settings.update({ layout: settings.layout === "dual" ? "single" : "dual" })}
       >
-        {settings.layout === "dual" ? <Square size={15} /> : <Columns2 size={16} />}
+        {settings.layout === "dual" ? (
+          <Square size={15} />
+        ) : settings.paneDirection === "column" ? (
+          <Rows2 size={16} />
+        ) : (
+          <Columns2 size={16} />
+        )}
       </button>
       <button
         className={settings.showHidden ? "icon-button active" : "icon-button"}

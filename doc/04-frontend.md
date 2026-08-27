@@ -57,6 +57,7 @@ src/
 - `selection: Set<path>` + `anchorIndex`(Shift範囲選択の基点)+ `focusIndex`(キーボードナビ位置)
 - `folderSizes: Map<path, {bytes, done}>` — スキャン進捗イベントでインクリメンタル更新
 - `load()` は旧スキャンをキャンセルし、`scan-{seq}-{tabId}` / `watch-{tabId}` の命名でスキャン・監視を開始
+  (サイズスキャンは設定 `folderSizeEnabled` がオンかつサイズ列表示中のときのみ起動)
 - `softReload()` は一覧だけ再取得し選択・フォルダサイズを維持(自動更新用)
 - ソートは `Intl.Collator("ja", {numeric:true})`。name/ext はフォルダ優先、size/modified は混在順
 
@@ -91,8 +92,8 @@ App
     ├── Sidebar           # 固定フォルダ + お気に入り(グループ) + ドライブ(容量ゲージ)
     ├── PaneContainer     # single/dual 切替、スプリッター、SplitDropZone
     │   └── Pane ×1〜2    # mousedown captureでアクティブペイン切替
-    │       ├── TabBar → TabItem×n
-    │       ├── PathBar   # 戻る/進む/上へ、パス直接入力、パスコピー
+    │       ├── TabBar → TabItem×n  # タブ縮小(最小56px)+ホイール横スクロール+タブ一覧▼
+    │       ├── PathBar   # 戻る/進む/上へ、ブレッドクラム(空き領域クリックで直接入力)、パスコピー
     │       └── FileList  # useVirtualizer + ColumnHeader + FileRow(memo)×n
     ├── StatusBar         # 件数/選択数、操作進捗+キャンセル、通知
     ├── ContextMenu       # アプリ内自前メニュー(お気に入り等で使用)
@@ -117,7 +118,7 @@ HTML5 DnD は Tauri の dragDrop 機構と競合するため、アプリ内DnD�
 | お気に入り | `fav-drag:{path}` | `fav:{path}` (fav) / `group:{name}` (group) |
 | 固定フォルダ/ドライブ | `sys-drag:{path}` | `sys:{path}` / `drive:{mount}` (fav) |
 | リスト全体 | — | `list:{tabId}` (list) |
-| 分割ゾーン | — | `split-right` (split、シングル表示+タブドラッグ中のみ) |
+| 分割ゾーン | — | `split-right` / `split-bottom` (split、シングル表示+タブドラッグ中のみ。`splitDirection` で方向を持つ) |
 
 ### collisionDetection の優先順位
 
@@ -126,7 +127,12 @@ HTML5 DnD は Tauri の dragDrop 機構と競合するため、アプリ内DnD�
 
 ### 挙動
 
-- Ctrl押下で `dropMode` を copy に切替(バッジ表示も追従)。既定は move
+- 既定はコピー、Ctrl押下で `dropMode` を move に切替(バッジ表示も追従)。
+  同一フォルダへのドロップはモードによらず no-op
+- ファイル行を「お気に入り」タイトル / グループヘッダー / 空ヒント(type=group)へドロップすると
+  ピン留め(グループヘッダーならそのグループへ所属)
+- お気に入り項目のドラッグを別のお気に入り項目(`favPath`)へドロップすると
+  その項目の直前へ並び替え(挿入先のグループを引き継ぐ。上辺のアクセント線で挿入位置を表示)
 - DragOverlay のバッジはカーソル右下(+12,+16)に追従する自前 Modifier
 - **OSドラッグ昇格**: fileドラッグ中にポインタがウィンドウ外へ出ると
   `@crabnebula/tauri-plugin-drag` の `startDrag` へ自動移行(アイコンはドラッグ開始時に先読み。
@@ -160,6 +166,10 @@ HTML5 DnD は Tauri の dragDrop 機構と競合するため、アプリ内DnD�
 | `fontFamily` / `fontSize` | `""` / `13` | UIフォント(空=既定)/ 10〜24px |
 | `paneSplit` | `0.5` | 左ペイン幅比率 0.15〜0.85 |
 | `backgroundImage` / `backgroundOpacity` | `""` / `0.15` | 背景画像パス / 濃さ 0.05〜0.6 |
+| `backgroundPosX` / `backgroundPosY` | `50` / `50` | 背景画像の表示位置 (50=中央、大きいほど右/下。画像・ペイン実寸からpx計算し端揃えを超えて移動可) |
+| `backgroundScale` | `100` | 背景画像の拡大率 (ペイン横幅に対する%、50〜300) |
+| `paneDirection` | `"row"` | デュアルペインの並び方向 (row=左右 / column=上下) |
+| `folderSizeEnabled` | `false` | フォルダサイズのバックグラウンド計算(オフなら列は空欄、スキャン自体を起動しない) |
 | `confirmDrop` | `true` | DnD前の確認ダイアログ |
 | `paneDividerVisible` | `true` | ペイン境界線の表示 |
 

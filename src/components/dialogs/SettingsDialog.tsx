@@ -3,7 +3,9 @@ import { openPath } from "@tauri-apps/plugin-opener";
 import { useEffect, useState } from "react";
 import { ja } from "../../i18n/ja";
 import { listFonts } from "../../ipc/commands";
-import { useSettingsStore } from "../../stores/settingsStore";
+import { DEFAULT_KEYMAP } from "../../keymap";
+import { useDirectoryStore } from "../../stores/directoryStore";
+import { useSettingsStore, type Settings } from "../../stores/settingsStore";
 import { useUiStore } from "../../stores/uiStore";
 import {
   applyBackground,
@@ -16,12 +18,45 @@ import {
 
 let fontCache: string[] | null = null;
 
+/** ショートカット一覧の表示順 */
+const SHORTCUT_ORDER = Object.keys(ja.shortcutActions) as (keyof typeof ja.shortcutActions)[];
+
+/** "Alt+ArrowLeft" → "Alt+←" のように表示用に整形 */
+function prettyChord(chord: string): string {
+  return chord
+    .replace("ArrowLeft", "←")
+    .replace("ArrowRight", "→")
+    .replace("ArrowUp", "↑")
+    .replace("ArrowDown", "↓");
+}
+
+/** フォルダサイズ計算のオン/オフはスキャンの起動に関わるため全タブを読み直す */
+function reloadAllViews() {
+  const dir = useDirectoryStore.getState();
+  for (const [tabId, view] of Object.entries(dir.views)) {
+    void dir.load(tabId, view.path);
+  }
+}
+
 export function SettingsDialog() {
   const dialog = useUiStore((s) => s.dialog);
   const closeDialog = useUiStore((s) => s.closeDialog);
   const settings = useSettingsStore();
   const isOpen = dialog?.kind === "settings";
   const [fonts, setFonts] = useState<string[]>(fontCache ?? []);
+
+  // 背景関連の設定を更新し、まとめて画面へ反映する
+  const updateBackground = (patch: Partial<Settings>) => {
+    settings.update(patch);
+    const s = useSettingsStore.getState();
+    applyBackground(
+      s.backgroundImage,
+      s.backgroundOpacity,
+      s.backgroundPosX,
+      s.backgroundPosY,
+      s.backgroundScale,
+    );
+  };
 
   useEffect(() => {
     if (!isOpen || fontCache) return;
@@ -149,10 +184,7 @@ export function SettingsDialog() {
                     { name: ja.settings.backgroundImages, extensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp"] },
                   ],
                 }).then((file) => {
-                  if (typeof file === "string") {
-                    settings.update({ backgroundImage: file });
-                    applyBackground(file, settings.backgroundOpacity);
-                  }
+                  if (typeof file === "string") updateBackground({ backgroundImage: file });
                 })
               }
             >
@@ -166,24 +198,93 @@ export function SettingsDialog() {
                   max={60}
                   value={Math.round(settings.backgroundOpacity * 100)}
                   title={ja.settings.backgroundOpacity}
-                  onChange={(e) => {
-                    const backgroundOpacity = Number(e.target.value) / 100;
-                    settings.update({ backgroundOpacity });
-                    applyBackground(settings.backgroundImage, backgroundOpacity);
-                  }}
+                  onChange={(e) =>
+                    updateBackground({ backgroundOpacity: Number(e.target.value) / 100 })
+                  }
                 />
                 <button
                   className="button secondary"
-                  onClick={() => {
-                    settings.update({ backgroundImage: "" });
-                    applyBackground("", 0);
-                  }}
+                  onClick={() => updateBackground({ backgroundImage: "" })}
                 >
                   {ja.settings.backgroundClear}
                 </button>
               </>
             )}
           </div>
+        </div>
+
+        {settings.backgroundImage && (
+          <>
+            <div className="settings-row">
+              <span>
+                {ja.settings.backgroundScale}
+                <div className="settings-hint">{ja.settings.backgroundScaleHint}</div>
+              </span>
+              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                <input
+                  type="range"
+                  min={50}
+                  max={300}
+                  step={5}
+                  style={{ width: 200 }}
+                  value={settings.backgroundScale}
+                  onChange={(e) => updateBackground({ backgroundScale: Number(e.target.value) })}
+                  onDoubleClick={() => updateBackground({ backgroundScale: 100 })}
+                />
+                <span className="settings-hint" style={{ width: 40 }}>
+                  {settings.backgroundScale}%
+                </span>
+              </div>
+            </div>
+
+            <div className="settings-row">
+              <span>
+                {ja.settings.backgroundPosition}
+                <div className="settings-hint">{ja.settings.backgroundPositionHint}</div>
+              </span>
+              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                {(
+                  [
+                    ["backgroundPosX", ja.settings.backgroundPosX],
+                    ["backgroundPosY", ja.settings.backgroundPosY],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label
+                    key={key}
+                    className="check"
+                    style={{ display: "flex", alignItems: "center", gap: 6 }}
+                  >
+                    {label}
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      style={{ width: 110 }}
+                      value={settings[key]}
+                      title={`${settings[key]}%`}
+                      onChange={(e) => updateBackground({ [key]: Number(e.target.value) })}
+                      onDoubleClick={() => updateBackground({ [key]: 50 })}
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+
+        <div className="settings-row">
+          <span>{ja.settings.folderSize}</span>
+          <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <input
+              type="checkbox"
+              checked={settings.folderSizeEnabled}
+              onChange={(e) => {
+                settings.update({ folderSizeEnabled: e.target.checked });
+                reloadAllViews();
+              }}
+            />
+            {ja.settings.folderSizeLabel}
+          </label>
         </div>
 
         <div className="settings-row">
@@ -196,6 +297,19 @@ export function SettingsDialog() {
             />
             {ja.settings.confirmDropLabel}
           </label>
+        </div>
+
+        <div className="settings-row">
+          <span>{ja.settings.paneDirection}</span>
+          <select
+            value={settings.paneDirection}
+            onChange={(e) =>
+              settings.update({ paneDirection: e.target.value as "row" | "column" })
+            }
+          >
+            <option value="row">{ja.settings.paneDirectionRow}</option>
+            <option value="column">{ja.settings.paneDirectionColumn}</option>
+          </select>
         </div>
 
         <div className="settings-row">
@@ -251,6 +365,24 @@ export function SettingsDialog() {
               })
             }
           />
+        </div>
+
+        <div className="settings-row" style={{ alignItems: "flex-start" }}>
+          <span>{ja.settings.shortcuts}</span>
+          <div className="shortcut-list">
+            {SHORTCUT_ORDER.map((id) => (
+              <div className="shortcut-row" key={id}>
+                <kbd>{prettyChord(settings.keymapOverrides[id] ?? DEFAULT_KEYMAP[id])}</kbd>
+                <span>{ja.shortcutActions[id]}</span>
+              </div>
+            ))}
+            {ja.shortcutExtras.map(([keys, label]) => (
+              <div className="shortcut-row" key={keys}>
+                <kbd>{keys}</kbd>
+                <span>{label}</span>
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="dialog-buttons">

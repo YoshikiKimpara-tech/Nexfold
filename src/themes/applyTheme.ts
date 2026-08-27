@@ -94,16 +94,91 @@ export function applyFont(fontFamily: string, fontSize: number) {
   root.setProperty("--row-height", `${rowHeightFor(fontSize)}px`);
 }
 
-/** ファイルリストの背景画像。行のホバー/選択は不透明のままなので視認性を保てる */
-export function applyBackground(imagePath: string, opacity: number) {
+// ---- 背景画像 ----
+// CSSの%指定は「画像端とペイン端が揃う範囲」しか動かせず、画像がはみ出すか余白かで
+// スライダーの向きも反転してしまう。そのため画像の実寸とペインの実寸から
+// ピクセル位置を計算し、端揃えを超えた移動(余白の許容)と一貫した向きを実現する。
+
+let bgState: { posX: number; posY: number; scale: number } | null = null;
+let bgImgPath = "";
+let bgImgSize: { w: number; h: number } | null = null;
+let bgObserver: ResizeObserver | null = null;
+let bgObserveRetry = 0;
+
+/** スライダー50=中央、0/100で端揃えを超えてペイン半分ぶんまで動かせる。大きいほど右/下へ */
+function bgAxisOffset(container: number, image: number, p: number): number {
+  const free = container - image;
+  const travelHalf = (Math.abs(free) + container) / 2;
+  return free / 2 + ((p - 50) / 50) * travelHalf;
+}
+
+function recomputeBgPosition() {
+  if (!bgState) return;
   const root = document.documentElement.style;
-  if (imagePath.trim()) {
-    root.setProperty("--bg-image", `url("${convertFileSrc(imagePath)}")`);
-    root.setProperty("--bg-image-opacity", String(Math.min(0.6, Math.max(0.05, opacity))));
-  } else {
+  const el = document.querySelector(".app-main");
+  if (!el || !bgImgSize) {
+    // レイアウト前・画像寸法未取得の間の暫定値(観測開始/読込完了後に再計算される)
+    root.setProperty("--bg-image-position", `${bgState.posX}% ${bgState.posY}%`);
+    return;
+  }
+  const rect = el.getBoundingClientRect();
+  const w = (rect.width * bgState.scale) / 100;
+  const h = (w * bgImgSize.h) / bgImgSize.w;
+  const offX = bgAxisOffset(rect.width, w, bgState.posX);
+  const offY = bgAxisOffset(rect.height, h, bgState.posY);
+  root.setProperty("--bg-image-position", `${Math.round(offX)}px ${Math.round(offY)}px`);
+}
+
+/** サイドバー開閉・ウィンドウリサイズでペイン寸法が変わっても位置を追従させる */
+function ensureBgObserver() {
+  if (bgObserver) return;
+  const el = document.querySelector(".app-main");
+  if (!el) {
+    // 起動直後はまだレンダリング前のことがあるので出現までリトライ
+    if (bgObserveRetry++ < 300) requestAnimationFrame(ensureBgObserver);
+    return;
+  }
+  bgObserver = new ResizeObserver(() => recomputeBgPosition());
+  bgObserver.observe(el);
+}
+
+/** ファイルリストの背景画像。行のホバー/選択は不透明のままなので視認性を保てる */
+export function applyBackground(
+  imagePath: string,
+  opacity: number,
+  posX = 50,
+  posY = 50,
+  scale = 100,
+) {
+  const root = document.documentElement.style;
+  if (!imagePath.trim()) {
+    bgState = null;
     root.removeProperty("--bg-image");
     root.removeProperty("--bg-image-opacity");
+    root.removeProperty("--bg-image-position");
+    root.removeProperty("--bg-image-size");
+    return;
   }
+  const clampPos = (v: number) => Math.min(100, Math.max(0, v));
+  const clampedScale = Math.min(300, Math.max(50, scale));
+  bgState = { posX: clampPos(posX), posY: clampPos(posY), scale: clampedScale };
+  root.setProperty("--bg-image", `url("${convertFileSrc(imagePath)}")`);
+  root.setProperty("--bg-image-opacity", String(Math.min(0.6, Math.max(0.05, opacity))));
+  root.setProperty("--bg-image-size", `${clampedScale}% auto`);
+  if (bgImgPath !== imagePath) {
+    bgImgPath = imagePath;
+    bgImgSize = null;
+    const img = new Image();
+    img.onload = () => {
+      if (bgImgPath === imagePath && img.naturalWidth > 0) {
+        bgImgSize = { w: img.naturalWidth, h: img.naturalHeight };
+        recomputeBgPosition();
+      }
+    };
+    img.src = convertFileSrc(imagePath);
+  }
+  ensureBgObserver();
+  recomputeBgPosition();
 }
 
 // ---- 彩度調整 ----

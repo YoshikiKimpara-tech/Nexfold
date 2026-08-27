@@ -1,5 +1,5 @@
-import { ArrowLeft, ArrowRight, ArrowUp, Check, Copy } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, Copy } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
 import { setClipboardText } from "../../ipc/commands";
 import { useTabsStore, type PaneId } from "../../stores/tabsStore";
@@ -8,14 +8,58 @@ interface Props {
   paneId: PaneId;
 }
 
+interface Segment {
+  label: string;
+  path: string;
+}
+
+/** パスをクリック可能なセグメント列に分解する (ドライブ / UNC 対応) */
+function pathSegments(path: string): Segment[] {
+  const p = path.replace(/\//g, "\\").replace(/[\\]+$/, "");
+  if (p.startsWith("\\\\")) {
+    // UNC: \\server\share までを1つのルートセグメントにする
+    const parts = p.slice(2).split("\\").filter(Boolean);
+    if (parts.length < 2) return [{ label: p || path, path: p || path }];
+    let acc = `\\\\${parts[0]}\\${parts[1]}`;
+    const segs: Segment[] = [{ label: acc, path: acc }];
+    for (const part of parts.slice(2)) {
+      acc += `\\${part}`;
+      segs.push({ label: part, path: acc });
+    }
+    return segs;
+  }
+  const parts = p.split("\\").filter(Boolean);
+  if (parts.length === 0) return [{ label: path, path }];
+  // ドライブルートは "C:\" の形で navigate する
+  const segs: Segment[] = [{ label: parts[0], path: `${parts[0]}\\` }];
+  let acc = parts[0];
+  for (const part of parts.slice(1)) {
+    acc += `\\${part}`;
+    segs.push({ label: part, path: acc });
+  }
+  return segs;
+}
+
 export function PathBar({ paneId }: Props) {
   const pane = useTabsStore((s) => s.panes[paneId]);
   const tab = pane.tabs.find((t) => t.id === pane.activeTabId) ?? pane.tabs[0];
   const { navigate, goBack, goForward, goUp } = useTabsStore.getState();
 
+  const [editing, setEditing] = useState(false);
   const [input, setInput] = useState(tab.path);
   const [copied, setCopied] = useState(false);
-  useEffect(() => setInput(tab.path), [tab.path, tab.id]);
+  const crumbsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setInput(tab.path);
+    setEditing(false);
+  }, [tab.path, tab.id]);
+
+  // 深い階層では末尾(現在のフォルダ)が見えるよう右端へスクロール
+  useEffect(() => {
+    if (!editing && crumbsRef.current) {
+      crumbsRef.current.scrollLeft = crumbsRef.current.scrollWidth;
+    }
+  }, [tab.path, editing]);
 
   const copyPath = () => {
     void setClipboardText(tab.path).then(() => {
@@ -26,6 +70,7 @@ export function PathBar({ paneId }: Props) {
 
   const canBack = tab.historyIndex > 0;
   const canForward = tab.historyIndex < tab.history.length - 1;
+  const segments = pathSegments(tab.path);
 
   return (
     <div className="path-bar">
@@ -48,17 +93,62 @@ export function PathBar({ paneId }: Props) {
       <button className="icon-button" title={ja.toolbar.up} onClick={() => goUp(paneId)}>
         <ArrowUp size={16} />
       </button>
-      <input
-        value={input}
-        placeholder={ja.toolbar.pathPlaceholder}
-        spellCheck={false}
-        onChange={(e) => setInput(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && input.trim()) navigate(paneId, input.trim());
-          if (e.key === "Escape") setInput(tab.path);
-        }}
-        onFocus={(e) => e.target.select()}
-      />
+      {editing ? (
+        <input
+          value={input}
+          placeholder={ja.toolbar.pathPlaceholder}
+          spellCheck={false}
+          autoFocus
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && input.trim()) {
+              navigate(paneId, input.trim());
+              setEditing(false);
+            }
+            if (e.key === "Escape") {
+              setInput(tab.path);
+              setEditing(false);
+            }
+          }}
+          onFocus={(e) => e.target.select()}
+          onBlur={() => setEditing(false)}
+        />
+      ) : (
+        <div
+          ref={crumbsRef}
+          className="path-crumbs"
+          title={ja.toolbar.editPath}
+          onClick={(e) => {
+            // セグメントボタン以外(空き領域)のクリックで入力モードへ
+            if (e.target === e.currentTarget) {
+              setInput(tab.path);
+              setEditing(true);
+            }
+          }}
+        >
+          {segments.map((seg, i) => (
+            <span key={seg.path} className="crumb-unit">
+              {i > 0 && <ChevronRight size={12} className="crumb-sep" />}
+              <button
+                className="crumb"
+                title={seg.path}
+                onClick={() => {
+                  if (i < segments.length - 1) navigate(paneId, seg.path);
+                }}
+                onDoubleClick={() => {
+                  // 現在のフォルダ(末尾)はダブルクリックでパス編集
+                  if (i === segments.length - 1) {
+                    setInput(tab.path);
+                    setEditing(true);
+                  }
+                }}
+              >
+                {seg.label}
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
       <button className="icon-button" title={ja.toolbar.copyPath} onClick={copyPath}>
         {copied ? <Check size={14} color="var(--color-accent)" /> : <Copy size={14} />}
       </button>

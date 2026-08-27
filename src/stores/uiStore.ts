@@ -32,6 +32,8 @@ export interface DragState {
   sourceTabId?: string;
   /** kind=favorite のとき: フォルダかどうか(false=ファイル) */
   favoriteIsDir?: boolean;
+  /** kind=favorite のとき: お気に入り一覧の項目由来(並び替え可能) */
+  favoriteReorderable?: boolean;
   /** kind=tab のとき */
   tabId?: string;
   tabPaneId?: string;
@@ -62,7 +64,7 @@ export const useUiStore = create<UiState>((set) => ({
   menu: null,
   dialog: null,
   drag: null,
-  dropMode: "move",
+  dropMode: "copy",
   dragOverType: null,
   osDropDir: null,
   openMenu: (x, y, items) => set({ menu: { x, y, items } }),

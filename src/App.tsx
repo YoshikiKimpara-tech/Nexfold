@@ -69,7 +69,13 @@ export default function App() {
         const s = useSettingsStore.getState();
         applyTheme(s.theme);
         applyFont(s.fontFamily, s.fontSize);
-        applyBackground(s.backgroundImage, s.backgroundOpacity);
+        applyBackground(
+          s.backgroundImage,
+          s.backgroundOpacity,
+          s.backgroundPosX,
+          s.backgroundPosY,
+          s.backgroundScale,
+        );
         await useFavoritesStore.getState().load();
         const { useWorkspacesStore } = await import("./stores/workspacesStore");
         await useWorkspacesStore.getState().load();
