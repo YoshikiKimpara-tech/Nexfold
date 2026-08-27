@@ -159,6 +159,7 @@ HTML5 DnD は Tauri の dragDrop 機構と競合するため、アプリ内DnD�
 | `themeVividness` | `1` | 彩度係数 0〜2(スライダ0〜200%) |
 | `layout` | `"single"` | single / dual |
 | `sidebarVisible` | `true` | サイドバー表示 |
+| `sidebarWidth` | `210` | サイドバー幅 (px、140〜480。右端ドラッグで変更、ダブルクリックでリセット) |
 | `showHidden` | `false` | 隠しファイル表示(変更時に全ビュー再読込) |
 | `columns` | size/ext/modified 各visible | 列の表示可否と幅(ヘッダドラッグで変更、最小50px) |
 | `keymapOverrides` | `{}` | actionId→chord の上書き(UIは将来) |

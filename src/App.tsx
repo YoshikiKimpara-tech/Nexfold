@@ -12,7 +12,7 @@ import { GlobalToolbar } from "./components/layout/GlobalToolbar";
 import { StatusBar } from "./components/layout/StatusBar";
 import { ContextMenu } from "./components/menu/ContextMenu";
 import { PaneContainer } from "./components/pane/PaneContainer";
-import { Sidebar } from "./components/sidebar/Sidebar";
+import { Sidebar, SidebarResizer } from "./components/sidebar/Sidebar";
 import { DndProvider } from "./dnd/DndProvider";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useOsDrop } from "./hooks/useOsDrop";
@@ -119,7 +119,12 @@ export default function App() {
       <div className="app-shell">
         <GlobalToolbar />
         <div className="app-body">
-          {sidebarVisible && <Sidebar />}
+          {sidebarVisible && (
+            <>
+              <Sidebar />
+              <SidebarResizer />
+            </>
+          )}
           <div className="app-main">
             <PaneContainer />
           </div>

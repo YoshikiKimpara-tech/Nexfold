@@ -14,6 +14,8 @@ export interface Settings {
   theme: string;
   layout: "single" | "dual";
   sidebarVisible: boolean;
+  /** サイドバーの幅 (px、140-480) */
+  sidebarWidth: number;
   showHidden: boolean;
   columns: ColumnSetting[];
   keymapOverrides: Record<string, string>;
@@ -49,6 +51,7 @@ const DEFAULT_SETTINGS: Settings = {
   theme: "dark",
   layout: "single",
   sidebarVisible: true,
+  sidebarWidth: 210,
   showHidden: false,
   columns: [
     { key: "size", visible: true, width: 100 },
@@ -122,6 +125,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       theme: s.theme,
       layout: s.layout,
       sidebarVisible: s.sidebarVisible,
+      sidebarWidth: s.sidebarWidth,
       showHidden: s.showHidden,
       columns: s.columns,
       keymapOverrides: s.keymapOverrides,
