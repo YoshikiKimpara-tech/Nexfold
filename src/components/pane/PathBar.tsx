@@ -1,8 +1,15 @@
-import { ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, Copy } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, Copy, Pin } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
 import { setClipboardText } from "../../ipc/commands";
+import { useFavoritesStore } from "../../stores/favoritesStore";
 import { useTabsStore, type PaneId } from "../../stores/tabsStore";
+
+/** お気に入り登録用にパスを正規化(末尾セパレータ除去。ドライブルートは "C:\" を維持) */
+function normalizeForPin(path: string): string {
+  const trimmed = path.replace(/[\\/]+$/, "");
+  return /^[A-Za-z]:$/.test(trimmed) ? `${trimmed}\\` : trimmed || path;
+}
 
 interface Props {
   paneId: PaneId;
@@ -71,6 +78,15 @@ export function PathBar({ paneId }: Props) {
   const canBack = tab.historyIndex > 0;
   const canForward = tab.historyIndex < tab.history.length - 1;
   const segments = pathSegments(tab.path);
+
+  // 表示中のフォルダをワンクリックでお気に入り登録/解除できる星ボタン
+  const pinPath = normalizeForPin(tab.path);
+  const pinned = useFavoritesStore((s) => s.favorites.some((f) => f.path === pinPath));
+  const togglePinned = () => {
+    const fav = useFavoritesStore.getState();
+    if (pinned) fav.unpin(pinPath);
+    else fav.pin(pinPath, true);
+  };
 
   return (
     <div className="path-bar">
@@ -151,6 +167,13 @@ export function PathBar({ paneId }: Props) {
       )}
       <button className="icon-button" title={ja.toolbar.copyPath} onClick={copyPath}>
         {copied ? <Check size={14} color="var(--color-accent)" /> : <Copy size={14} />}
+      </button>
+      <button
+        className={pinned ? "icon-button active" : "icon-button"}
+        title={pinned ? ja.contextMenu.unpinCurrentFromFavorites : ja.contextMenu.pinCurrentToFavorites}
+        onClick={togglePinned}
+      >
+        <Pin size={14} fill={pinned ? "currentColor" : "none"} />
       </button>
     </div>
   );

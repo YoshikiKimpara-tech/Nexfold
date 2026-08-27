@@ -166,11 +166,24 @@ export function FileList({ paneId, tabId }: Props) {
       setActivePane(paneId);
       const current = useDirectoryStore.getState().views[tabId];
       if (!current) return;
+      // 表示中のフォルダを親に戻らずお気に入り登録できる独自項目を合流させる
+      const pinned = useFavoritesStore.getState().isPinned(current.path);
+      const extras: ExtraMenuItem[] = [
+        {
+          id: pinned ? "unpinCurrent" : "pinCurrent",
+          label: pinned
+            ? ja.contextMenu.unpinCurrentFromFavorites
+            : ja.contextMenu.pinCurrentToFavorites,
+        },
+      ];
       // 貼り付けはネイティブ項目がWindowsクリップボード(アプリのコピーも書き込む)で動く
-      void showShellBackgroundMenu(current.path, [], useSettingsStore.getState().hiddenMenuItems)
-        .then(() => {
+      void showShellBackgroundMenu(current.path, extras, useSettingsStore.getState().hiddenMenuItems)
+        .then((action) => {
           // 新規作成・貼り付け等の結果を反映
           setTimeout(() => useDirectoryStore.getState().reloadByPath(current.path), 800);
+          if (action === "pinCurrent" || action === "unpinCurrent") {
+            togglePin(current.path, true);
+          }
         })
         .catch(() => {});
     },

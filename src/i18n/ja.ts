@@ -60,6 +60,8 @@ export const ja = {
     newFolder: "新しいフォルダー",
     pinToFavorites: "お気に入りにピン留め",
     unpinFromFavorites: "お気に入りから外す",
+    pinCurrentToFavorites: "このフォルダをお気に入りにピン留め",
+    unpinCurrentFromFavorites: "このフォルダをお気に入りから外す",
   },
   dialogs: {
     confirmDeleteTitle: "削除の確認",
