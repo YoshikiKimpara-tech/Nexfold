@@ -65,6 +65,8 @@ export function ColumnHeader({ tabId }: Props) {
             </div>
           );
         })}
+      {/* 行末のパスコピーボタンぶんのスペーサー(列位置を揃える) */}
+      <div className="row-copy-spacer" />
     </div>
   );
 }

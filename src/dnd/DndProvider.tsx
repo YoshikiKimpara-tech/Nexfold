@@ -8,6 +8,7 @@ import {
   useSensors,
   type CollisionDetection,
   type DragEndEvent,
+  type DragMoveEvent,
   type DragOverEvent,
   type DragStartEvent,
   type Modifier,
@@ -46,6 +47,14 @@ export interface DropData {
 
 function parentDir(p: string): string {
   return p.slice(0, p.lastIndexOf("\\")) || p;
+}
+
+/** ドロップ先要素の下半分にポインタがあるか(お気に入り並び替えの前/後判定) */
+function pointerInLowerHalf(e: DragMoveEvent | DragEndEvent): boolean {
+  const coords = e.activatorEvent ? getEventCoordinates(e.activatorEvent) : null;
+  const rect = e.over?.rect;
+  if (!coords || !rect) return false;
+  return coords.y + e.delta.y > rect.top + rect.height / 2;
 }
 
 // DragOverlay はドラッグ元要素の左上が基準になるため、バッジをカーソルの右下に追従させる
@@ -179,6 +188,14 @@ export function DndProvider({ children }: { children: ReactNode }) {
     ui.setDropMode("copy");
   };
 
+  const onDragMove = (e: DragMoveEvent) => {
+    const ui = useUiStore.getState();
+    if (ui.drag?.kind !== "favorite" || !ui.drag.favoriteReorderable) return;
+    const over = e.over?.data.current as DropData | undefined;
+    const after = over?.type === "fav" && !!over.favPath && pointerInLowerHalf(e);
+    if (after !== ui.dragOverAfter) ui.setDragOverAfter(after);
+  };
+
   const onDragOver = (e: DragOverEvent) => {
     const over = e.over?.data.current as DropData | undefined;
     // 分割ゾーンはバッジに方向を出すため "split-row" / "split-column" として区別する
@@ -192,6 +209,7 @@ export function DndProvider({ children }: { children: ReactNode }) {
     const current = ui.drag;
     ui.setDrag(null);
     ui.setDragOverType(null);
+    ui.setDragOverAfter(false);
     const over = e.over?.data.current as DropData | undefined;
     if (!current || !over) return;
     const tabs = useTabsStore.getState();
@@ -246,9 +264,9 @@ export function DndProvider({ children }: { children: ReactNode }) {
         useFavoritesStore.getState().setGroup(path, over.group ?? null);
         return;
       }
-      // 別のお気に入り項目へのドロップ = その項目の前へ並び替え
+      // 別のお気に入り項目へのドロップ = 並び替え(上半分=前へ / 下半分=後ろへ挿入)
       if (over.type === "fav" && over.favPath && current.favoriteReorderable) {
-        useFavoritesStore.getState().reorder(path, over.favPath);
+        useFavoritesStore.getState().reorder(path, over.favPath, pointerInLowerHalf(e));
         return;
       }
       if (current.favoriteIsDir === false) {
@@ -375,11 +393,13 @@ export function DndProvider({ children }: { children: ReactNode }) {
       sensors={sensors}
       collisionDetection={collisionDetection}
       onDragStart={onDragStart}
+      onDragMove={onDragMove}
       onDragOver={onDragOver}
       onDragEnd={onDragEnd}
       onDragCancel={() => {
         useUiStore.getState().setDrag(null);
         useUiStore.getState().setDragOverType(null);
+        useUiStore.getState().setDragOverAfter(false);
       }}
     >
       {children}

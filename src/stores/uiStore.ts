@@ -48,6 +48,8 @@ interface UiState {
   dropMode: "move" | "copy";
   /** ドラッグ中にホバーしているドロップ先の種類(バッジ表示用) */
   dragOverType: string | null;
+  /** お気に入り並び替え: ホバー中の項目の下半分にいる(=直後へ挿入)か */
+  dragOverAfter: boolean;
   /** OSからのドラッグのドロップ先ディレクトリ(ハイライト用) */
   osDropDir: string | null;
   openMenu: (x: number, y: number, items: MenuItem[]) => void;
@@ -57,6 +59,7 @@ interface UiState {
   setDrag: (drag: DragState | null) => void;
   setDropMode: (mode: "move" | "copy") => void;
   setDragOverType: (type: string | null) => void;
+  setDragOverAfter: (after: boolean) => void;
   setOsDropDir: (dir: string | null) => void;
 }
 
@@ -66,6 +69,7 @@ export const useUiStore = create<UiState>((set) => ({
   drag: null,
   dropMode: "copy",
   dragOverType: null,
+  dragOverAfter: false,
   osDropDir: null,
   openMenu: (x, y, items) => set({ menu: { x, y, items } }),
   closeMenu: () => set({ menu: null }),
@@ -74,5 +78,6 @@ export const useUiStore = create<UiState>((set) => ({
   setDrag: (drag) => set({ drag }),
   setDropMode: (dropMode) => set({ dropMode }),
   setDragOverType: (dragOverType) => set({ dragOverType }),
+  setDragOverAfter: (dragOverAfter) => set({ dragOverAfter }),
   setOsDropDir: (osDropDir) => set({ osDropDir }),
 }));

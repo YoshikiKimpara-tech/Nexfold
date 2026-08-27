@@ -1,9 +1,10 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import clsx from "clsx";
-import { memo } from "react";
+import { Check, Copy } from "lucide-react";
+import { memo, useState } from "react";
 import { ja } from "../../i18n/ja";
 import { FileRowIcon } from "./FileRowIcon";
-import { getFileIcon } from "../../ipc/commands";
+import { getFileIcon, setClipboardText } from "../../ipc/commands";
 import { useDirectoryStore, type FolderSize } from "../../stores/directoryStore";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
 import type { ColumnSetting } from "../../stores/settingsStore";
@@ -68,6 +69,14 @@ export const FileRow = memo(function FileRow({
   });
   const osDropTarget = useUiStore((s) => entry.isDir && s.osDropDir === entry.path);
   const isDragSource = useUiStore((s) => s.drag?.paths.includes(entry.path) ?? false);
+  const [copied, setCopied] = useState(false);
+
+  const copyPath = () => {
+    void setClipboardText(entry.path).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1200);
+    });
+  };
 
   // Alt+ドラッグ = OSへのドラッグアウト(Teams・VSCode・エクスプローラー等へドロップ可能)
   const beginOsDragOut = async () => {
@@ -135,6 +144,19 @@ export const FileRow = memo(function FileRow({
             {columnValue(entry, c.key, folderSize)}
           </div>
         ))}
+      <button
+        className="row-copy"
+        title={ja.toolbar.copyPath}
+        // 行のドラッグ開始・クリック選択・ダブルクリックを巻き込まない
+        onPointerDownCapture={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          copyPath();
+        }}
+      >
+        {copied ? <Check size={13} color="var(--color-accent)" /> : <Copy size={13} />}
+      </button>
     </div>
   );
 });

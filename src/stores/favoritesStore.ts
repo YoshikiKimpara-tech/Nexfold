@@ -26,8 +26,8 @@ interface FavoritesState {
   removeGroup: (name: string) => void;
   renameGroup: (oldName: string, newName: string) => void;
   setGroup: (path: string, group: string | null) => void;
-  /** path のお気に入りを beforePath の直前へ移動する(グループも移動先に合わせる) */
-  reorder: (path: string, beforePath: string) => void;
+  /** path のお気に入りを targetPath の直前(after=trueなら直後)へ移動する(グループも移動先に合わせる) */
+  reorder: (path: string, targetPath: string, after?: boolean) => void;
   toggleCollapsed: (group: string) => void;
 }
 
@@ -105,14 +105,14 @@ export const useFavoritesStore = create<FavoritesState>((set, get) => {
         ),
       });
     },
-    reorder: (path, beforePath) => {
-      if (path === beforePath) return;
+    reorder: (path, targetPath, after = false) => {
+      if (path === targetPath) return;
       const favorites = [...get().favorites];
       const from = favorites.findIndex((f) => f.path === path);
-      const target = favorites.find((f) => f.path === beforePath);
+      const target = favorites.find((f) => f.path === targetPath);
       if (from < 0 || !target) return;
       const [moved] = favorites.splice(from, 1);
-      const to = favorites.findIndex((f) => f.path === beforePath);
+      const to = favorites.findIndex((f) => f.path === targetPath) + (after ? 1 : 0);
       favorites.splice(to, 0, { ...moved, group: target.group });
       commit({ favorites });
     },
