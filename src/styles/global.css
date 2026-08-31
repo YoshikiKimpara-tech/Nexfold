@@ -875,6 +875,33 @@ input:focus {
   font-weight: 600;
 }
 
+/* 設定ダイアログ: タイトルバーをつかんで移動できる */
+.dialog-title.draggable {
+  cursor: move;
+  user-select: none;
+}
+
+/* 設定ダイアログは背景画像・配色の調整結果が見えるよう背面を暗くしない */
+.dialog-backdrop.transparent {
+  background: transparent;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-section-header {
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  color: var(--color-accent);
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 4px;
+  margin-top: 4px;
+}
+
 .dialog input {
   height: 30px;
 }

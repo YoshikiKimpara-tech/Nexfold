@@ -1,6 +1,6 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { openPath } from "@tauri-apps/plugin-opener";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ja } from "../../i18n/ja";
 import { isDefaultFolderApp, listFonts, setDefaultFolderApp } from "../../ipc/commands";
 import { DEFAULT_KEYMAP } from "../../keymap";
@@ -30,12 +30,21 @@ function prettyChord(chord: string): string {
     .replace("ArrowDown", "↓");
 }
 
-/** フォルダサイズ計算のオン/オフはスキャンの起動に関わるため全タブを読み直す */
+/** フォルダサイズ計算・隠しファイルの切替はスキャン/一覧に関わるため全タブを読み直す */
 function reloadAllViews() {
   const dir = useDirectoryStore.getState();
   for (const [tabId, view] of Object.entries(dir.views)) {
     void dir.load(tabId, view.path);
   }
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="settings-section">
+      <div className="settings-section-header">{title}</div>
+      {children}
+    </div>
+  );
 }
 
 export function SettingsDialog() {
@@ -45,9 +54,25 @@ export function SettingsDialog() {
   const isOpen = dialog?.kind === "settings";
   const [fonts, setFonts] = useState<string[]>(fontCache ?? []);
   const [defaultApp, setDefaultApp] = useState(false);
+  // ドラッグで動かした位置 (null = 中央)。背景画像の調整中に脇へどけられるようにする
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (isOpen) void isDefaultFolderApp().then(setDefaultApp).catch(() => {});
+    if (isOpen) {
+      setPos(null); // 開き直したら中央に戻す
+      void isDefaultFolderApp().then(setDefaultApp).catch(() => {});
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || fontCache) return;
+    void listFonts()
+      .then((list) => {
+        fontCache = list;
+        setFonts(list);
+      })
+      .catch(() => {});
   }, [isOpen]);
 
   // 背景関連の設定を更新し、まとめて画面へ反映する
@@ -63,352 +88,390 @@ export function SettingsDialog() {
     );
   };
 
-  useEffect(() => {
-    if (!isOpen || fontCache) return;
-    void listFonts()
-      .then((list) => {
-        fontCache = list;
-        setFonts(list);
-      })
-      .catch(() => {});
-  }, [isOpen]);
+  // タイトルバーをつかんでダイアログを移動
+  const startDrag = (e: React.MouseEvent) => {
+    const el = dialogRef.current;
+    if (!el) return;
+    e.preventDefault();
+    const rect = el.getBoundingClientRect();
+    const offX = e.clientX - rect.left;
+    const offY = e.clientY - rect.top;
+    const onMove = (ev: MouseEvent) => {
+      setPos({
+        x: Math.min(window.innerWidth - 80, Math.max(80 - rect.width, ev.clientX - offX)),
+        y: Math.min(window.innerHeight - 40, Math.max(0, ev.clientY - offY)),
+      });
+    };
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
 
   if (!isOpen) return null;
 
   return (
-    <div className="dialog-backdrop" onMouseDown={closeDialog}>
-      <div className="dialog settings" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="dialog-title">{ja.settings.title}</div>
-
-        <div className="settings-row">
-          <span>{ja.settings.theme}</span>
-          <select
-            value={settings.theme}
-            onChange={(e) => {
-              settings.update({ theme: e.target.value });
-              applyTheme(e.target.value);
-            }}
-          >
-            {availableThemes().map((t) => (
-              <option key={t.name} value={t.name}>
-                {t.name}
-              </option>
-            ))}
-          </select>
+    // 背景画像や配色の調整結果が見えるよう、設定だけは背面を暗くしない
+    <div className="dialog-backdrop transparent" onMouseDown={closeDialog}>
+      <div
+        ref={dialogRef}
+        className="dialog settings"
+        style={pos ? { position: "fixed", left: pos.x, top: pos.y, margin: 0 } : undefined}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <div
+          className="dialog-title draggable"
+          title={ja.settings.dragHint}
+          onMouseDown={startDrag}
+        >
+          {ja.settings.title}
         </div>
 
-        <div className="settings-row">
-          <span>{ja.settings.vividness}</span>
-          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-            <input
-              type="range"
-              min={0}
-              max={200}
-              step={5}
-              style={{ width: 200 }}
-              value={Math.round(settings.themeVividness * 100)}
-              onChange={(e) => {
-                const themeVividness = Number(e.target.value) / 100;
-                settings.update({ themeVividness });
-                applyTheme(settings.theme, themeVividness);
-              }}
-              onDoubleClick={() => {
-                settings.update({ themeVividness: 1 });
-                applyTheme(settings.theme, 1);
-              }}
-            />
-            <span className="settings-hint" style={{ width: 40 }}>
-              {Math.round(settings.themeVividness * 100)}%
-            </span>
-          </div>
-        </div>
-
-        <div className="settings-row">
-          <span>{ja.settings.userThemes}</span>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button
-              className="button secondary"
-              onClick={() => void openPath(userThemesDir())}
-            >
-              {ja.settings.openThemeFolder}
-            </button>
-            <button
-              className="button secondary"
-              onClick={() =>
-                void loadUserThemes().then(() => applyTheme(useSettingsStore.getState().theme))
-              }
-            >
-              {ja.settings.reloadThemes}
-            </button>
-          </div>
-        </div>
-
-        <div className="settings-row">
-          <span>{ja.settings.font}</span>
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <Section title={ja.settings.sectionAppearance}>
+          <div className="settings-row">
+            <span>{ja.settings.theme}</span>
             <select
-              style={{ width: 180, fontFamily: settings.fontFamily || undefined }}
-              value={settings.fontFamily}
+              value={settings.theme}
               onChange={(e) => {
-                const fontFamily = e.target.value;
-                settings.update({ fontFamily });
-                applyFont(fontFamily, settings.fontSize);
+                settings.update({ theme: e.target.value });
+                applyTheme(e.target.value);
               }}
             >
-              <option value="">{ja.settings.fontPlaceholder}</option>
-              {fonts.map((f) => (
-                <option key={f} value={f} style={{ fontFamily: f }}>
-                  {f}
+              {availableThemes().map((t) => (
+                <option key={t.name} value={t.name}>
+                  {t.name}
                 </option>
               ))}
             </select>
-            <input
-              type="number"
-              min={10}
-              max={24}
-              style={{ width: 60 }}
-              value={settings.fontSize}
-              onChange={(e) => {
-                const fontSize = Math.max(10, Math.min(24, Number(e.target.value) || 13));
-                settings.update({ fontSize });
-                applyFont(settings.fontFamily, fontSize);
-              }}
-            />
-            <span className="settings-hint">px</span>
           </div>
-        </div>
 
-        <div className="settings-row">
-          <span>{ja.settings.background}</span>
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <button
-              className="button secondary"
-              onClick={() =>
-                void open({
-                  filters: [
-                    { name: ja.settings.backgroundImages, extensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp"] },
-                  ],
-                }).then((file) => {
-                  if (typeof file === "string") updateBackground({ backgroundImage: file });
-                })
-              }
-            >
-              {ja.settings.backgroundSelect}
-            </button>
-            {settings.backgroundImage && (
-              <>
-                <input
-                  type="range"
-                  min={5}
-                  max={60}
-                  value={Math.round(settings.backgroundOpacity * 100)}
-                  title={ja.settings.backgroundOpacity}
-                  onChange={(e) =>
-                    updateBackground({ backgroundOpacity: Number(e.target.value) / 100 })
-                  }
-                />
+          <div className="settings-row">
+            <span>{ja.settings.vividness}</span>
+            <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+              <input
+                type="range"
+                min={0}
+                max={200}
+                step={5}
+                style={{ width: 200 }}
+                value={Math.round(settings.themeVividness * 100)}
+                onChange={(e) => {
+                  const themeVividness = Number(e.target.value) / 100;
+                  settings.update({ themeVividness });
+                  applyTheme(settings.theme, themeVividness);
+                }}
+                onDoubleClick={() => {
+                  settings.update({ themeVividness: 1 });
+                  applyTheme(settings.theme, 1);
+                }}
+              />
+              <span className="settings-hint" style={{ width: 40 }}>
+                {Math.round(settings.themeVividness * 100)}%
+              </span>
+            </div>
+          </div>
+
+          <div className="settings-row">
+            <span>{ja.settings.userThemes}</span>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button className="button secondary" onClick={() => void openPath(userThemesDir())}>
+                {ja.settings.openThemeFolder}
+              </button>
+              <button
+                className="button secondary"
+                onClick={() =>
+                  void loadUserThemes().then(() => applyTheme(useSettingsStore.getState().theme))
+                }
+              >
+                {ja.settings.reloadThemes}
+              </button>
+            </div>
+          </div>
+
+          <div className="settings-row">
+            <span>{ja.settings.font}</span>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <select
+                style={{ width: 180, fontFamily: settings.fontFamily || undefined }}
+                value={settings.fontFamily}
+                onChange={(e) => {
+                  const fontFamily = e.target.value;
+                  settings.update({ fontFamily });
+                  applyFont(fontFamily, settings.fontSize);
+                }}
+              >
+                <option value="">{ja.settings.fontPlaceholder}</option>
+                {fonts.map((f) => (
+                  <option key={f} value={f} style={{ fontFamily: f }}>
+                    {f}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="number"
+                min={10}
+                max={24}
+                style={{ width: 60 }}
+                value={settings.fontSize}
+                onChange={(e) => {
+                  const fontSize = Math.max(10, Math.min(24, Number(e.target.value) || 13));
+                  settings.update({ fontSize });
+                  applyFont(settings.fontFamily, fontSize);
+                }}
+              />
+              <span className="settings-hint">px</span>
+            </div>
+          </div>
+        </Section>
+
+        <Section title={ja.settings.sectionBackground}>
+          <div className="settings-row">
+            <span>{ja.settings.background}</span>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <button
+                className="button secondary"
+                onClick={() =>
+                  void open({
+                    filters: [
+                      {
+                        name: ja.settings.backgroundImages,
+                        extensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp"],
+                      },
+                    ],
+                  }).then((file) => {
+                    if (typeof file === "string") updateBackground({ backgroundImage: file });
+                  })
+                }
+              >
+                {ja.settings.backgroundSelect}
+              </button>
+              {settings.backgroundImage && (
                 <button
                   className="button secondary"
                   onClick={() => updateBackground({ backgroundImage: "" })}
                 >
                   {ja.settings.backgroundClear}
                 </button>
-              </>
-            )}
+              )}
+            </div>
           </div>
-        </div>
 
-        {settings.backgroundImage && (
-          <>
-            <div className="settings-row">
-              <span>
-                {ja.settings.backgroundScale}
-                <div className="settings-hint">{ja.settings.backgroundScaleHint}</div>
-              </span>
-              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                <input
-                  type="range"
-                  min={50}
-                  max={300}
-                  step={5}
-                  style={{ width: 200 }}
-                  value={settings.backgroundScale}
-                  onChange={(e) => updateBackground({ backgroundScale: Number(e.target.value) })}
-                  onDoubleClick={() => updateBackground({ backgroundScale: 100 })}
-                />
-                <span className="settings-hint" style={{ width: 40 }}>
-                  {settings.backgroundScale}%
+          {settings.backgroundImage && (
+            <>
+              <div className="settings-row">
+                <span>{ja.settings.backgroundOpacity}</span>
+                <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                  <input
+                    type="range"
+                    min={5}
+                    max={60}
+                    style={{ width: 200 }}
+                    value={Math.round(settings.backgroundOpacity * 100)}
+                    onChange={(e) =>
+                      updateBackground({ backgroundOpacity: Number(e.target.value) / 100 })
+                    }
+                  />
+                  <span className="settings-hint" style={{ width: 40 }}>
+                    {Math.round(settings.backgroundOpacity * 100)}%
+                  </span>
+                </div>
+              </div>
+
+              <div className="settings-row">
+                <span>
+                  {ja.settings.backgroundScale}
+                  <div className="settings-hint">{ja.settings.backgroundScaleHint}</div>
                 </span>
+                <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                  <input
+                    type="range"
+                    min={50}
+                    max={300}
+                    step={5}
+                    style={{ width: 200 }}
+                    value={settings.backgroundScale}
+                    onChange={(e) => updateBackground({ backgroundScale: Number(e.target.value) })}
+                    onDoubleClick={() => updateBackground({ backgroundScale: 100 })}
+                  />
+                  <span className="settings-hint" style={{ width: 40 }}>
+                    {settings.backgroundScale}%
+                  </span>
+                </div>
               </div>
-            </div>
 
-            <div className="settings-row">
-              <span>
-                {ja.settings.backgroundPosition}
-                <div className="settings-hint">{ja.settings.backgroundPositionHint}</div>
-              </span>
-              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                {(
-                  [
-                    ["backgroundPosX", ja.settings.backgroundPosX],
-                    ["backgroundPosY", ja.settings.backgroundPosY],
-                  ] as const
-                ).map(([key, label]) => (
-                  <label
-                    key={key}
-                    className="check"
-                    style={{ display: "flex", alignItems: "center", gap: 6 }}
-                  >
-                    {label}
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      style={{ width: 110 }}
-                      value={settings[key]}
-                      title={`${settings[key]}%`}
-                      onChange={(e) => updateBackground({ [key]: Number(e.target.value) })}
-                      onDoubleClick={() => updateBackground({ [key]: 50 })}
-                    />
-                  </label>
-                ))}
+              <div className="settings-row">
+                <span>
+                  {ja.settings.backgroundPosition}
+                  <div className="settings-hint">{ja.settings.backgroundPositionHint}</div>
+                </span>
+                <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                  {(
+                    [
+                      ["backgroundPosX", ja.settings.backgroundPosX],
+                      ["backgroundPosY", ja.settings.backgroundPosY],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label
+                      key={key}
+                      className="check"
+                      style={{ display: "flex", alignItems: "center", gap: 6 }}
+                    >
+                      {label}
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        style={{ width: 110 }}
+                        value={settings[key]}
+                        title={`${settings[key]}%`}
+                        onChange={(e) => updateBackground({ [key]: Number(e.target.value) })}
+                        onDoubleClick={() => updateBackground({ [key]: 50 })}
+                      />
+                    </label>
+                  ))}
+                </div>
               </div>
+            </>
+          )}
+        </Section>
+
+        <Section title={ja.settings.sectionView}>
+          <div className="settings-row">
+            <span>{ja.settings.columns}</span>
+            <div className="settings-checks">
+              {settings.columns.map((c) => (
+                <label key={c.key} className="check">
+                  <input
+                    type="checkbox"
+                    checked={c.visible}
+                    onChange={(e) =>
+                      settings.update({
+                        columns: settings.columns.map((x) =>
+                          x.key === c.key ? { ...x, visible: e.target.checked } : x,
+                        ),
+                      })
+                    }
+                  />
+                  {ja.columns[c.key]}
+                </label>
+              ))}
             </div>
-          </>
-        )}
+          </div>
 
-        <div className="settings-row">
-          <span>{ja.settings.hiddenFiles}</span>
-          <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <input
-              type="checkbox"
-              checked={settings.showHiddenFiles}
-              onChange={(e) => {
-                settings.update({ showHiddenFiles: e.target.checked });
-                reloadAllViews();
-              }}
-            />
-            {ja.settings.hiddenFilesLabel}
-          </label>
-        </div>
+          <div className="settings-row">
+            <span>{ja.settings.folderSize}</span>
+            <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <input
+                type="checkbox"
+                checked={settings.folderSizeEnabled}
+                onChange={(e) => {
+                  settings.update({ folderSizeEnabled: e.target.checked });
+                  reloadAllViews();
+                }}
+              />
+              {ja.settings.folderSizeLabel}
+            </label>
+          </div>
 
-        <div className="settings-row">
-          <span>
-            {ja.settings.defaultApp}
-            <div className="settings-hint">{ja.settings.defaultAppHint}</div>
-          </span>
-          <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <input
-              type="checkbox"
-              checked={defaultApp}
+          <div className="settings-row">
+            <span>{ja.settings.hiddenFiles}</span>
+            <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <input
+                type="checkbox"
+                checked={settings.showHiddenFiles}
+                onChange={(e) => {
+                  settings.update({ showHiddenFiles: e.target.checked });
+                  reloadAllViews();
+                }}
+              />
+              {ja.settings.hiddenFilesLabel}
+            </label>
+          </div>
+
+          <div className="settings-row">
+            <span>{ja.settings.paneDirection}</span>
+            <select
+              value={settings.paneDirection}
               onChange={(e) =>
-                void setDefaultFolderApp(e.target.checked)
-                  .then(setDefaultApp)
-                  .catch(() => setDefaultApp(defaultApp))
+                settings.update({ paneDirection: e.target.value as "row" | "column" })
+              }
+            >
+              <option value="row">{ja.settings.paneDirectionRow}</option>
+              <option value="column">{ja.settings.paneDirectionColumn}</option>
+            </select>
+          </div>
+
+          <div className="settings-row">
+            <span>{ja.settings.paneDivider}</span>
+            <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <input
+                type="checkbox"
+                checked={settings.paneDividerVisible}
+                onChange={(e) => settings.update({ paneDividerVisible: e.target.checked })}
+              />
+              {ja.settings.paneDividerLabel}
+            </label>
+          </div>
+        </Section>
+
+        <Section title={ja.settings.sectionBehavior}>
+          <div className="settings-row">
+            <span>{ja.settings.confirmDrop}</span>
+            <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <input
+                type="checkbox"
+                checked={settings.confirmDrop}
+                onChange={(e) => settings.update({ confirmDrop: e.target.checked })}
+              />
+              {ja.settings.confirmDropLabel}
+            </label>
+          </div>
+
+          <div className="settings-row" style={{ alignItems: "flex-start" }}>
+            <span>
+              {ja.settings.hiddenMenu}
+              <div className="settings-hint">{ja.settings.hiddenMenuHint}</div>
+            </span>
+            <textarea
+              className="settings-textarea"
+              rows={4}
+              spellCheck={false}
+              defaultValue={settings.hiddenMenuItems.join("\n")}
+              onBlur={(e) =>
+                settings.update({
+                  hiddenMenuItems: e.target.value
+                    .split("\n")
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                })
               }
             />
-            {ja.settings.defaultAppLabel}
-          </label>
-        </div>
-
-        <div className="settings-row">
-          <span>{ja.settings.folderSize}</span>
-          <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <input
-              type="checkbox"
-              checked={settings.folderSizeEnabled}
-              onChange={(e) => {
-                settings.update({ folderSizeEnabled: e.target.checked });
-                reloadAllViews();
-              }}
-            />
-            {ja.settings.folderSizeLabel}
-          </label>
-        </div>
-
-        <div className="settings-row">
-          <span>{ja.settings.confirmDrop}</span>
-          <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <input
-              type="checkbox"
-              checked={settings.confirmDrop}
-              onChange={(e) => settings.update({ confirmDrop: e.target.checked })}
-            />
-            {ja.settings.confirmDropLabel}
-          </label>
-        </div>
-
-        <div className="settings-row">
-          <span>{ja.settings.paneDirection}</span>
-          <select
-            value={settings.paneDirection}
-            onChange={(e) =>
-              settings.update({ paneDirection: e.target.value as "row" | "column" })
-            }
-          >
-            <option value="row">{ja.settings.paneDirectionRow}</option>
-            <option value="column">{ja.settings.paneDirectionColumn}</option>
-          </select>
-        </div>
-
-        <div className="settings-row">
-          <span>{ja.settings.paneDivider}</span>
-          <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <input
-              type="checkbox"
-              checked={settings.paneDividerVisible}
-              onChange={(e) => settings.update({ paneDividerVisible: e.target.checked })}
-            />
-            {ja.settings.paneDividerLabel}
-          </label>
-        </div>
-
-        <div className="settings-row">
-          <span>{ja.settings.columns}</span>
-          <div className="settings-checks">
-            {settings.columns.map((c) => (
-              <label key={c.key} className="check">
-                <input
-                  type="checkbox"
-                  checked={c.visible}
-                  onChange={(e) =>
-                    settings.update({
-                      columns: settings.columns.map((x) =>
-                        x.key === c.key ? { ...x, visible: e.target.checked } : x,
-                      ),
-                    })
-                  }
-                />
-                {ja.columns[c.key]}
-              </label>
-            ))}
           </div>
-        </div>
 
-        <div className="settings-row" style={{ alignItems: "flex-start" }}>
-          <span>
-            {ja.settings.hiddenMenu}
-            <div className="settings-hint">{ja.settings.hiddenMenuHint}</div>
-          </span>
-          <textarea
-            className="settings-textarea"
-            rows={4}
-            spellCheck={false}
-            defaultValue={settings.hiddenMenuItems.join("\n")}
-            onBlur={(e) =>
-              settings.update({
-                hiddenMenuItems: e.target.value
-                  .split("\n")
-                  .map((s) => s.trim())
-                  .filter(Boolean),
-              })
-            }
-          />
-        </div>
+          <div className="settings-row">
+            <span>
+              {ja.settings.defaultApp}
+              <div className="settings-hint">{ja.settings.defaultAppHint}</div>
+            </span>
+            <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <input
+                type="checkbox"
+                checked={defaultApp}
+                onChange={(e) =>
+                  void setDefaultFolderApp(e.target.checked)
+                    .then(setDefaultApp)
+                    .catch(() => setDefaultApp(defaultApp))
+                }
+              />
+              {ja.settings.defaultAppLabel}
+            </label>
+          </div>
+        </Section>
 
-        <div className="settings-row" style={{ alignItems: "flex-start" }}>
-          <span>{ja.settings.shortcuts}</span>
-          <div className="shortcut-list">
+        <Section title={ja.settings.shortcuts}>
+          <div className="shortcut-list" style={{ width: "auto" }}>
             {SHORTCUT_ORDER.map((id) => (
               <div className="shortcut-row" key={id}>
                 <kbd>{prettyChord(settings.keymapOverrides[id] ?? DEFAULT_KEYMAP[id])}</kbd>
@@ -422,7 +485,7 @@ export function SettingsDialog() {
               </div>
             ))}
           </div>
-        </div>
+        </Section>
 
         <div className="dialog-buttons">
           <button className="button primary" onClick={closeDialog}>

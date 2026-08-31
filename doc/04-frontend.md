@@ -104,6 +104,9 @@ App
 - ファイル一覧の右クリックはネイティブシェルメニュー(`show_shell_context_menu` /
   `show_shell_background_menu`)にアプリ独自項目(ExtraMenuItem)を合流させる
 - ダイアログ・検索オーバーレイ表示中は `useKeyboardShortcuts` がグローバルキーを無効化
+- 設定ダイアログはセクション構成(外観 / 背景画像 / 表示 / 操作 / ショートカット)。
+  タイトルバーのドラッグで移動でき、再オープンで中央に戻る。背景調整の結果が見えるよう
+  設定だけは背面の暗幕なし(`.dialog-backdrop.transparent`)
 
 ## 6. ドラッグ&ドロップ設計 (`dnd/DndProvider.tsx`)
 
