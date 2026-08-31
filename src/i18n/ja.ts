@@ -209,6 +209,7 @@ export const ja = {
     sectionBackground: "背景画像",
     sectionView: "表示",
     sectionBehavior: "操作",
+    sectionShortcuts: "ショートカット",
     theme: "テーマ",
     vividness: "鮮やかさ",
     userThemes: "ユーザーテーマ",
