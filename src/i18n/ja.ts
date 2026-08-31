@@ -240,10 +240,6 @@ export const ja = {
     folderSizeLabel: "フォルダのサイズを計算して表示する",
     hiddenFiles: "隠しファイル",
     hiddenFilesLabel: "隠しフォルダに加えて隠しファイルも表示する(ツールバーの目アイコンON時)",
-    defaultApp: "既定のアプリ",
-    defaultAppLabel: "フォルダを開く既定のアプリにする",
-    defaultAppHint:
-      "他アプリの「エクスプローラーで開く」やフォルダのダブルクリックがこのアプリで開くようになります(ユーザー単位・チェックを外せば元通り)",
     hiddenMenu: "右クリックで隠す項目",
     hiddenMenuHint: "部分一致・1行に1つ",
     shortcuts: "キーボードショートカット",

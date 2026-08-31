@@ -61,8 +61,6 @@ pub fn run() {
             shell_menu::show_shell_background_menu,
             shell_open::open_path_shell,
             drag_out::start_os_drag,
-            default_app::set_default_folder_app,
-            default_app::is_default_folder_app,
             default_app::take_startup_dirs,
             cleanup::scan_cleanup,
             cleanup::run_cleanup,

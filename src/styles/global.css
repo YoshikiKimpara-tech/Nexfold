@@ -875,10 +875,13 @@ input:focus {
   font-weight: 600;
 }
 
-/* 設定ダイアログ: タイトルバーをつかんで移動できる */
+/* 設定ダイアログ: タイトルバーをつかんで移動できる。
+   ダイアログのパディングごと覆う全幅のバーにして掴みやすくする */
 .dialog-title.draggable {
   cursor: move;
   user-select: none;
+  margin: -24px -24px 0;
+  padding: 18px 24px 12px;
 }
 
 /* 設定ダイアログは背景画像・配色の調整結果が見えるよう背面を暗くしない */

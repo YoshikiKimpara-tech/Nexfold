@@ -26,12 +26,12 @@ src-tauri/src/
     ├── clipboard.rs     # Win32 クリップボード (CF_HDROP / テキスト)
     ├── shell_open.rs    # ShellExecuteW 既定verbでファイルを開く
     ├── drag_out.rs      # OSへのドラッグアウト (シェルIDataObject + DoDragDrop)
-    ├── default_app.rs   # 既定のフォルダーアプリ登録 (レジストリ) + 起動引数の受け渡し
+    ├── default_app.rs   # 起動引数フォルダの受け渡し (StartupDirs)
     ├── undo.rs          # ごみ箱復元 + テキストプレビュー
     └── watch.rs         # フォルダ監視 (notify) + WatchRegistry
 ```
 
-## 2. Tauriコマンド一覧 (全36個)
+## 2. Tauriコマンド一覧 (全34個)
 
 すべて戻り値は `Result<T, AppError>`(戻り値なしのキャンセル系を除く)。重い処理は `async` +
 `spawn_blocking`、またはスレッド起動 + イベントemitのストリーミング型。
@@ -88,8 +88,6 @@ src-tauri/src/
 | `delete_junk(paths, permanent)` | 物理削除 or ごみ箱 |
 | `open_path_shell(path)` | `ShellExecuteW` の既定verbで開く(エクスプローラーのダブルクリック相当。plugin-openerがOffice等で失敗するため) |
 | `start_os_drag(paths)` | OSへのドラッグアウト。シェルの `IDataObject`(`SHCreateShellItemArrayFromIDLists`→`BHID_DataObject`)+ 自前 `IDropSource` で `DoDragDrop`(COPY/LINKのみ許可)。`IDragSourceHelper` でアイコンのドラッグイメージ付き。メインスレッドで実行しドロップ完了までブロック |
-| `set_default_folder_app(enable)` | `HKCU\Software\Classes\{Folder,Directory,Drive}\shell\open\command` を自exeに向ける(HKLM側 DelegateExecute はマージビューで透けるため空文字で打ち消し)/削除して解除 |
-| `is_default_folder_app()` | 上記キーが現在のexeを指しているか |
 | `take_startup_dirs()` | 起動引数で渡されたフォルダを一度だけ取り出す(StartupDirs state) |
 | `restore_from_trash(paths)` | `trash::os_limited::list()` から元パス一致を探し `restore_all`(複数候補は削除時刻が最新を採用) |
 | `read_text_preview(path)` | 先頭最大200,000バイトを `from_utf8_lossy` で返す |
