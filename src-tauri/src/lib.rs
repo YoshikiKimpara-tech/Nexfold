@@ -3,22 +3,45 @@ mod error;
 mod state;
 
 use commands::{
-    cleanup, clipboard, drives, folder_size, fonts, fs_list, fs_ops, icons, rename_batch, search,
-    shell_menu, themes, undo, watch,
+    cleanup, clipboard, default_app, drag_out, drives, folder_size, fonts, fs_list, fs_ops, icons,
+    rename_batch, search, shell_menu, shell_open, themes, undo, watch,
 };
+use tauri::{Emitter, Manager};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // 「既定のフォルダーアプリ」として起動されたときのフォルダ引数
+    let startup_dirs: Vec<String> = std::env::args()
+        .skip(1)
+        .filter(|a| std::path::Path::new(a).is_dir())
+        .collect();
+
     tauri::Builder::default()
+        // 多重起動時は既存ウィンドウにフォーカスし、引数のフォルダをタブで開かせる
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            let dirs: Vec<String> = argv
+                .iter()
+                .skip(1)
+                .filter(|a| std::path::Path::new(a).is_dir())
+                .cloned()
+                .collect();
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.unminimize();
+                let _ = win.set_focus();
+                if !dirs.is_empty() {
+                    let _ = win.emit("app:open-folder", &dirs);
+                }
+            }
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_window_state::Builder::new().build())
-        .plugin(tauri_plugin_drag::init())
         .manage(watch::WatchRegistry::default())
         .manage(state::ScanRegistry::default())
         .manage(state::OpRegistry::default())
         .manage(state::IconCache::default())
+        .manage(default_app::StartupDirs(std::sync::Mutex::new(startup_dirs)))
         .invoke_handler(tauri::generate_handler![
             fs_list::list_dir,
             drives::list_drives,
@@ -36,6 +59,11 @@ pub fn run() {
             themes::read_user_themes,
             shell_menu::show_shell_context_menu,
             shell_menu::show_shell_background_menu,
+            shell_open::open_path_shell,
+            drag_out::start_os_drag,
+            default_app::set_default_folder_app,
+            default_app::is_default_folder_app,
+            default_app::take_startup_dirs,
             cleanup::scan_cleanup,
             cleanup::run_cleanup,
             cleanup::scan_junk,

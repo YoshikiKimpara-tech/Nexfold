@@ -7,7 +7,7 @@ Tauri 2 の標準構成。1つのRustプロセス(コア)と1つのWebView2ウ�
 ```
 ┌─────────────────────────────────────────────────────────┐
 │ Rust コア (tauri-app.exe)                                │
-│  ├─ Tauriコマンド ×31 (invoke で呼ばれる)                  │
+│  ├─ Tauriコマンド ×36 (invoke で呼ばれる)                  │
 │  ├─ managed state: WatchRegistry / ScanRegistry /        │
 │  │                 OpRegistry / IconCache                │
 │  ├─ バックグラウンドスレッド: jwalkスキャン / notify監視 /   │

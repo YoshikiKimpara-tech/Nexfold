@@ -63,8 +63,8 @@ src/
 
 ## 3. IPC層
 
-- `ipc/commands.ts`: 全31 Rustコマンドの `invoke<T>` ラッパー(camelCase引数、型付き戻り値)
-- `ipc/events.ts`: 7イベントの `listen` ラッパー
+- `ipc/commands.ts`: 全36 Rustコマンドの `invoke<T>` ラッパー(camelCase引数、型付き戻り値)
+- `ipc/events.ts`: 8イベントの `listen` ラッパー(`app:open-folder` 含む)
 - App.tsx がマウント時に全イベントを購読し、各ストアへディスパッチする
   (`folder-size:progress`→directoryStore、`file-op:*`→fileOpsStore、`search:*`→searchStore、
   `fs:changed`→softReload)
@@ -160,7 +160,8 @@ HTML5 DnD は Tauri の dragDrop 機構と競合するため、アプリ内DnD�
 | `layout` | `"single"` | single / dual |
 | `sidebarVisible` | `true` | サイドバー表示 |
 | `sidebarWidth` | `210` | サイドバー幅 (px、140〜480。右端ドラッグで変更、ダブルクリックでリセット) |
-| `showHidden` | `false` | 隠しファイル表示(変更時に全ビュー再読込) |
+| `showHidden` | `false` | 隠し項目表示(変更時に全ビュー再読込) |
+| `showHiddenFiles` | `false` | 隠し表示ON時に隠し「ファイル」も出す(オフなら隠しフォルダのみ) |
 | `columns` | size/ext/modified 各visible | 列の表示可否と幅(ヘッダドラッグで変更、最小50px) |
 | `keymapOverrides` | `{}` | actionId→chord の上書き(UIは将来) |
 | `hiddenMenuItems` | `["クイック アクセスにピン留め"]` | ネイティブメニューから隠す項目(部分一致) |

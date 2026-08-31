@@ -4,7 +4,7 @@ import { Check, Copy } from "lucide-react";
 import { memo, useState } from "react";
 import { ja } from "../../i18n/ja";
 import { FileRowIcon } from "./FileRowIcon";
-import { getFileIcon, setClipboardText } from "../../ipc/commands";
+import { setClipboardText, startOsDrag } from "../../ipc/commands";
 import { useDirectoryStore, type FolderSize } from "../../stores/directoryStore";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
 import type { ColumnSetting } from "../../stores/settingsStore";
@@ -78,18 +78,13 @@ export const FileRow = memo(function FileRow({
     });
   };
 
-  // Alt+ドラッグ = OSへのドラッグアウト(Teams・VSCode・エクスプローラー等へドロップ可能)
+  // Alt+ドラッグ = OSへのドラッグアウト(Teams・VSCode・ブラウザ・エクスプローラー等へドロップ可能)
   const beginOsDragOut = async () => {
     const view = useDirectoryStore.getState().views[tabId];
     const paths = view?.selection.has(entry.path) ? [...view.selection] : [entry.path];
     try {
-      const iconUrl = await getFileIcon(entry.path, entry.ext, entry.isDir).catch(() => "");
-      // プラグインは "data:image/png;base64," プレフィックス必須
-      const icon = iconUrl.startsWith("data:image/png;base64,")
-        ? iconUrl
-        : "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
-      const { startDrag } = await import("@crabnebula/tauri-plugin-drag");
-      await startDrag({ item: paths, icon });
+      // シェルネイティブの DoDragDrop (エクスプローラーのドラッグと同じフォーマット一式)
+      await startOsDrag(paths);
     } catch (e) {
       useFileOpsStore.getState().finishOp("", ja.fileOp.error(String(e)));
     }

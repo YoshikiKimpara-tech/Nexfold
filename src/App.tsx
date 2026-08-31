@@ -21,9 +21,11 @@ import {
   onFileOpProgress,
   onFolderSizeProgress,
   onFsChanged,
+  onOpenFolder,
   onSearchDone,
   onSearchResult,
 } from "./ipc/events";
+import { takeStartupDirs } from "./ipc/commands";
 import { useSearchStore } from "./stores/searchStore";
 import { ja } from "./i18n/ja";
 import { useDirectoryStore } from "./stores/directoryStore";
@@ -80,6 +82,10 @@ export default function App() {
         const { useWorkspacesStore } = await import("./stores/workspacesStore");
         await useWorkspacesStore.getState().load();
         await useTabsStore.getState().load();
+        // 「既定のフォルダーアプリ」としてフォルダ引数付きで起動された場合はタブで開く
+        const dirs = await takeStartupDirs().catch(() => [] as string[]);
+        const tabs = useTabsStore.getState();
+        for (const d of dirs) tabs.openTab(tabs.activePaneId, d);
       })();
     }
 
@@ -94,6 +100,11 @@ export default function App() {
         if (watchId.startsWith("watch-")) {
           void useDirectoryStore.getState().softReload(watchId.slice("watch-".length));
         }
+      }),
+      // 2つ目のインスタンスに渡されたフォルダを既存ウィンドウのタブで開く
+      onOpenFolder((dirs) => {
+        const tabs = useTabsStore.getState();
+        for (const d of dirs) tabs.openTab(tabs.activePaneId, d);
       }),
       onFileOpDone((p) => {
         useFileOpsStore

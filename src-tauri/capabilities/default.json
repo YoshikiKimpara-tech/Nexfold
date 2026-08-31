@@ -13,7 +13,6 @@
     "opener:allow-reveal-item-in-dir",
     "store:default",
     "dialog:default",
-    "window-state:default",
-    "drag:default"
+    "window-state:default"
   ]
 }

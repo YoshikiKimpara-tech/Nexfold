@@ -17,6 +17,8 @@ export interface Settings {
   /** サイドバーの幅 (px、140-480) */
   sidebarWidth: number;
   showHidden: boolean;
+  /** 隠し表示ON時に隠し「ファイル」も表示する (オフなら隠しフォルダのみ) */
+  showHiddenFiles: boolean;
   columns: ColumnSetting[];
   keymapOverrides: Record<string, string>;
   /** ネイティブ右クリックメニューから隠す項目(ラベル部分一致) */
@@ -53,6 +55,7 @@ const DEFAULT_SETTINGS: Settings = {
   sidebarVisible: true,
   sidebarWidth: 210,
   showHidden: false,
+  showHiddenFiles: false,
   columns: [
     { key: "size", visible: true, width: 100 },
     { key: "ext", visible: true, width: 70 },
@@ -127,6 +130,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       sidebarVisible: s.sidebarVisible,
       sidebarWidth: s.sidebarWidth,
       showHidden: s.showHidden,
+      showHiddenFiles: s.showHiddenFiles,
       columns: s.columns,
       keymapOverrides: s.keymapOverrides,
       hiddenMenuItems: s.hiddenMenuItems,

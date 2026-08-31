@@ -1,5 +1,7 @@
 pub mod cleanup;
 pub mod clipboard;
+pub mod default_app;
+pub mod drag_out;
 pub mod drives;
 pub mod fonts;
 pub mod folder_size;
@@ -9,6 +11,7 @@ pub mod icons;
 pub mod rename_batch;
 pub mod search;
 pub mod shell_menu;
+pub mod shell_open;
 pub mod themes;
 pub mod undo;
 pub mod watch;

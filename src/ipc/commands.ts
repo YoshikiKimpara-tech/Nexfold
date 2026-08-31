@@ -37,6 +37,19 @@ export const applyBatchRename = (pairs: RenamePair[]) =>
 export const getFileIcon = (path: string, ext: string, isDir: boolean) =>
   invoke<string>("get_file_icon", { path, ext, isDir });
 
+/** 関連付けの既定動作でファイル/フォルダを開く (ShellExecuteW 直呼び) */
+export const openPathShell = (path: string) => invoke<void>("open_path_shell", { path });
+
+/** OSへのドラッグアウト (シェルネイティブ DoDragDrop)。ドロップ完了まで解決しない */
+export const startOsDrag = (paths: string[]) => invoke<void>("start_os_drag", { paths });
+
+export const setDefaultFolderApp = (enable: boolean) =>
+  invoke<boolean>("set_default_folder_app", { enable });
+
+export const isDefaultFolderApp = () => invoke<boolean>("is_default_folder_app");
+
+export const takeStartupDirs = () => invoke<string[]>("take_startup_dirs");
+
 export interface UserThemesResult {
   themes: unknown[];
   customCss: string | null;

@@ -1,5 +1,5 @@
 import { confirm } from "@tauri-apps/plugin-dialog";
-import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { ja } from "../i18n/ja";
 import {
   applyBatchRename as applyBatchRenameCmd,
@@ -10,6 +10,7 @@ import {
   existsConflicts,
   getClipboardFiles,
   moveItems,
+  openPathShell,
   renameItem,
   restoreFromTrash,
   setClipboardFiles,
@@ -227,7 +228,15 @@ export function openBatchRename() {
 
 export function openEntry(paneId: PaneId, entry: FileEntry) {
   if (entry.isDir) useTabsStore.getState().navigate(paneId, entry.path);
-  else void openPath(entry.path);
+  // plugin-opener は一部の関連付け(Office等)で失敗するため ShellExecuteW 直呼びで開く
+  else void openFileDefault(entry.path);
+}
+
+/** 関連付けの既定アプリでファイルを開く。失敗はステータスバーに表示 */
+export function openFileDefault(path: string) {
+  return openPathShell(path).catch((e) =>
+    useFileOpsStore.getState().finishOp("", ja.fileOp.error(String(e))),
+  );
 }
 
 export function openInNewTab(paneId: PaneId, path: string) {

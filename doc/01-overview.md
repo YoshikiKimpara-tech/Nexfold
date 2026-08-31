@@ -21,7 +21,7 @@ Windows標準エクスプローラーの使いにくさを解消するために�
 | 状態管理 | Zustand v5(9ストア、永続化は tauri-plugin-store) |
 | UI | 素のCSS + CSS変数(テーマトークン)、lucide-react、@tanstack/react-virtual、@dnd-kit/core |
 | Rust主要crate | jwalk(並列走査)/ trash / notify(監視)/ sysinfo / fontdb / dashmap / image / windows 0.62(Win32) |
-| Tauriプラグイン | opener / store / dialog / window-state / drag |
+| Tauriプラグイン | single-instance / opener / store / dialog / window-state (OSドラッグアウトは自前のDoDragDrop実装) |
 | ビルド | pnpm + cargo、NSISインストーラ、GitLab CI(セルフホストランナー、タグ駆動) |
 
 - Rust: `rust-toolchain.toml` で 1.98.0 固定
@@ -49,7 +49,7 @@ Windows標準エクスプローラーの使いにくさを解消するために�
 |---|---|
 | [01-overview.md](01-overview.md) | 本書。目的・技術スタック・機能サマリ |
 | [02-architecture.md](02-architecture.md) | プロセスモデル、IPC、非同期パターン、永続化、設計判断 |
-| [03-backend.md](03-backend.md) | Rust側: コマンド31個、イベント、state、エラー、Win32詳細 |
+| [03-backend.md](03-backend.md) | Rust側: コマンド36個、イベント、state、エラー、Win32詳細 |
 | [04-frontend.md](04-frontend.md) | React側: ストア、コンポーネント、DnD、キーマップ、テーマ |
 | [05-features.md](05-features.md) | 全機能の仕様 |
 | [06-build-release.md](06-build-release.md) | ビルド、バージョニング、CI/CD、リリース手順 |

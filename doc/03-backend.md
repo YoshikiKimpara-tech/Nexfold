@@ -11,7 +11,7 @@ src-tauri/src/
 ├── error.rs         # AppError (thiserror + 手動Serialize)
 ├── state.rs         # ScanRegistry / OpRegistry / IconCache
 └── commands/
-    ├── mod.rs           # 14モジュールの宣言
+    ├── mod.rs           # 17モジュールの宣言
     ├── fs_list.rs       # ディレクトリ列挙 + FileEntry 型
     ├── drives.rs        # ドライブ一覧 (sysinfo)
     ├── fs_ops.rs        # コピー/移動/削除/新規フォルダ/リネーム/衝突検出
@@ -24,11 +24,14 @@ src-tauri/src/
     ├── search.rs        # ファイル名検索 (ストリーミング)
     ├── fonts.rs         # システムフォント列挙 (fontdb)
     ├── clipboard.rs     # Win32 クリップボード (CF_HDROP / テキスト)
+    ├── shell_open.rs    # ShellExecuteW 既定verbでファイルを開く
+    ├── drag_out.rs      # OSへのドラッグアウト (シェルIDataObject + DoDragDrop)
+    ├── default_app.rs   # 既定のフォルダーアプリ登録 (レジストリ) + 起動引数の受け渡し
     ├── undo.rs          # ごみ箱復元 + テキストプレビュー
     └── watch.rs         # フォルダ監視 (notify) + WatchRegistry
 ```
 
-## 2. Tauriコマンド一覧 (全31個)
+## 2. Tauriコマンド一覧 (全36個)
 
 すべて戻り値は `Result<T, AppError>`(戻り値なしのキャンセル系を除く)。重い処理は `async` +
 `spawn_blocking`、またはスレッド起動 + イベントemitのストリーミング型。
@@ -83,6 +86,11 @@ src-tauri/src/
 | `run_cleanup(categories)` | temp内を1件ずつ削除(使用中はスキップ)、ごみ箱は SHEmptyRecycleBinW |
 | `scan_junk(dir)` | ジャンク検出(下記ルール)。サイズ降順、最大1000件 |
 | `delete_junk(paths, permanent)` | 物理削除 or ごみ箱 |
+| `open_path_shell(path)` | `ShellExecuteW` の既定verbで開く(エクスプローラーのダブルクリック相当。plugin-openerがOffice等で失敗するため) |
+| `start_os_drag(paths)` | OSへのドラッグアウト。シェルの `IDataObject`(`SHCreateShellItemArrayFromIDLists`→`BHID_DataObject`)+ 自前 `IDropSource` で `DoDragDrop`(COPY/LINKのみ許可)。`IDragSourceHelper` でアイコンのドラッグイメージ付き。メインスレッドで実行しドロップ完了までブロック |
+| `set_default_folder_app(enable)` | `HKCU\Software\Classes\{Directory,Drive}\shell\open\command` を自exeに向ける/削除して解除 |
+| `is_default_folder_app()` | 上記キーが現在のexeを指しているか |
+| `take_startup_dirs()` | 起動引数で渡されたフォルダを一度だけ取り出す(StartupDirs state) |
 | `restore_from_trash(paths)` | `trash::os_limited::list()` から元パス一致を探し `restore_all`(複数候補は削除時刻が最新を採用) |
 | `read_text_preview(path)` | 先頭最大200,000バイトを `from_utf8_lossy` で返す |
 | `start_watch(watch_id, path)` | notify `NonRecursive` 監視。400msデバウンスで `fs:changed` をemit |
@@ -164,11 +172,13 @@ Win32_System_DataExchange, Win32_System_Memory)。
 
 ## 7. プラグインとパーミッション
 
-lib.rs で登録: `opener` / `store` / `dialog` / `window-state` / `drag`。
-tauri本体は `protocol-asset` feature(背景画像用)。
+lib.rs で登録: `single-instance`(最初に登録。2つ目の起動をブロックし、引数のフォルダを
+`app:open-folder` イベントで既存ウィンドウへ渡してフォーカス)/ `opener` / `store` /
+`dialog` / `window-state`。tauri本体は `protocol-asset` feature(背景画像用)。
+OSドラッグアウトは旧 `drag` プラグインを廃止し `drag_out.rs` の自前実装(ブラウザ対応のため)。
 
 `capabilities/default.json`(mainウィンドウのみ):
-- `core:default`, `store:default`, `dialog:default`, `window-state:default`, `drag:default`
+- `core:default`, `store:default`, `dialog:default`, `window-state:default`
 - `opener:default` + `opener:allow-open-path` **scope `{"path": "**"}`**(お気に入りファイルを既定アプリで開くために全パス許可が必要)
 - `opener:allow-reveal-item-in-dir`
 

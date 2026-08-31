@@ -30,7 +30,23 @@
       "Bash(git add *)",
       "Bash(git commit -m 'feat: UI/UX改善一式 \\(v1.1.0向け\\) *)",
       "Bash(git commit -m 'release: v1.1.0 *)",
-      "Bash(git commit -m 'chore: ローカル許可リストの更新 *)"
+      "Bash(git commit -m 'chore: ローカル許可リストの更新 *)",
+      "Bash(git push *)",
+      "PowerShell(Get-Process *)",
+      "Bash(git commit -m 'feat: 行末パスコピーボタン + お気に入り並び替えの直後挿入対応 *)",
+      "Bash(git commit -m 'feat: 表示中フォルダをその場でお気に入り登録できる導線を追加 *)",
+      "Bash(sed -i 's/\"version\": \"1.1.0\"/\"version\": \"1.1.1\"/' src-tauri/tauri.conf.json package.json)",
+      "Bash(sed -i '3s/version = \"1.1.0\"/version = \"1.1.1\"/' src-tauri/Cargo.toml)",
+      "Bash(sed -i '/^name = \"tauri-app\"$/{n;s/version = \"1.1.0\"/version = \"1.1.1\"/}' src-tauri/Cargo.lock)",
+      "Bash(git commit -m 'release: v1.1.1 \\(行末パスコピー / お気に入り並び替え修正 / その場ピン留め\\) *)",
+      "Bash(git tag *)",
+      "Bash(git commit -m 'feat: サイドバーの幅をドラッグでリサイズ可能に *)",
+      "Bash(sed -i 's/\"version\": \"1.1.1\"/\"version\": \"1.1.2\"/' src-tauri/tauri.conf.json package.json)",
+      "Bash(sed -i '3s/version = \"1.1.1\"/version = \"1.1.2\"/' src-tauri/Cargo.toml)",
+      "Bash(sed -i '/^name = \"tauri-app\"$/{n;s/version = \"1.1.1\"/version = \"1.1.2\"/}' src-tauri/Cargo.lock)",
+      "Bash(git commit -m 'release: v1.1.2 \\(サイドバー幅リサイズ\\) *)",
+      "Bash(curl -s -m 3 http://127.0.0.1:9222/json/version)",
+      "PowerShell(Add-Type -AssemblyName System.Windows.Forms; $p = [System.Windows.Forms.Cursor]::Position; [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point\\(\\($p.X + 5\\), $p.Y\\); Start-Sleep -Milliseconds 200; [System.Windows.Forms.Cursor]::Position = $p; \"moved\")"
     ]
   }
 }

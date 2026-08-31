@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { openPath } from "@tauri-apps/plugin-opener";
+import { openFileDefault } from "../../actions/fileActions";
 import clsx from "clsx";
 import { Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -89,7 +89,7 @@ export function SearchResultsOverlay() {
       tabs.openTab(tabs.activePaneId, entry.path);
       useSearchStore.getState().close();
     } else {
-      void openPath(entry.path);
+      void openFileDefault(entry.path);
     }
   };
 

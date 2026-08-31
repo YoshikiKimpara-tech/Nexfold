@@ -2,7 +2,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { openPath } from "@tauri-apps/plugin-opener";
 import { useEffect, useState } from "react";
 import { ja } from "../../i18n/ja";
-import { listFonts } from "../../ipc/commands";
+import { isDefaultFolderApp, listFonts, setDefaultFolderApp } from "../../ipc/commands";
 import { DEFAULT_KEYMAP } from "../../keymap";
 import { useDirectoryStore } from "../../stores/directoryStore";
 import { useSettingsStore, type Settings } from "../../stores/settingsStore";
@@ -44,6 +44,11 @@ export function SettingsDialog() {
   const settings = useSettingsStore();
   const isOpen = dialog?.kind === "settings";
   const [fonts, setFonts] = useState<string[]>(fontCache ?? []);
+  const [defaultApp, setDefaultApp] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) void isDefaultFolderApp().then(setDefaultApp).catch(() => {});
+  }, [isOpen]);
 
   // 背景関連の設定を更新し、まとめて画面へ反映する
   const updateBackground = (patch: Partial<Settings>) => {
@@ -271,6 +276,40 @@ export function SettingsDialog() {
             </div>
           </>
         )}
+
+        <div className="settings-row">
+          <span>{ja.settings.hiddenFiles}</span>
+          <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <input
+              type="checkbox"
+              checked={settings.showHiddenFiles}
+              onChange={(e) => {
+                settings.update({ showHiddenFiles: e.target.checked });
+                reloadAllViews();
+              }}
+            />
+            {ja.settings.hiddenFilesLabel}
+          </label>
+        </div>
+
+        <div className="settings-row">
+          <span>
+            {ja.settings.defaultApp}
+            <div className="settings-hint">{ja.settings.defaultAppHint}</div>
+          </span>
+          <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <input
+              type="checkbox"
+              checked={defaultApp}
+              onChange={(e) =>
+                void setDefaultFolderApp(e.target.checked)
+                  .then(setDefaultApp)
+                  .catch(() => setDefaultApp(defaultApp))
+              }
+            />
+            {ja.settings.defaultAppLabel}
+          </label>
+        </div>
 
         <div className="settings-row">
           <span>{ja.settings.folderSize}</span>

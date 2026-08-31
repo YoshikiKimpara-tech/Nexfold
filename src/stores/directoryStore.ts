@@ -14,6 +14,13 @@ export interface FolderSize {
   done: boolean;
 }
 
+/** 隠し表示ONでも、設定が許さない限り隠し「ファイル」は出さない (隠しフォルダのみ) */
+function filterHiddenFiles(entries: FileEntry[]): FileEntry[] {
+  const s = useSettingsStore.getState();
+  if (!s.showHidden || s.showHiddenFiles) return entries;
+  return entries.filter((e) => e.isDir || !e.isHidden);
+}
+
 export interface DirView {
   path: string;
   entries: FileEntry[];
@@ -87,7 +94,9 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
     }));
 
     try {
-      const entries = await listDir(path, useSettingsStore.getState().showHidden);
+      const entries = filterHiddenFiles(
+        await listDir(path, useSettingsStore.getState().showHidden),
+      );
       const view = get().views[tabId];
       if (!view || view.path !== path) return; // その間に別パスへ移動済み
 
@@ -191,7 +200,9 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
     const view = get().views[tabId];
     if (!view || view.loading) return;
     try {
-      const entries = await listDir(view.path, useSettingsStore.getState().showHidden);
+      const entries = filterHiddenFiles(
+        await listDir(view.path, useSettingsStore.getState().showHidden),
+      );
       set((s) => {
         const v = s.views[tabId];
         if (!v || v.path !== view.path) return s;

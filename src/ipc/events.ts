@@ -37,3 +37,7 @@ export const onSearchDone = (cb: (p: SearchDonePayload) => void): Promise<Unlist
 
 export const onFsChanged = (cb: (watchId: string) => void): Promise<UnlistenFn> =>
   listen<{ watchId: string }>("fs:changed", (e) => cb(e.payload.watchId));
+
+/** 2つ目のインスタンスがフォルダ引数付きで起動されたとき (既定のフォルダーアプリ機能) */
+export const onOpenFolder = (cb: (dirs: string[]) => void): Promise<UnlistenFn> =>
+  listen<string[]>("app:open-folder", (e) => cb(e.payload));

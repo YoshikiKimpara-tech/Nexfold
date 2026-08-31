@@ -17,9 +17,9 @@ import { getEventCoordinates } from "@dnd-kit/utilities";
 import { ArrowUpDown, Copy, ExternalLink, FolderOpen, MoveRight, Pin } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { confirm } from "@tauri-apps/plugin-dialog";
-import { transferItems } from "../actions/fileActions";
+import { openFileDefault, transferItems } from "../actions/fileActions";
 import { ja } from "../i18n/ja";
-import { getFileIcon } from "../ipc/commands";
+import { startOsDrag } from "../ipc/commands";
 import { useDirectoryStore } from "../stores/directoryStore";
 import { useFavoritesStore } from "../stores/favoritesStore";
 import { useFileOpsStore } from "../stores/fileOpsStore";
@@ -85,9 +85,6 @@ const collisionDetection: CollisionDetection = (args) => {
   return specific.length ? specific : pool;
 };
 
-const FALLBACK_DRAG_ICON =
-  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
-
 export function DndProvider({ children }: { children: ReactNode }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -95,7 +92,6 @@ export function DndProvider({ children }: { children: ReactNode }) {
   const drag = useUiStore((s) => s.drag);
   const dropMode = useUiStore((s) => s.dropMode);
   const overType = useUiStore((s) => s.dragOverType);
-  const osIconRef = useRef("");
   const promotedRef = useRef(false);
 
   // ドラッグ中のみ Ctrl キーを監視して移動/コピーを切り替える。
@@ -122,8 +118,8 @@ export function DndProvider({ children }: { children: ReactNode }) {
         ui.setDragOverType(null);
         void (async () => {
           try {
-            const { startDrag } = await import("@crabnebula/tauri-plugin-drag");
-            await startDrag({ item: paths, icon: osIconRef.current || FALLBACK_DRAG_ICON });
+            // シェルネイティブの DoDragDrop (Explorer/Teams/ブラウザ等へドロップ可能)
+            await startOsDrag(paths);
           } catch {
             // OSドラッグ不可でも内部状態は既にクリア済み
           }
@@ -172,18 +168,7 @@ export function DndProvider({ children }: { children: ReactNode }) {
         if (view) dir.setSelection(data.tabId, new Set([data.path]));
       }
       ui.setDrag({ kind: "file", paths, sourceTabId: data.tabId });
-      // ウィンドウ外へのOSドラッグ昇格に備えてアイコンを先読み
       promotedRef.current = false;
-      osIconRef.current = "";
-      const srcView = useDirectoryStore.getState().views[data.tabId];
-      const first = srcView?.entries.find((en) => en.path === paths[0]);
-      if (first) {
-        void getFileIcon(first.path, first.ext, first.isDir)
-          .then((u) => {
-            if (u.startsWith("data:image/png;base64,")) osIconRef.current = u;
-          })
-          .catch(() => {});
-      }
     }
     ui.setDropMode("copy");
   };
@@ -271,7 +256,7 @@ export function DndProvider({ children }: { children: ReactNode }) {
       }
       if (current.favoriteIsDir === false) {
         // ファイルのお気に入りはどこに落としても直接開く
-        import("@tauri-apps/plugin-opener").then((m) => void m.openPath(path));
+        void openFileDefault(path);
         return;
       }
       if (over.type === "list" && over.paneId) {
