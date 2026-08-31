@@ -88,7 +88,7 @@ src-tauri/src/
 | `delete_junk(paths, permanent)` | 物理削除 or ごみ箱 |
 | `open_path_shell(path)` | `ShellExecuteW` の既定verbで開く(エクスプローラーのダブルクリック相当。plugin-openerがOffice等で失敗するため) |
 | `start_os_drag(paths)` | OSへのドラッグアウト。シェルの `IDataObject`(`SHCreateShellItemArrayFromIDLists`→`BHID_DataObject`)+ 自前 `IDropSource` で `DoDragDrop`(COPY/LINKのみ許可)。`IDragSourceHelper` でアイコンのドラッグイメージ付き。メインスレッドで実行しドロップ完了までブロック |
-| `set_default_folder_app(enable)` | `HKCU\Software\Classes\{Directory,Drive}\shell\open\command` を自exeに向ける/削除して解除 |
+| `set_default_folder_app(enable)` | `HKCU\Software\Classes\{Folder,Directory,Drive}\shell\open\command` を自exeに向ける(HKLM側 DelegateExecute はマージビューで透けるため空文字で打ち消し)/削除して解除 |
 | `is_default_folder_app()` | 上記キーが現在のexeを指しているか |
 | `take_startup_dirs()` | 起動引数で渡されたフォルダを一度だけ取り出す(StartupDirs state) |
 | `restore_from_trash(paths)` | `trash::os_limited::list()` から元パス一致を探し `restore_all`(複数候補は削除時刻が最新を採用) |

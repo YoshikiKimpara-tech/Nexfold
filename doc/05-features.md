@@ -158,8 +158,8 @@ v1.0.1 時点で実装済みの全機能。
 - **隠し項目の表示は2段階**: ツールバーの目アイコンで隠し「フォルダ」を表示、
   設定 `showHiddenFiles` をONにすると隠し「ファイル」も表示(既定オフ。フロント側でフィルタ)
 - **既定のフォルダーアプリ**(設定): 他アプリの「エクスプローラーで開く」や
-  フォルダのダブルクリックを本アプリで開く。`HKCU\...\{Directory,Drive}\shell\open\command` への
-  ユーザー単位の登録で、解除すればExplorerに戻る。多重起動は single-instance プラグインが
+  フォルダのダブルクリックを本アプリで開く。`HKCU\...\{Folder,Directory,Drive}\shell\open\command` への
+  ユーザー単位の登録(+`DelegateExecute` 空文字打ち消し)で、解除すればExplorerに戻る。多重起動は single-instance プラグインが
   既存ウィンドウへフォーカス+新しいタブで開く(explorer.exe を直接起動するアプリは対象外)
 - **ファイルのオープンは ShellExecuteW の既定verb**(エクスプローラーのダブルクリック相当)。
   plugin-opener 経由で一部の関連付け(Office等)が開けない問題への対策。失敗時はステータスバーに表示
