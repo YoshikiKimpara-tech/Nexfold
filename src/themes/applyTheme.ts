@@ -105,11 +105,16 @@ let bgImgSize: { w: number; h: number } | null = null;
 let bgObserver: ResizeObserver | null = null;
 let bgObserveRetry = 0;
 
-/** スライダー50=中央、0/100で端揃えを超えてペイン半分ぶんまで動かせる。大きいほど右/下へ */
+/** スライダー→ピクセルオフセット。大きいほど画像が右/下へ動く。
+ *  25〜75 は「端揃え〜反対の端揃え」の範囲に固定(25=上/左端側、50=中央、75=下/右端側)なので
+ *  ペインのリサイズで余白が勝手に出ない。25未満/75超のときだけ端を超えて余白を作れる */
 function bgAxisOffset(container: number, image: number, p: number): number {
   const free = container - image;
-  const travelHalf = (Math.abs(free) + container) / 2;
-  return free / 2 + ((p - 50) / 50) * travelHalf;
+  const lo = Math.min(0, free);
+  const hi = Math.max(0, free);
+  if (p < 25) return lo - ((25 - p) / 25) * (container / 2);
+  if (p > 75) return hi + ((p - 75) / 25) * (container / 2);
+  return lo + ((p - 25) / 50) * (hi - lo);
 }
 
 function recomputeBgPosition() {
