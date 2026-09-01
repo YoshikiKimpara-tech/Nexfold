@@ -6,7 +6,10 @@ setlocal
 
 set "EXE=%~1"
 if not defined EXE set "EXE=%LOCALAPPDATA%\CustomExplorer\CustomExplorer.exe"
+rem Installs up to v1.2.4 used tauri-app.exe as the binary name.
+if not exist "%EXE%" set "EXE=%LOCALAPPDATA%\CustomExplorer\tauri-app.exe"
 if not exist "%EXE%" set "EXE=%ProgramFiles%\CustomExplorer\CustomExplorer.exe"
+if not exist "%EXE%" set "EXE=%ProgramFiles%\CustomExplorer\tauri-app.exe"
 if not exist "%EXE%" (
   echo [ERROR] CustomExplorer.exe not found.
   echo Usage: %~nx0 "C:\path\to\CustomExplorer.exe"
