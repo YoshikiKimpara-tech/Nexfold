@@ -100,7 +100,9 @@
       "Bash(xargs grep -l \"RegisterDragDrop\\\\|AllowExternalDrop\")",
       "PowerShell(Stop-Process *)",
       "Bash(git commit -m 'fix: Outlookメールのドロップ対応を完成 + ドラッグアウトをメインスレッド実行に戻す *)",
-      "Bash(git commit -m 'feat: ファイル操作/表示の改善5点 *)"
+      "Bash(git commit -m 'feat: ファイル操作/表示の改善5点 *)",
+      "Bash(git commit -m 'feat: お気に入りメニューの整理と削除確認 *)",
+      "Bash(git commit -m 'fix: Sidebar.tsx に混入していた NUL 文字を除去 *)"
     ]
   }
 }
