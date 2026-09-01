@@ -30,6 +30,7 @@ export const ja = {
     deleteGroup: "グループを削除",
     noFavorites: "右クリックまたはここへのドラッグでフォルダをピン留めできます",
     fileOpenHint: "(ダブルクリックで開く)",
+    confirmUnpin: (name: string) => `「${name}」をお気に入りから外しますか?`,
     removableDrive: "リムーバブル",
     freeOf: (free: string, total: string) => `空き ${free} / ${total}`,
   },
