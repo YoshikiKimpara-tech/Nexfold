@@ -193,6 +193,13 @@ input:focus {
   background: var(--color-bg-hover);
 }
 
+/* グループを「お気に入り」タイトルへドロップ = 先頭へ移動 (下辺の線で示す) */
+.sidebar-section-title.as-button.reorder-target,
+.sidebar-section-title.as-button.reorder-target-after {
+  box-shadow: inset 0 -2px 0 var(--color-accent);
+  background: var(--color-bg-hover);
+}
+
 .sidebar-empty.drop-target {
   background: var(--color-drop-target);
   outline: 1px solid var(--color-accent);
@@ -649,6 +656,11 @@ input:focus {
   opacity: 0.55;
 }
 
+/* 切り取り中 (Ctrl+X) の項目は Explorer 同様に薄く表示 */
+.file-row.cut-pending {
+  opacity: 0.45;
+}
+
 .file-row .col {
   padding: 0 8px;
   overflow: hidden;
@@ -661,8 +673,8 @@ input:focus {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 1;
-  min-width: 120px;
+  /* 幅はペイン別設定 (columnWidths) をインラインで指定。最小幅はJS側で担保 */
+  min-width: 0;
 }
 
 .file-row .col-name img,

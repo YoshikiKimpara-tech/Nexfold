@@ -42,13 +42,19 @@ function reloadSourceDirs(paths: string[]) {
 /** 衝突確認込みでコピー/移動を実行する。DnDとペーストの共通処理 */
 export async function transferItems(sources: string[], destDir: string, mode: "copy" | "move") {
   if (sources.length === 0) return;
-  const conflicts = await existsConflicts(sources, destDir);
+  const norm = (p: string) => p.replace(/[\\/]+$/, "").toLowerCase();
+  // 同一フォルダへのコピーは Explorer 同様「xxx - コピー」名で複製する
+  const duplicateInPlace =
+    mode === "copy" && sources.every((s) => norm(parentOf(s)) === norm(destDir));
   let overwrite = false;
-  if (conflicts.length > 0) {
-    overwrite = await confirm(
-      `${ja.dialogs.conflictBody(conflicts)}\n${ja.dialogs.overwrite}しますか?(いいえ = ${ja.dialogs.skip})`,
-      { title: ja.dialogs.conflictTitle },
-    );
+  if (!duplicateInPlace) {
+    const conflicts = await existsConflicts(sources, destDir);
+    if (conflicts.length > 0) {
+      overwrite = await confirm(
+        `${ja.dialogs.conflictBody(conflicts)}\n${ja.dialogs.overwrite}しますか?(いいえ = ${ja.dialogs.skip})`,
+        { title: ja.dialogs.conflictTitle },
+      );
+    }
   }
   const opId = crypto.randomUUID();
   try {
@@ -61,12 +67,15 @@ export async function transferItems(sources: string[], destDir: string, mode: "c
         desc: ja.undo.moveDesc(sources.length),
       });
     } else {
-      await copyItems(opId, sources, destDir, overwrite);
-      useUndoStore.getState().push({
-        kind: "copy",
-        createdPaths: sources.map((s) => `${destDir}\\${basename(s)}`),
-        desc: ja.undo.copyDesc(sources.length),
-      });
+      // 実際に作成されたパス (複製時は「- コピー」名) をUndoに積む
+      const created = await copyItems(opId, sources, destDir, overwrite, duplicateInPlace);
+      if (created.length > 0) {
+        useUndoStore.getState().push({
+          kind: "copy",
+          createdPaths: created,
+          desc: ja.undo.copyDesc(created.length),
+        });
+      }
     }
   } finally {
     useDirectoryStore.getState().reloadByPath(destDir);
@@ -163,7 +172,9 @@ export async function deleteSelection() {
   const { view } = activeContext();
   if (!view || view.selection.size === 0) return;
   const paths = [...view.selection];
-  const ok = await confirm(ja.dialogs.confirmDelete(paths.length), {
+  // ネットワーク上 (UNC) の項目はごみ箱を経由できず完全削除になる
+  const hasNetwork = paths.some((p) => p.startsWith("\\\\"));
+  const ok = await confirm(ja.dialogs.confirmDelete(paths.length, hasNetwork), {
     title: ja.dialogs.confirmDeleteTitle,
   });
   if (!ok) return;

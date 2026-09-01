@@ -126,6 +126,31 @@ fn copy_recursive(src: &Path, dst: &Path, ctx: &mut OpCtx) -> Result<(), AppErro
     Ok(())
 }
 
+/// 「xxx - コピー」「xxx - コピー (2)」形式で衝突しない複製先を作る (Explorer風)
+fn unique_copy_dest(dst: &Path) -> PathBuf {
+    let parent = dst.parent().map(Path::to_path_buf).unwrap_or_default();
+    let file_name = dst
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    // フォルダは拡張子分割しない
+    let (stem, ext) = if dst.is_dir() {
+        (file_name.clone(), String::new())
+    } else {
+        match file_name.rfind('.') {
+            Some(p) if p > 0 => (file_name[..p].to_string(), file_name[p..].to_string()),
+            _ => (file_name.clone(), String::new()),
+        }
+    };
+    let mut cand = parent.join(format!("{} - コピー{}", stem, ext));
+    let mut n = 2;
+    while cand.exists() {
+        cand = parent.join(format!("{} - コピー ({}){}", stem, n, ext));
+        n += 1;
+    }
+    cand
+}
+
 fn dest_path_for(src: &str, dest_dir: &str) -> Result<(PathBuf, PathBuf), AppError> {
     let src_path = PathBuf::from(src);
     let name = src_path
@@ -143,11 +168,12 @@ fn run_op(
     dest_dir: String,
     overwrite: bool,
     is_move: bool,
-) -> Result<(), AppError> {
+    rename_on_conflict: bool,
+) -> Result<Vec<String>, AppError> {
     let cancel = Arc::new(AtomicBool::new(false));
     app.state::<OpRegistry>().0.insert(op_id.clone(), cancel.clone());
 
-    let result: Result<(), AppError> = (|| {
+    let result: Result<Vec<String>, AppError> = (|| {
         let mut ctx = OpCtx {
             app: app.clone(),
             op_id: op_id.clone(),
@@ -161,17 +187,23 @@ fn run_op(
         };
 
         // 移動はまず同一ボリューム内の rename(瞬時)を試し、残りだけコピー対象にする
+        let mut created: Vec<String> = Vec::new();
         let mut to_copy: Vec<(PathBuf, PathBuf)> = Vec::new();
         for src in &sources {
-            let (src_path, dst) = dest_path_for(src, &dest_dir)?;
+            let (src_path, mut dst) = dest_path_for(src, &dest_dir)?;
             if src_path == dst {
-                continue; // 同じ場所への操作は no-op
-            }
-            if dst.exists() {
-                if !overwrite {
-                    continue; // 衝突スキップ(事前に exists_conflicts で確認済みの想定)
+                // 同じ場所: コピーで複製指定なら「- コピー」名で複製、それ以外は no-op
+                if rename_on_conflict && !is_move {
+                    dst = unique_copy_dest(&dst);
+                } else {
+                    continue;
                 }
-                if dst.is_dir() {
+            } else if dst.exists() {
+                if rename_on_conflict && !is_move {
+                    dst = unique_copy_dest(&dst);
+                } else if !overwrite {
+                    continue; // 衝突スキップ(事前に exists_conflicts で確認済みの想定)
+                } else if dst.is_dir() {
                     std::fs::remove_dir_all(&dst)?;
                 } else {
                     std::fs::remove_file(&dst)?;
@@ -179,6 +211,7 @@ fn run_op(
             }
             if is_move {
                 if std::fs::rename(&src_path, &dst).is_ok() {
+                    created.push(dst.to_string_lossy().into_owned());
                     continue;
                 }
             }
@@ -199,9 +232,10 @@ fn run_op(
                     std::fs::remove_file(src)?;
                 }
             }
+            created.push(dst.to_string_lossy().into_owned());
         }
         ctx.emit_progress(true);
-        Ok(())
+        Ok(created)
     })();
 
     app.state::<OpRegistry>().0.remove(&op_id);
@@ -218,7 +252,7 @@ fn run_op(
             canceled,
         },
     );
-    if canceled { Ok(()) } else { result }
+    if canceled { Ok(Vec::new()) } else { result }
 }
 
 #[tauri::command]
@@ -228,9 +262,10 @@ pub async fn copy_items(
     sources: Vec<String>,
     dest_dir: String,
     overwrite: bool,
-) -> Result<(), AppError> {
+    rename_on_conflict: bool,
+) -> Result<Vec<String>, AppError> {
     tauri::async_runtime::spawn_blocking(move || {
-        run_op(app, op_id, sources, dest_dir, overwrite, false)
+        run_op(app, op_id, sources, dest_dir, overwrite, false, rename_on_conflict)
     })
     .await
     .map_err(|e| AppError::msg(e.to_string()))?
@@ -243,9 +278,9 @@ pub async fn move_items(
     sources: Vec<String>,
     dest_dir: String,
     overwrite: bool,
-) -> Result<(), AppError> {
+) -> Result<Vec<String>, AppError> {
     tauri::async_runtime::spawn_blocking(move || {
-        run_op(app, op_id, sources, dest_dir, overwrite, true)
+        run_op(app, op_id, sources, dest_dir, overwrite, true, false)
     })
     .await
     .map_err(|e| AppError::msg(e.to_string()))?
@@ -260,9 +295,32 @@ pub fn cancel_file_op(state: State<'_, OpRegistry>, op_id: String) {
 
 #[tauri::command]
 pub async fn delete_to_trash(paths: Vec<String>) -> Result<(), AppError> {
-    tauri::async_runtime::spawn_blocking(move || Ok(trash::delete_all(&paths)?))
-        .await
-        .map_err(|e| AppError::msg(e.to_string()))?
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut errors: Vec<String> = Vec::new();
+        for p in &paths {
+            if trash::delete(p).is_ok() {
+                continue;
+            }
+            // ネットワーク共有 (UNC / ネットワークドライブ) などごみ箱に入れられない
+            // 場所は Explorer と同様に完全削除へフォールバックする
+            let path = Path::new(p);
+            let fallback = if path.is_dir() {
+                std::fs::remove_dir_all(path)
+            } else {
+                std::fs::remove_file(path)
+            };
+            if let Err(e) = fallback {
+                errors.push(format!("{}: {}", p, e));
+            }
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(AppError::msg(errors.join("\n")))
+        }
+    })
+    .await
+    .map_err(|e| AppError::msg(e.to_string()))?
 }
 
 #[tauri::command]

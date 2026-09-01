@@ -7,17 +7,24 @@ import { FileRowIcon } from "./FileRowIcon";
 import { setClipboardText, startOsDrag } from "../../ipc/commands";
 import { useDirectoryStore, type FolderSize } from "../../stores/directoryStore";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
-import type { ColumnSetting } from "../../stores/settingsStore";
+import type { ColumnKey } from "../../stores/settingsStore";
 import { useUiStore } from "../../stores/uiStore";
 import type { FileEntry } from "../../types/fs";
 import { formatBytes, formatDate } from "../../utils/format";
+
+export interface RowColumn {
+  key: ColumnKey;
+  width: number;
+}
 
 interface Props {
   entry: FileEntry;
   tabId: string;
   index: number;
   selected: boolean;
-  columns: ColumnSetting[];
+  columns: RowColumn[];
+  /** 名前列の幅 (ペイン別設定) */
+  nameWidth: number;
   folderSize: FolderSize | undefined;
   top: number;
   /** 検索結果表示時: 親フォルダパスを併記 */
@@ -29,7 +36,7 @@ interface Props {
 
 function columnValue(
   entry: FileEntry,
-  key: ColumnSetting["key"],
+  key: ColumnKey,
   folderSize: FolderSize | undefined,
 ): string {
   switch (key) {
@@ -51,6 +58,7 @@ export const FileRow = memo(function FileRow({
   index,
   selected,
   columns,
+  nameWidth,
   folderSize,
   top,
   showParent,
@@ -69,6 +77,10 @@ export const FileRow = memo(function FileRow({
   });
   const osDropTarget = useUiStore((s) => entry.isDir && s.osDropDir === entry.path);
   const isDragSource = useUiStore((s) => s.drag?.paths.includes(entry.path) ?? false);
+  // 切り取り中の項目は Explorer 同様に薄く表示する
+  const cutPending = useFileOpsStore(
+    (s) => s.clipboard?.mode === "cut" && s.clipboard.paths.includes(entry.path),
+  );
   const [copied, setCopied] = useState(false);
 
   const copyPath = () => {
@@ -107,6 +119,7 @@ export const FileRow = memo(function FileRow({
       className={clsx("file-row", {
         selected,
         "hidden-file": entry.isHidden,
+        "cut-pending": cutPending,
         "drop-target": (drop.isOver && !isDragSource) || osDropTarget,
         "drag-source": isDragSource,
       })}
@@ -117,7 +130,11 @@ export const FileRow = memo(function FileRow({
       data-path={entry.path}
       data-is-dir={entry.isDir ? "1" : undefined}
     >
-      <div className="col col-name" title={showParent ? entry.path : entry.name}>
+      <div
+        className="col col-name"
+        style={{ width: nameWidth, flex: "0 0 auto" }}
+        title={showParent ? entry.path : entry.name}
+      >
         <FileRowIcon entry={entry} />
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", flexShrink: 0 }}>
           {entry.name}
@@ -128,17 +145,16 @@ export const FileRow = memo(function FileRow({
           </span>
         )}
       </div>
-      {columns
-        .filter((c) => c.visible)
-        .map((c) => (
-          <div
-            key={c.key}
-            className={clsx("col", { num: c.key === "size" })}
-            style={{ width: c.width }}
-          >
-            {columnValue(entry, c.key, folderSize)}
-          </div>
-        ))}
+      {columns.map((c) => (
+        <div
+          key={c.key}
+          className={clsx("col", { num: c.key === "size" })}
+          style={{ width: c.width }}
+        >
+          {columnValue(entry, c.key, folderSize)}
+        </div>
+      ))}
+      <div style={{ flex: 1 }} />
       <button
         className="row-copy"
         title={ja.toolbar.copyPath}

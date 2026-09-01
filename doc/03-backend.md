@@ -50,10 +50,10 @@ src-tauri/src/
 
 | コマンド | 引数 | 説明 |
 |---|---|---|
-| `copy_items` | `op_id, sources, dest_dir, overwrite` | 1MBチャンクの再帰コピー。100ms間隔で `file-op:progress` をemit |
+| `copy_items` | `op_id, sources, dest_dir, overwrite, rename_on_conflict` | 1MBチャンクの再帰コピー。100ms間隔で `file-op:progress` をemit。`rename_on_conflict` で「xxx - コピー」名の複製。戻り値は実際に作成されたパス一覧(Undo用) |
 | `move_items` | 同上 | まず `fs::rename`(同一ボリューム)を試行、失敗分のみコピー→削除 |
 | `cancel_file_op` | `op_id` | OpRegistryのキャンセルフラグを立てる |
-| `delete_to_trash` | `paths` | `trash::delete_all` |
+| `delete_to_trash` | `paths` | 1件ずつ `trash::delete`。失敗時(ネットワーク共有等)は完全削除にフォールバック |
 | `apply_batch_rename` | `pairs: Vec<RenamePair>` | 二段階リネーム: 全件を `{uuid}.renaming.tmp` に退避→最終名へ。A↔Bスワップ対応。失敗時ロールバック |
 
 ### フォルダサイズ / 検索(ScanRegistry共用)

@@ -165,7 +165,8 @@ HTML5 DnD は Tauri の dragDrop 機構と競合するため、アプリ内DnD�
 | `sidebarWidth` | `210` | サイドバー幅 (px、140〜480。右端ドラッグで変更、ダブルクリックでリセット) |
 | `showHidden` | `false` | 隠し項目表示(変更時に全ビュー再読込) |
 | `showHiddenFiles` | `false` | 隠し表示ON時に隠し「ファイル」も出す(オフなら隠しフォルダのみ) |
-| `columns` | size/ext/modified 各visible | 列の表示可否と幅(ヘッダドラッグで変更、最小50px) |
+| `columns` | size/ext/modified 各visible | 列の表示可否(幅は columnWidths へ移行) |
+| `columnWidths` | name:280 他 | 列幅。**ペイン別(left/right)+名前列も対象**。ヘッダドラッグで変更(名前min100/他min50) |
 | `keymapOverrides` | `{}` | actionId→chord の上書き(UIは将来) |
 | `hiddenMenuItems` | `["クイック アクセスにピン留め"]` | ネイティブメニューから隠す項目(部分一致) |
 | `fontFamily` / `fontSize` | `""` / `13` | UIフォント(空=既定)/ 10〜24px |

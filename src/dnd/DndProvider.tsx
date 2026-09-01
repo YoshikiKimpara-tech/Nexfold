@@ -30,6 +30,7 @@ import { useUiStore } from "../stores/uiStore";
 export type DragData =
   | { kind: "file"; path: string; tabId: string }
   | { kind: "favorite"; path: string; isDir: boolean; fromFavorites?: boolean }
+  | { kind: "favGroup"; group: string }
   | { kind: "tab"; tabId: string; paneId: PaneId; label: string };
 
 export interface DropData {
@@ -150,6 +151,8 @@ export function DndProvider({ children }: { children: ReactNode }) {
         tabPaneId: data.paneId,
         label: data.label,
       });
+    } else if (data.kind === "favGroup") {
+      ui.setDrag({ kind: "favGroup", paths: [], groupName: data.group });
     } else if (data.kind === "favorite") {
       ui.setDrag({
         kind: "favorite",
@@ -175,9 +178,15 @@ export function DndProvider({ children }: { children: ReactNode }) {
 
   const onDragMove = (e: DragMoveEvent) => {
     const ui = useUiStore.getState();
-    if (ui.drag?.kind !== "favorite" || !ui.drag.favoriteReorderable) return;
     const over = e.over?.data.current as DropData | undefined;
-    const after = over?.type === "fav" && !!over.favPath && pointerInLowerHalf(e);
+    let after = false;
+    if (ui.drag?.kind === "favorite" && ui.drag.favoriteReorderable) {
+      after = over?.type === "fav" && !!over.favPath && pointerInLowerHalf(e);
+    } else if (ui.drag?.kind === "favGroup") {
+      after = over?.type === "group" && !!over.group && pointerInLowerHalf(e);
+    } else {
+      return;
+    }
     if (after !== ui.dragOverAfter) ui.setDragOverAfter(after);
   };
 
@@ -241,6 +250,16 @@ export function DndProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    // グループヘッダーのドラッグ = グループの並び替え
+    if (current.kind === "favGroup") {
+      if (current.groupName && over.type === "group") {
+        useFavoritesStore
+          .getState()
+          .reorderGroup(current.groupName, over.group ?? null, pointerInLowerHalf(e));
+      }
+      return;
+    }
+
     // お気に入りのドラッグ = そのフォルダをドロップ先ペイン/タブに表示
     if (current.kind === "favorite") {
       const path = current.paths[0];
@@ -299,8 +318,8 @@ export function DndProvider({ children }: { children: ReactNode }) {
     // 自分自身(またはその配下)へのドロップは禁止
     if (current.paths.some((p) => destDir === p || destDir.startsWith(p + "\\"))) return;
     const mode = ui.dropMode;
-    // 同じフォルダへのドロップは no-op(コピーでも自分自身への上書きになるだけなので弾く)
-    if (current.paths.every((p) => parentDir(p) === destDir)) return;
+    // 同じフォルダへの移動は no-op (コピーは「- コピー」名での複製として通す)
+    if (mode === "move" && current.paths.every((p) => parentDir(p) === destDir)) return;
     const paths = current.paths;
     void (async () => {
       if (useSettingsStore.getState().confirmDrop) {
@@ -330,6 +349,14 @@ export function DndProvider({ children }: { children: ReactNode }) {
               : overType === "split-row"
                 ? ` を${ja.dnd.splitRight}`
                 : ""}
+        </>
+      );
+    }
+    if (drag.kind === "favGroup") {
+      return (
+        <>
+          <ArrowUpDown size={13} />
+          {ja.dnd.reorder}
         </>
       );
     }

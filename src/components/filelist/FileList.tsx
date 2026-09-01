@@ -35,6 +35,12 @@ export function FileList({ paneId, tabId }: Props) {
   const setSelection = useDirectoryStore((s) => s.setSelection);
   const setActivePane = useTabsStore((s) => s.setActivePane);
   const columns = useSettingsStore((s) => s.columns);
+  // 列幅はペイン別 (デュアルペインで左右が連動しない)
+  const widths = useSettingsStore((s) => s.columnWidths[paneId]);
+  const rowColumns = useMemo(
+    () => columns.filter((c) => c.visible).map((c) => ({ key: c.key, width: widths[c.key] })),
+    [columns, widths],
+  );
   const osDropTarget = useUiStore((s) => view != null && s.osDropDir === view.path);
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -204,7 +210,7 @@ export function FileList({ paneId, tabId }: Props) {
 
   return (
     <div className="file-list">
-      <ColumnHeader tabId={tabId} />
+      <ColumnHeader paneId={paneId} tabId={tabId} />
       <div
         className={clsx("file-list-body", {
           "drop-target-bg": drop.isOver || osDropTarget,
@@ -238,7 +244,8 @@ export function FileList({ paneId, tabId }: Props) {
                   tabId={tabId}
                   index={item.index}
                   selected={view.selection.has(entry.path)}
-                  columns={columns}
+                  columns={rowColumns}
+                  nameWidth={widths.name}
                   folderSize={entry.isDir ? view.folderSizes.get(entry.path) : undefined}
                   top={item.start}
                   showParent={false}

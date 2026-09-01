@@ -3,12 +3,17 @@ import { LazyStore } from "@tauri-apps/plugin-store";
 import { getWithRetry } from "../utils/storeLoad";
 
 export type ColumnKey = "size" | "ext" | "modified";
+/** 幅設定の対象列 (名前列も含む) */
+export type SizableColumnKey = "name" | ColumnKey;
 
 export interface ColumnSetting {
   key: ColumnKey;
   visible: boolean;
+  /** 旧形式の幅 (現在は columnWidths を使用。互換のため残置) */
   width: number;
 }
+
+export type ColumnWidths = Record<"left" | "right", Record<SizableColumnKey, number>>;
 
 export interface Settings {
   theme: string;
@@ -20,6 +25,8 @@ export interface Settings {
   /** 隠し表示ON時に隠し「ファイル」も表示する (オフなら隠しフォルダのみ) */
   showHiddenFiles: boolean;
   columns: ColumnSetting[];
+  /** 列幅 (ペイン別・名前列含む) */
+  columnWidths: ColumnWidths;
   keymapOverrides: Record<string, string>;
   /** ネイティブ右クリックメニューから隠す項目(ラベル部分一致) */
   hiddenMenuItems: string[];
@@ -61,6 +68,10 @@ const DEFAULT_SETTINGS: Settings = {
     { key: "ext", visible: true, width: 70 },
     { key: "modified", visible: true, width: 140 },
   ],
+  columnWidths: {
+    left: { name: 280, size: 100, ext: 70, modified: 140 },
+    right: { name: 280, size: 100, ext: 70, modified: 140 },
+  },
   keymapOverrides: {},
   hiddenMenuItems: ["クイック アクセスにピン留め"],
   fontFamily: "",
@@ -111,10 +122,17 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       for (const dc of DEFAULT_SETTINGS.columns) {
         if (!columns.some((c) => c.key === dc.key)) columns.push({ ...dc });
       }
+      // 列幅は不足キーをデフォルトで補完 (旧バージョンからの移行)
+      const cwDef = DEFAULT_SETTINGS.columnWidths;
+      const columnWidths: ColumnWidths = {
+        left: { ...cwDef.left, ...saved?.columnWidths?.left },
+        right: { ...cwDef.right, ...saved?.columnWidths?.right },
+      };
       set({
         ...DEFAULT_SETTINGS,
         ...saved,
         columns: columns.length ? columns : DEFAULT_SETTINGS.columns,
+        columnWidths,
         loaded: true,
       });
     } catch {
@@ -132,6 +150,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       showHidden: s.showHidden,
       showHiddenFiles: s.showHiddenFiles,
       columns: s.columns,
+      columnWidths: s.columnWidths,
       keymapOverrides: s.keymapOverrides,
       hiddenMenuItems: s.hiddenMenuItems,
       fontFamily: s.fontFamily,

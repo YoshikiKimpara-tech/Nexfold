@@ -69,7 +69,10 @@ export const ja = {
   },
   dialogs: {
     confirmDeleteTitle: "削除の確認",
-    confirmDelete: (n: number) => `${n} 個の項目をごみ箱に移動しますか?`,
+    confirmDelete: (n: number, network = false) =>
+      `${n} 個の項目をごみ箱に移動しますか?${
+        network ? "\n※ネットワーク上の項目はごみ箱を経由せず完全に削除されます" : ""
+      }`,
     conflictTitle: "同名のファイルがあります",
     conflictBody: (names: string[]) =>
       `${names.slice(0, 5).join("、")}${names.length > 5 ? ` ほか ${names.length - 5} 件` : ""} は既に存在します。`,

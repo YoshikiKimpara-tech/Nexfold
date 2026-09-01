@@ -99,7 +99,8 @@
       "Bash(git commit -m 'release: v1.2.5 \\(新規作成/送るメニュー修正 / exe名変更 / cmdダウンロード化\\) *)",
       "Bash(xargs grep -l \"RegisterDragDrop\\\\|AllowExternalDrop\")",
       "PowerShell(Stop-Process *)",
-      "Bash(git commit -m 'fix: Outlookメールのドロップ対応を完成 + ドラッグアウトをメインスレッド実行に戻す *)"
+      "Bash(git commit -m 'fix: Outlookメールのドロップ対応を完成 + ドラッグアウトをメインスレッド実行に戻す *)",
+      "Bash(git commit -m 'feat: ファイル操作/表示の改善5点 *)"
     ]
   }
 }

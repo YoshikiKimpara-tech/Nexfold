@@ -12,11 +12,17 @@ export const startFolderSizeScan = (scanId: string, paths: string[]) =>
 export const cancelFolderSizeScan = (scanId: string) =>
   invoke<void>("cancel_folder_size_scan", { scanId });
 
-export const copyItems = (opId: string, sources: string[], destDir: string, overwrite: boolean) =>
-  invoke<void>("copy_items", { opId, sources, destDir, overwrite });
+/** 戻り値は実際に作成/移動されたパス一覧 (renameOnConflict時は「- コピー」名になる) */
+export const copyItems = (
+  opId: string,
+  sources: string[],
+  destDir: string,
+  overwrite: boolean,
+  renameOnConflict = false,
+) => invoke<string[]>("copy_items", { opId, sources, destDir, overwrite, renameOnConflict });
 
 export const moveItems = (opId: string, sources: string[], destDir: string, overwrite: boolean) =>
-  invoke<void>("move_items", { opId, sources, destDir, overwrite });
+  invoke<string[]>("move_items", { opId, sources, destDir, overwrite });
 
 export const cancelFileOp = (opId: string) => invoke<void>("cancel_file_op", { opId });
 
