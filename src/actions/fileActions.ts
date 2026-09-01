@@ -1,4 +1,4 @@
-import { confirm } from "@tauri-apps/plugin-dialog";
+import { appConfirm } from "../stores/uiStore";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { ja } from "../i18n/ja";
 import {
@@ -50,10 +50,11 @@ export async function transferItems(sources: string[], destDir: string, mode: "c
   if (!duplicateInPlace) {
     const conflicts = await existsConflicts(sources, destDir);
     if (conflicts.length > 0) {
-      overwrite = await confirm(
-        `${ja.dialogs.conflictBody(conflicts)}\n${ja.dialogs.overwrite}しますか?(いいえ = ${ja.dialogs.skip})`,
-        { title: ja.dialogs.conflictTitle },
-      );
+      overwrite = await appConfirm(ja.dialogs.conflictBody(conflicts), {
+        title: ja.dialogs.conflictTitle,
+        okLabel: ja.dialogs.overwrite,
+        cancelLabel: ja.dialogs.skip,
+      });
     }
   }
   const opId = crypto.randomUUID();
@@ -174,8 +175,10 @@ export async function deleteSelection() {
   const paths = [...view.selection];
   // ネットワーク上 (UNC) の項目はごみ箱を経由できず完全削除になる
   const hasNetwork = paths.some((p) => p.startsWith("\\\\"));
-  const ok = await confirm(ja.dialogs.confirmDelete(paths.length, hasNetwork), {
+  const ok = await appConfirm(ja.dialogs.confirmDelete(paths.length, hasNetwork), {
     title: ja.dialogs.confirmDeleteTitle,
+    okLabel: ja.contextMenu.delete,
+    danger: true,
   });
   if (!ok) return;
   await deleteToTrash(paths);

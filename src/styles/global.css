@@ -911,6 +911,31 @@ input:focus {
   background: transparent;
 }
 
+/* 確認ダイアログは他のダイアログの上にも重ねる */
+.dialog-backdrop.confirm-layer {
+  z-index: 950;
+}
+
+.dialog.confirm-dialog {
+  width: 420px;
+}
+
+.confirm-message {
+  white-space: pre-wrap;
+  line-height: 1.7;
+  color: var(--color-text);
+  word-break: break-all;
+}
+
+.button.danger {
+  background: var(--color-danger);
+  color: #fff;
+}
+
+.button.danger:hover {
+  filter: brightness(1.1);
+}
+
 /* 設定ダイアログのタブ切り替え */
 .settings-tabs {
   display: flex;

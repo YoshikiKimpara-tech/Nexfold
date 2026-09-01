@@ -44,9 +44,22 @@ export interface DragState {
   label?: string;
 }
 
+/** アプリ内確認ダイアログ (ネイティブMessageBoxの代替。テーマに追従する) */
+export interface ConfirmState {
+  title: string;
+  message: string;
+  okLabel?: string;
+  cancelLabel?: string;
+  /** OKボタンを危険色にする (削除系) */
+  danger?: boolean;
+  onResult: (ok: boolean) => void;
+}
+
 interface UiState {
   menu: { x: number; y: number; items: MenuItem[] } | null;
   dialog: DialogState;
+  /** 確認ダイアログ。他のダイアログの上にも重ねられる独立スロット */
+  confirm: ConfirmState | null;
   /** 内部DnDでドラッグ中の内容(DragOverlay表示用) */
   drag: DragState | null;
   dropMode: "move" | "copy";
@@ -60,6 +73,8 @@ interface UiState {
   closeMenu: () => void;
   openDialog: (dialog: DialogState) => void;
   closeDialog: () => void;
+  openConfirm: (confirm: ConfirmState) => void;
+  closeConfirm: () => void;
   setDrag: (drag: DragState | null) => void;
   setDropMode: (mode: "move" | "copy") => void;
   setDragOverType: (type: string | null) => void;
@@ -70,6 +85,7 @@ interface UiState {
 export const useUiStore = create<UiState>((set) => ({
   menu: null,
   dialog: null,
+  confirm: null,
   drag: null,
   dropMode: "copy",
   dragOverType: null,
@@ -79,9 +95,28 @@ export const useUiStore = create<UiState>((set) => ({
   closeMenu: () => set({ menu: null }),
   openDialog: (dialog) => set({ dialog }),
   closeDialog: () => set({ dialog: null }),
+  openConfirm: (confirm) => set({ confirm }),
+  closeConfirm: () => set({ confirm: null }),
   setDrag: (drag) => set({ drag }),
   setDropMode: (dropMode) => set({ dropMode }),
   setDragOverType: (dragOverType) => set({ dragOverType }),
   setDragOverAfter: (dragOverAfter) => set({ dragOverAfter }),
   setOsDropDir: (osDropDir) => set({ osDropDir }),
 }));
+
+/** ネイティブ confirm の代替。テーマ付きのアプリ内ダイアログで確認する */
+export function appConfirm(
+  message: string,
+  opts: { title?: string; okLabel?: string; cancelLabel?: string; danger?: boolean } = {},
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    useUiStore.getState().openConfirm({
+      title: opts.title ?? "確認",
+      message,
+      okLabel: opts.okLabel,
+      cancelLabel: opts.cancelLabel,
+      danger: opts.danger,
+      onResult: resolve,
+    });
+  });
+}

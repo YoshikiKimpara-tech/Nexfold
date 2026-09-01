@@ -16,7 +16,7 @@ import {
 import { getEventCoordinates } from "@dnd-kit/utilities";
 import { ArrowUpDown, Copy, ExternalLink, FolderOpen, MoveRight, Pin } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
-import { confirm } from "@tauri-apps/plugin-dialog";
+import { appConfirm } from "../stores/uiStore";
 import { openFileDefault, transferItems } from "../actions/fileActions";
 import { ja } from "../i18n/ja";
 import { startOsDrag } from "../ipc/commands";
@@ -222,7 +222,7 @@ export function DndProvider({ children }: { children: ReactNode }) {
         if (destDir === src || destDir.startsWith(src + "\\")) return; // 自分の中へは不可
         void (async () => {
           if (useSettingsStore.getState().confirmDrop) {
-            const ok = await confirm(
+            const ok = await appConfirm(
               ja.dnd.confirmTabCopy(src.split("\\").pop() ?? src, destDir),
               { title: ja.dnd.copyTitle },
             );
@@ -323,7 +323,7 @@ export function DndProvider({ children }: { children: ReactNode }) {
     const paths = current.paths;
     void (async () => {
       if (useSettingsStore.getState().confirmDrop) {
-        const ok = await confirm(ja.dnd.confirmTransfer(paths.length, destDir, mode), {
+        const ok = await appConfirm(ja.dnd.confirmTransfer(paths.length, destDir, mode), {
           title: mode === "move" ? ja.dnd.moveTitle : ja.dnd.copyTitle,
         });
         if (!ok) return;

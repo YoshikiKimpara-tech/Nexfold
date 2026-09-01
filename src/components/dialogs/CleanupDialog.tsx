@@ -1,4 +1,4 @@
-import { confirm } from "@tauri-apps/plugin-dialog";
+import { appConfirm } from "../../stores/uiStore";
 import clsx from "clsx";
 import { useEffect, useMemo, useState } from "react";
 import { activeContext } from "../../actions/fileActions";
@@ -80,8 +80,9 @@ export function CleanupDialog() {
 
   const doSystemCleanup = async () => {
     if (checkedCats.size === 0) return;
-    const ok = await confirm(ja.cleanup.confirmSystem(formatBytes(catTotal)), {
+    const ok = await appConfirm(ja.cleanup.confirmSystem(formatBytes(catTotal)), {
       title: ja.cleanup.title,
+      danger: true,
     });
     if (!ok) return;
     setBusy(true);
@@ -111,9 +112,9 @@ export function CleanupDialog() {
   const doJunkDelete = async () => {
     const paths = [...checkedJunk];
     if (paths.length === 0) return;
-    const ok = await confirm(
+    const ok = await appConfirm(
       ja.cleanup.confirmJunk(paths.length, formatBytes(junkTotal), permanent),
-      { title: ja.cleanup.title },
+      { title: ja.cleanup.title, danger: true },
     );
     if (!ok) return;
     setBusy(true);

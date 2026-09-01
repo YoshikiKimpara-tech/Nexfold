@@ -1,6 +1,5 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { desktopDir, downloadDir, pictureDir } from "@tauri-apps/api/path";
-import { confirm } from "@tauri-apps/plugin-dialog";
 import { openFileDefault } from "../../actions/fileActions";
 import clsx from "clsx";
 import {
@@ -22,7 +21,7 @@ import { ja } from "../../i18n/ja";
 import { useFavoritesStore, type Favorite } from "../../stores/favoritesStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useTabsStore } from "../../stores/tabsStore";
-import { useUiStore, type MenuItem } from "../../stores/uiStore";
+import { appConfirm, useUiStore, type MenuItem } from "../../stores/uiStore";
 import type { DriveInfo } from "../../types/fs";
 import { formatBytes } from "../../utils/format";
 
@@ -222,8 +221,9 @@ function FavoriteItem({ favorite }: { favorite: Favorite }) {
         onClick={(e) => {
           e.stopPropagation();
           // 誤クリックで消えないよう確認してから外す
-          void confirm(ja.sidebar.confirmUnpin(favorite.name), {
+          void appConfirm(ja.sidebar.confirmUnpin(favorite.name), {
             title: ja.contextMenu.unpinFromFavorites,
+            danger: true,
           }).then((ok) => {
             if (ok) unpin(favorite.path);
           });

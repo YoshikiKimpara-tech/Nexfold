@@ -1,11 +1,10 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { confirm } from "@tauri-apps/plugin-dialog";
 import { useEffect } from "react";
 import { installOsDropTarget } from "../ipc/commands";
 import { transferItems } from "../actions/fileActions";
 import { ja } from "../i18n/ja";
 import { useSettingsStore } from "../stores/settingsStore";
-import { useUiStore } from "../stores/uiStore";
+import { appConfirm, useUiStore } from "../stores/uiStore";
 
 /** 物理座標のドロップ位置から対象ディレクトリを求める */
 function dropDirAtPoint(physX: number, physY: number): string | null {
@@ -52,7 +51,7 @@ export function useOsDrop() {
         if (!dir || paths.length === 0) return;
         void (async () => {
           if (useSettingsStore.getState().confirmDrop) {
-            const ok = await confirm(ja.dnd.confirmTransfer(paths.length, dir, "copy"), {
+            const ok = await appConfirm(ja.dnd.confirmTransfer(paths.length, dir, "copy"), {
               title: ja.dnd.copyTitle,
             });
             if (!ok) return;

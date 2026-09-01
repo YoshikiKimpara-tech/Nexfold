@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { BatchRenameDialog } from "./components/dialogs/BatchRenameDialog";
 import { CleanupDialog } from "./components/dialogs/CleanupDialog";
+import { ConfirmDialog } from "./components/dialogs/ConfirmDialog";
 import { InputDialog } from "./components/dialogs/InputDialog";
 import { PaneChoiceDialog } from "./components/dialogs/PaneChoiceDialog";
 import { PreviewOverlay } from "./components/dialogs/PreviewOverlay";
@@ -152,6 +153,7 @@ export default function App() {
       <PreviewOverlay />
       <WorkspacesDialog />
       <PaneChoiceDialog />
+      <ConfirmDialog />
     </DndProvider>
   );
 }

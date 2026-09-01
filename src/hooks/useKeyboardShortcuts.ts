@@ -21,7 +21,8 @@ export function useKeyboardShortcuts() {
     const handler = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
-      if (useUiStore.getState().dialog) return; // ダイアログ表示中は無効
+      const ui = useUiStore.getState();
+      if (ui.dialog || ui.confirm) return; // ダイアログ/確認表示中は無効
       if (useSearchStore.getState().open) return; // 検索結果表示中はそちらのキー操作を優先
 
       // Backspace = 履歴を戻る(なければ親へ)。Shift+Backspace = 常に親フォルダへ
