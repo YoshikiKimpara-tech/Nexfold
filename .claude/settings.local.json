@@ -62,7 +62,18 @@
       "Bash(git commit -m 'feat: 設定ダイアログをタブ切り替え形式に変更 *)",
       "PowerShell(foreach \\($c in \"Folder\",\"Directory\",\"Drive\"\\) { $p = \"HKCU:\\\\Software\\\\Classes\\\\$c\\\\shell\\\\open\"; if \\(Test-Path $p\\) { \"$c : EXISTS -> \" + \\(Get-ItemProperty \"$p\\\\command\" -ErrorAction SilentlyContinue\\).\"\\(default\\)\" } else { \"$c : clean\" } })",
       "PowerShell(foreach \\($c in \"Folder\",\"Directory\",\"Drive\"\\) { Remove-Item -Path \"HKCU:\\\\Software\\\\Classes\\\\$c\\\\shell\\\\open\" -Recurse -Force -ErrorAction SilentlyContinue }; foreach \\($c in \"Folder\",\"Directory\",\"Drive\"\\) { if \\(Test-Path \"HKCU:\\\\Software\\\\Classes\\\\$c\\\\shell\\\\open\"\\) { \"$c : still exists\" } else { \"$c : removed\" } })",
-      "Bash(git commit -m 'feat: 既定のフォルダーアプリ機能を削除 / 設定ダイアログのドラッグ領域を拡大 *)"
+      "Bash(git commit -m 'feat: 既定のフォルダーアプリ機能を削除 / 設定ダイアログのドラッグ領域を拡大 *)",
+      "Bash(git commit -m 'fix: ペイン/サイドバーのリサイズで背景画像に意図しない余白が出る問題を修正 *)",
+      "Bash(git commit -m 'fix: デュアルペイン時に非アクティブ側の列ヘッダー等へ背景画像が透ける問題を修正 *)",
+      "Bash(git commit -m 'fix: サイドバー/ペインのリサイズで背景画像が伸縮しないように *)",
+      "Bash(git commit -m 'feat: 設定ダイアログを右下グリップでリサイズ可能に *)",
+      "Bash(sed -i 's/\"version\": \"1.2.0\"/\"version\": \"1.2.1\"/' src-tauri/tauri.conf.json package.json)",
+      "Bash(sed -i '3s/version = \"1.2.0\"/version = \"1.2.1\"/' src-tauri/Cargo.toml)",
+      "Bash(sed -i '/^name = \"tauri-app\"$/{n;s/version = \"1.2.0\"/version = \"1.2.1\"/}' src-tauri/Cargo.lock)",
+      "Bash(git commit -m 'release: v1.2.1 \\(設定UIタブ化+移動+リサイズ / 背景画像の安定化 / ペイン透過統一 / 既定アプリ機能削除\\) *)",
+      "Bash(git commit -m 'feat: お気に入りの表示名変更 + 新規タブをまっさらな状態で開くように *)",
+      "PowerShell(Start-Process \"C:\\\\workspace\"; Start-Sleep -Seconds 2; \"launched via ShellExecute \\(Win+R相当\\)\")",
+      "Bash(git commit -m 'feat: 「フォルダを開く既定のアプリ」設定を復活 \\(Win+R のパス実行対応\\) *)"
     ]
   }
 }

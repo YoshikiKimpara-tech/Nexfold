@@ -3,7 +3,7 @@ import { openPath } from "@tauri-apps/plugin-opener";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { ja } from "../../i18n/ja";
-import { listFonts } from "../../ipc/commands";
+import { isDefaultFolderApp, listFonts, setDefaultFolderApp } from "../../ipc/commands";
 import { DEFAULT_KEYMAP } from "../../keymap";
 import { useDirectoryStore } from "../../stores/directoryStore";
 import { useSettingsStore, type Settings } from "../../stores/settingsStore";
@@ -47,6 +47,7 @@ export function SettingsDialog() {
   const settings = useSettingsStore();
   const isOpen = dialog?.kind === "settings";
   const [fonts, setFonts] = useState<string[]>(fontCache ?? []);
+  const [defaultApp, setDefaultApp] = useState(false);
   const [tab, setTab] = useState<TabKey>("appearance");
   // ドラッグで動かした位置 (null = 中央)。背景画像の調整中に脇へどけられるようにする
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
@@ -61,7 +62,10 @@ export function SettingsDialog() {
   ];
 
   useEffect(() => {
-    if (isOpen) setPos(null); // 開き直したら中央に戻す
+    if (isOpen) {
+      setPos(null); // 開き直したら中央に戻す
+      void isDefaultFolderApp().then(setDefaultApp).catch(() => {});
+    }
   }, [isOpen]);
 
   useEffect(() => {
@@ -443,6 +447,25 @@ export function SettingsDialog() {
 
           {tab === "behavior" && (
             <>
+              <div className="settings-row">
+                <span>
+                  {ja.settings.defaultApp}
+                  <div className="settings-hint">{ja.settings.defaultAppHint}</div>
+                </span>
+                <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <input
+                    type="checkbox"
+                    checked={defaultApp}
+                    onChange={(e) =>
+                      void setDefaultFolderApp(e.target.checked)
+                        .then(setDefaultApp)
+                        .catch(() => setDefaultApp(defaultApp))
+                    }
+                  />
+                  {ja.settings.defaultAppLabel}
+                </label>
+              </div>
+
               <div className="settings-row">
                 <span>{ja.settings.confirmDrop}</span>
                 <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>

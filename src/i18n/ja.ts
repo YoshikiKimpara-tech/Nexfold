@@ -244,6 +244,10 @@ export const ja = {
     folderSizeLabel: "フォルダのサイズを計算して表示する",
     hiddenFiles: "隠しファイル",
     hiddenFilesLabel: "隠しフォルダに加えて隠しファイルも表示する(ツールバーの目アイコンON時)",
+    defaultApp: "既定のアプリ",
+    defaultAppLabel: "フォルダを開く既定のアプリにする",
+    defaultAppHint:
+      "Win+R のパス実行や他アプリの「フォルダを開く」がこのアプリで開きます(ユーザー単位・解除で元通り。explorer.exe を直接起動するアプリには効きません)",
     hiddenMenu: "右クリックで隠す項目",
     hiddenMenuHint: "部分一致・1行に1つ",
     shortcuts: "キーボードショートカット",
