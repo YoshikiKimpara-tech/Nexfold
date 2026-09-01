@@ -29,6 +29,7 @@ export const ja = {
     renameGroupTitle: "グループ名の変更",
     deleteGroup: "グループを削除",
     noFavorites: "右クリックまたはここへのドラッグでフォルダをピン留めできます",
+    fileOpenHint: "(ダブルクリックで開く)",
     removableDrive: "リムーバブル",
     freeOf: (free: string, total: string) => `空き ${free} / ${total}`,
   },
