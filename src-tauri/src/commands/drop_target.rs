@@ -17,8 +17,10 @@ use tauri::Emitter;
 use windows::core::{implement, PCWSTR};
 use windows::Win32::Foundation::{HWND, POINT, POINTL, S_OK};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
+use windows::Win32::System::Com::StructuredStorage::StgCreateDocfile;
 use windows::Win32::System::Com::{
-    IDataObject, IStream, DVASPECT_CONTENT, FORMATETC, TYMED_HGLOBAL, TYMED_ISTREAM,
+    IDataObject, IStream, DVASPECT_CONTENT, FORMATETC, STGC_DEFAULT, STGM_CREATE, STGM_READWRITE,
+    STGM_SHARE_EXCLUSIVE, TYMED_HGLOBAL, TYMED_ISTORAGE, TYMED_ISTREAM,
 };
 use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
 use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
@@ -82,6 +84,37 @@ unsafe fn format_available(data: &IDataObject, cf: u16, tymed: u32) -> bool {
     data.QueryGetData(&fe) == S_OK
 }
 
+/// フルパスが MAX_PATH (260) に収まるよう、拡張子を保ってファイル名を切り詰める。
+/// StgCreateDocfile は長いパスを STG_E_INVALIDNAME で拒否するため必須
+fn fit_name(dir: &std::path::Path, name: &str) -> String {
+    let base = sanitize_name(name);
+    let dir_len: usize = dir.to_string_lossy().encode_utf16().count();
+    // セパレータ+連番サフィックス " (99)" ぶんの余裕を見て 240 に収める
+    let budget = 240usize.saturating_sub(dir_len + 1 + 5);
+    if base.encode_utf16().count() <= budget {
+        return base;
+    }
+    let (stem, ext) = match base.rfind('.') {
+        Some(p) if base.len() - p <= 10 => (&base[..p], &base[p..]),
+        _ => (base.as_str(), ""),
+    };
+    let ext_len = ext.encode_utf16().count();
+    let mut out = String::new();
+    let mut used = 0usize;
+    for c in stem.chars() {
+        let l = c.len_utf16();
+        if used + l + ext_len > budget {
+            break;
+        }
+        out.push(c);
+        used += l;
+    }
+    if out.is_empty() {
+        out = "item".into();
+    }
+    format!("{}{}", out, ext)
+}
+
 /// ファイル名に使えない文字を除去
 fn sanitize_name(name: &str) -> String {
     let cleaned: String = name
@@ -141,9 +174,14 @@ unsafe fn extract_virtual(data: &IDataObject) -> Vec<String> {
         lindex: -1,
         tymed: TYMED_HGLOBAL.0 as u32,
     };
-    let Ok(mut stg) = data.GetData(&fe_desc) else {
-        return Vec::new();
+    let mut stg = match data.GetData(&fe_desc) {
+        Ok(s) => s,
+        Err(e) => {
+            dbg_log(&format!("extract_virtual: GetData(descriptor) failed: {e:?}"));
+            return Vec::new();
+        }
     };
+    dbg_log(&format!("extract_virtual: descriptor tymed={}", stg.tymed));
 
     // 名前一覧を読む
     let mut names: Vec<String> = Vec::new();
@@ -171,28 +209,79 @@ unsafe fn extract_virtual(data: &IDataObject) -> Vec<String> {
         let _ = GlobalUnlock(hglobal);
     }
     ReleaseStgMedium(&mut stg);
+    dbg_log(&format!("extract_virtual: names={:?}", names));
     if names.is_empty() {
         return Vec::new();
     }
 
     let dir = std::env::temp_dir().join(format!("CustomExplorerDrop-{}", uuid::Uuid::new_v4()));
-    if std::fs::create_dir_all(&dir).is_err() {
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        dbg_log(&format!("extract_virtual: create_dir failed: {e}"));
         return Vec::new();
     }
 
     let fc = cf_contents();
     let mut out = Vec::new();
     for (i, name) in names.iter().enumerate() {
-        let fe = FORMATETC {
-            cfFormat: fc,
-            ptd: std::ptr::null_mut(),
-            dwAspect: DVASPECT_CONTENT.0 as u32,
-            lindex: i as i32,
-            tymed: (TYMED_ISTREAM.0 | TYMED_HGLOBAL.0) as u32,
+        // 保存先パス (MAX_PATHに収まるよう切り詰め。同名は連番で回避)
+        let fitted = fit_name(&dir, name);
+        let mut path = dir.join(&fitted);
+        let mut n = 2;
+        while path.exists() {
+            path = dir.join(format!("{} ({})", fitted, n));
+            n += 1;
+        }
+
+        // Outlook は tymed の複合指定を DV_E_FORMATETC で拒否する。さらにクラシック
+        // Outlook は .msg を TYMED_ISTORAGE (構造化ストレージ) で提供するため、
+        // 単独指定で ISTREAM → ISTORAGE → HGLOBAL、lindex=-1 も順に試す
+        let try_get = |tymed: u32, lindex: i32| {
+            data.GetData(&FORMATETC {
+                cfFormat: fc,
+                ptd: std::ptr::null_mut(),
+                dwAspect: DVASPECT_CONTENT.0 as u32,
+                lindex,
+                tymed,
+            })
+            .ok()
         };
-        let Ok(mut stg) = data.GetData(&fe) else {
+        let li = i as i32;
+        let Some(mut stg) = try_get(TYMED_ISTREAM.0 as u32, li)
+            .or_else(|| try_get(TYMED_ISTORAGE.0 as u32, li))
+            .or_else(|| try_get(TYMED_HGLOBAL.0 as u32, li))
+            .or_else(|| try_get(TYMED_ISTREAM.0 as u32, -1))
+            .or_else(|| try_get(TYMED_ISTORAGE.0 as u32, -1))
+        else {
+            dbg_log(&format!("extract_virtual: GetData(contents {i}) failed (all tymed)"));
             continue;
         };
+        dbg_log(&format!("extract_virtual: contents {i} tymed={}", stg.tymed));
+
+        if stg.tymed == TYMED_ISTORAGE.0 as u32 {
+            // .msg 等の構造化ストレージ: docfile を作って丸ごとコピー
+            let pstg = &stg.u.pstg;
+            if let Some(src) = pstg.as_ref() {
+                let wide = to_wide(&path.to_string_lossy());
+                match StgCreateDocfile(
+                    PCWSTR::from_raw(wide.as_ptr()),
+                    STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE,
+                    None,
+                ) {
+                    Ok(dest) => {
+                        if src.CopyTo(None, None, &dest).is_ok() {
+                            let _ = dest.Commit(STGC_DEFAULT.0 as u32);
+                            out.push(path.to_string_lossy().into_owned());
+                        } else {
+                            dbg_log(&format!("extract_virtual: item {i} IStorage CopyTo failed"));
+                        }
+                    }
+                    Err(e) => dbg_log(&format!("extract_virtual: StgCreateDocfile failed: {e:?}")),
+                }
+            }
+            ReleaseStgMedium(&mut stg);
+            continue;
+        }
+
         let mut bytes: Option<Vec<u8>> = None;
         if stg.tymed == TYMED_ISTREAM.0 as u32 {
             let pstm = &stg.u.pstm;
@@ -211,14 +300,7 @@ unsafe fn extract_virtual(data: &IDataObject) -> Vec<String> {
         ReleaseStgMedium(&mut stg);
 
         if let Some(bytes) = bytes {
-            let mut path = dir.join(sanitize_name(name));
-            // 同名は連番で回避
-            let mut n = 2;
-            while path.exists() {
-                let stem = sanitize_name(name);
-                path = dir.join(format!("{} ({})", stem, n));
-                n += 1;
-            }
+            dbg_log(&format!("extract_virtual: item {i} bytes={}", bytes.len()));
             if let Ok(mut f) = std::fs::File::create(&path) {
                 if f.write_all(&bytes).is_ok() {
                     out.push(path.to_string_lossy().into_owned());
@@ -302,6 +384,35 @@ impl IDropTarget_Impl for DropTarget_Impl {
             }
         }
         dbg_log(&format!("drop_target: DragEnter ok={} hdrop={}", ok, hdrop));
+        // 受け付けなかったドラッグは提供フォーマットを列挙してログ (Outlook等の解析用)
+        if !ok {
+            if let Some(data) = pdataobj.as_ref() {
+                unsafe {
+                    if let Ok(enum_fmt) = data.EnumFormatEtc(1 /* DATADIR_GET */) {
+                        let mut fmts: [FORMATETC; 32] = [FORMATETC::default(); 32];
+                        let mut fetched = 0u32;
+                        if enum_fmt.Next(&mut fmts, Some(&mut fetched)).is_ok() {
+                            let names: Vec<String> = fmts[..fetched as usize]
+                                .iter()
+                                .map(|f| {
+                                    let mut buf = [0u16; 128];
+                                    let n = windows::Win32::System::DataExchange::GetClipboardFormatNameW(
+                                        f.cfFormat as u32,
+                                        &mut buf,
+                                    );
+                                    if n > 0 {
+                                        format!("{}({})", String::from_utf16_lossy(&buf[..n as usize]), f.cfFormat)
+                                    } else {
+                                        format!("cf={}", f.cfFormat)
+                                    }
+                                })
+                                .collect();
+                            dbg_log(&format!("drop_target: offered formats: {}", names.join(", ")));
+                        }
+                    }
+                }
+            }
+        }
         self.acceptable.set(ok);
         self.has_hdrop.set(hdrop);
         unsafe {

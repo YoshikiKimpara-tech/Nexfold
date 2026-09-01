@@ -172,15 +172,33 @@ unsafe fn attach_drag_image(data: &IDataObject, first_path: &str) {
 
 /// OSドラッグを開始する。マウス左ボタンが押されたままの状態で呼ぶこと。
 /// ドロップ完了/キャンセルまでブロックする。
-/// メインスレッド(taoイベントループ内)で DoDragDrop を回すと入力ポンプが競合して
-/// 固まるため、旧 drag-rs プラグインと同様にワーカースレッドで実行する
-/// (DoDragDrop がスレッド上に自前の隠しウィンドウを作って入力を処理する)。
+/// 実績のある旧 drag-rs プラグインと同じく async コマンド + run_on_main_thread で
+/// メインスレッド上で DoDragDrop を回す (ワーカースレッドだと実マウスでも
+/// キャプチャを取れず入力が届かないままハングする)。
 #[tauri::command]
-pub async fn start_os_drag(paths: Vec<String>) -> Result<(), AppError> {
+pub async fn start_os_drag(
+    window: tauri::WebviewWindow,
+    paths: Vec<String>,
+) -> Result<(), AppError> {
     if paths.is_empty() {
         return Ok(());
     }
-    tauri::async_runtime::spawn_blocking(move || unsafe {
+    let (tx, rx) = std::sync::mpsc::channel();
+    window
+        .run_on_main_thread(move || unsafe {
+            let _ = tx.send(drag_on_this_thread(&paths));
+        })
+        .map_err(|e| AppError::msg(e.to_string()))?;
+    // コマンドはasyncなのでワーカースレッド側で完了を待つ (メインはドラッグ中もポンプされる)
+    tauri::async_runtime::spawn_blocking(move || {
+        rx.recv().map_err(|e| AppError::msg(e.to_string()))?
+    })
+    .await
+    .map_err(|e| AppError::msg(e.to_string()))?
+}
+
+unsafe fn drag_on_this_thread(paths: &[String]) -> Result<(), AppError> {
+    {
         dbg_log("start_os_drag: enter");
         // 左ボタンが既に離されていたら何もしない。押下なしで DoDragDrop に入ると
         // マウスキャプチャが効かず、入力を受け取れないまま固まることがある
@@ -207,7 +225,5 @@ pub async fn start_os_drag(paths: Vec<String>) -> Result<(), AppError> {
         );
         dbg_log(&format!("start_os_drag: DoDragDrop returned {:?} effect={:?}", hr, effect));
         Ok(())
-    })
-    .await
-    .map_err(|e| AppError::msg(e.to_string()))?
+    }
 }
