@@ -957,9 +957,14 @@ input:focus {
 .dialog.settings {
   width: 640px;
   max-height: 88vh;
-  overflow-y: auto;
+  overflow: auto;
   gap: 16px;
   padding: 24px;
+  /* 右下の角をドラッグでリサイズ可能 (閉じると元のサイズに戻る) */
+  resize: both;
+  min-width: 480px;
+  min-height: 300px;
+  max-width: 95vw;
 }
 
 .dialog.settings .settings-textarea {
