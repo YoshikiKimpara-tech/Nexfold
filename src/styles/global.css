@@ -510,6 +510,13 @@ input:focus {
   flex-shrink: 0;
 }
 
+/* パスが長いときも右端に常にクリック領域を残す (クリックは親に通り入力モードへ) */
+.crumb-tail {
+  flex: 0 0 48px;
+  align-self: stretch;
+  pointer-events: none;
+}
+
 .search-box {
   display: flex;
   align-items: center;

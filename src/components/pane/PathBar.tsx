@@ -144,6 +144,7 @@ export function PathBar({ paneId }: Props) {
             }
           }}
         >
+          {/* 長いパスでも右端にクリック用の余白を残す (押すと入力モードへ) */}
           {segments.map((seg, i) => (
             <span key={seg.path} className="crumb-unit">
               {i > 0 && <ChevronRight size={12} className="crumb-sep" />}
@@ -165,6 +166,7 @@ export function PathBar({ paneId }: Props) {
               </button>
             </span>
           ))}
+          <span className="crumb-tail" />
         </div>
       )}
       <button className="icon-button" title={ja.toolbar.copyPath} onClick={copyPath}>
