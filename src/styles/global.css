@@ -347,7 +347,10 @@ input:focus {
   height: 3px;
 }
 
-.pane.inactive-pane {
+/* 非アクティブペインは一覧の行(文字・アイコン)だけ薄くする。
+   ペイン全体に opacity を掛けると列ヘッダーやタブバーの不透明な帯まで半透明になり、
+   背景画像の透け方がアクティブ側・シングルペイン時と食い違って見えるため */
+.pane.inactive-pane .file-list-body {
   opacity: 0.82;
 }
 
