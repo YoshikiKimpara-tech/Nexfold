@@ -26,6 +26,8 @@ interface FavoritesState {
   removeGroup: (name: string) => void;
   renameGroup: (oldName: string, newName: string) => void;
   setGroup: (path: string, group: string | null) => void;
+  /** 表示名(ニックネーム)を変更する。空ならフォルダ名に戻す。実フォルダ名は変更しない */
+  renameFavorite: (path: string, name: string) => void;
   /** path のお気に入りを targetPath の直前(after=trueなら直後)へ移動する(グループも移動先に合わせる) */
   reorder: (path: string, targetPath: string, after?: boolean) => void;
   toggleCollapsed: (group: string) => void;
@@ -103,6 +105,13 @@ export const useFavoritesStore = create<FavoritesState>((set, get) => {
         favorites: get().favorites.map((f) =>
           f.path === path ? { ...f, group: group ?? undefined } : f,
         ),
+      });
+    },
+    renameFavorite: (path, name) => {
+      const fallback = path.replace(/[\\/]+$/, "").split("\\").pop() || path;
+      const n = name.trim() || fallback;
+      commit({
+        favorites: get().favorites.map((f) => (f.path === path ? { ...f, name: n } : f)),
       });
     },
     reorder: (path, targetPath, after = false) => {

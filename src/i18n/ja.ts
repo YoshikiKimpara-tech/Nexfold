@@ -40,6 +40,7 @@ export const ja = {
   },
   list: {
     empty: "このフォルダは空です",
+    blankTab: "パスを入力するか、サイドバーやお気に入りからフォルダを選んでください",
     loading: "読み込み中...",
     itemsCount: (n: number) => `${n} 個の項目`,
     selectedCount: (n: number) => `${n} 個を選択中`,
@@ -62,6 +63,8 @@ export const ja = {
     unpinFromFavorites: "お気に入りから外す",
     pinCurrentToFavorites: "このフォルダをお気に入りにピン留め",
     unpinCurrentFromFavorites: "このフォルダをお気に入りから外す",
+    renameFavorite: "表示名を変更...",
+    renameFavoriteTitle: "お気に入りの表示名 (空欄でフォルダ名に戻す)",
   },
   dialogs: {
     confirmDeleteTitle: "削除の確認",

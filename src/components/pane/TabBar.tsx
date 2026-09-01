@@ -12,6 +12,7 @@ interface Props {
 }
 
 function tabTitle(path: string): string {
+  if (!path) return ja.tabs.newTab; // まっさらなタブ
   const trimmed = path.replace(/[\\/]+$/, "");
   return trimmed.split("\\").pop() || path;
 }
@@ -123,7 +124,7 @@ export function TabBar({ paneId }: Props) {
         <button
           className="tab-add"
           title={ja.tabs.newTab}
-          onClick={() => openTab(paneId, useTabsStore.getState().activeTab(paneId).path)}
+          onClick={() => openTab(paneId, "")}
         >
           <Plus size={14} />
         </button>

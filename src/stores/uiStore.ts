@@ -15,6 +15,8 @@ export type DialogState =
       placeholder?: string;
       initial?: string;
       selectBaseName?: boolean; // リネーム時に拡張子を除いて選択
+      /** 空欄のままの確定も onSubmit("") で通知する (既定は空欄=キャンセル扱い) */
+      allowEmpty?: boolean;
       onSubmit: (value: string) => void;
     }
   | { kind: "batchRename"; tabId: string }

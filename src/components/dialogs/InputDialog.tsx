@@ -24,9 +24,9 @@ export function InputDialog() {
   if (!isInput) return null;
 
   const submit = () => {
-    const value = inputRef.current?.value.trim();
+    const value = inputRef.current?.value.trim() ?? "";
     closeDialog();
-    if (value) dialog.onSubmit(value);
+    if (value || dialog.allowEmpty) dialog.onSubmit(value);
   };
 
   return (

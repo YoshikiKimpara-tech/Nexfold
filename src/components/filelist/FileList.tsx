@@ -165,7 +165,7 @@ export function FileList({ paneId, tabId }: Props) {
       e.preventDefault();
       setActivePane(paneId);
       const current = useDirectoryStore.getState().views[tabId];
-      if (!current) return;
+      if (!current?.path) return; // まっさらなタブでは背景メニューなし
       // 表示中のフォルダを親に戻らずお気に入り登録できる独自項目を合流させる
       const pinned = useFavoritesStore.getState().isPinned(current.path);
       const extras: ExtraMenuItem[] = [
@@ -217,7 +217,9 @@ export function FileList({ paneId, tabId }: Props) {
         onClick={handleBackgroundClick}
         onContextMenu={handleBackgroundContextMenu}
       >
-        {view.loading ? (
+        {!view.path ? (
+          <div className="file-list-empty">{ja.list.blankTab}</div>
+        ) : view.loading ? (
           <div className="file-list-empty">{ja.list.loading}</div>
         ) : view.error ? (
           <div className="file-list-empty" style={{ color: "var(--color-danger)" }}>

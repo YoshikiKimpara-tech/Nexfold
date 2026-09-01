@@ -93,6 +93,15 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
       },
     }));
 
+    // まっさらな新規タブ (パス未指定)。列挙・監視・スキャンは何も起動しない
+    if (!path) {
+      void stopWatch(`watch-${tabId}`);
+      set((s) => ({
+        views: { ...s.views, [tabId]: { ...s.views[tabId], loading: false } },
+      }));
+      return;
+    }
+
     try {
       const entries = filterHiddenFiles(
         await listDir(path, useSettingsStore.getState().showHidden),
@@ -198,7 +207,7 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
 
   softReload: async (tabId) => {
     const view = get().views[tabId];
-    if (!view || view.loading) return;
+    if (!view || view.loading || !view.path) return;
     try {
       const entries = filterHiddenFiles(
         await listDir(view.path, useSettingsStore.getState().showHidden),

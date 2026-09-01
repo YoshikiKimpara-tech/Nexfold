@@ -82,7 +82,7 @@ export function useKeyboardShortcuts() {
         forward: () => tabs.goForward(paneId),
         up: () => tabs.goUp(paneId),
         refresh: () => tabs.refresh(paneId),
-        newTab: () => tabs.openTab(paneId, tab.path),
+        newTab: () => tabs.openTab(paneId, ""), // まっさらなタブを開く
         closeTab: () => tabs.closeTab(paneId, tab.id),
         switchPane: () => {
           if (useSettingsStore.getState().layout === "dual") {

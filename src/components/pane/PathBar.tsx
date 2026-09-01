@@ -78,6 +78,8 @@ export function PathBar({ paneId }: Props) {
   const canBack = tab.historyIndex > 0;
   const canForward = tab.historyIndex < tab.history.length - 1;
   const segments = pathSegments(tab.path);
+  // まっさらなタブはブレッドクラムではなく常にパス入力欄を出す
+  const isBlank = !tab.path;
 
   // 表示中のフォルダをワンクリックでお気に入り登録/解除できる星ボタン
   const pinPath = normalizeForPin(tab.path);
@@ -109,7 +111,7 @@ export function PathBar({ paneId }: Props) {
       <button className="icon-button" title={ja.toolbar.up} onClick={() => goUp(paneId)}>
         <ArrowUp size={16} />
       </button>
-      {editing ? (
+      {editing || isBlank ? (
         <input
           value={input}
           placeholder={ja.toolbar.pathPlaceholder}
@@ -171,6 +173,7 @@ export function PathBar({ paneId }: Props) {
       <button
         className={pinned ? "icon-button active" : "icon-button"}
         title={pinned ? ja.contextMenu.unpinCurrentFromFavorites : ja.contextMenu.pinCurrentToFavorites}
+        disabled={isBlank}
         onClick={togglePinned}
       >
         <Pin size={14} fill={pinned ? "currentColor" : "none"} />
