@@ -384,7 +384,7 @@ export function Sidebar() {
                   }}
                 >
                   {isCollapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
-                  <Folder size={13} color="var(--color-text-muted)" />
+                  <Folder size={13} color="var(--color-accent)" />
                   <span className="label">{g}</span>
                   <span className="sub">{members.length}</span>
                 </GroupDropHeader>

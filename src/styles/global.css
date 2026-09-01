@@ -231,17 +231,25 @@ input:focus {
   border-radius: var(--radius);
 }
 
+/* グループヘッダーは薄い帯 + 太字で目立たせる */
 .sidebar-item.group-header {
-  color: var(--color-text-muted);
+  color: var(--color-text);
   gap: 4px;
+  margin-top: 6px;
+  background: var(--color-bg-tertiary);
 }
 
 .sidebar-item.group-header .label {
   font-size: var(--font-size-small);
+  font-weight: 600;
 }
 
+/* グループ配下はガイド線付きのインデントで所属を分かりやすく */
 .sidebar-item.grouped {
-  padding-left: 28px;
+  margin-left: 18px;
+  width: calc(100% - 18px);
+  padding-left: 10px;
+  border-left: 2px solid var(--color-border);
 }
 
 .sidebar-empty {
@@ -925,6 +933,12 @@ input:focus {
   line-height: 1.7;
   color: var(--color-text);
   word-break: break-all;
+}
+
+/* 確認ダイアログ: ←→キーで選択中のボタンが分かるようフォーカスリングを出す */
+.confirm-dialog .dialog-buttons .button:focus {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 .button.danger {

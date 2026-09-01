@@ -7,6 +7,7 @@ import { useUiStore } from "../../stores/uiStore";
 export function ConfirmDialog() {
   const state = useUiStore((s) => s.confirm);
   const okRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   const done = (ok: boolean) => {
     const current = useUiStore.getState().confirm;
@@ -24,7 +25,12 @@ export function ConfirmDialog() {
         done(false);
       } else if (e.key === "Enter") {
         e.stopPropagation();
-        done(true);
+        // フォーカス中のボタンを実行 (←→で選択可能)
+        done(document.activeElement !== cancelRef.current);
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Tab") {
+        e.stopPropagation();
+        e.preventDefault();
+        (document.activeElement === okRef.current ? cancelRef : okRef).current?.focus();
       }
     };
     window.addEventListener("keydown", onKey, true);
@@ -40,7 +46,7 @@ export function ConfirmDialog() {
         <div className="dialog-title">{state.title}</div>
         <div className="confirm-message">{state.message}</div>
         <div className="dialog-buttons">
-          <button className="button secondary" onClick={() => done(false)}>
+          <button ref={cancelRef} className="button secondary" onClick={() => done(false)}>
             {state.cancelLabel ?? ja.dialogs.cancel}
           </button>
           <button

@@ -81,8 +81,9 @@ export function ColumnHeader({ paneId, tabId }: Props) {
     <div className="file-list-header">
       {headerCell("name", ja.columns.name)}
       {columns.filter((c) => c.visible).map((c) => headerCell(c.key, ja.columns[c.key]))}
-      <div style={{ flex: 1 }} />
+      {/* 行側のパスコピーボタンは最終カラムの真横に来るため、スペーサーも同位置に置く */}
       <div className="row-copy-spacer" />
+      <div style={{ flex: 1 }} />
     </div>
   );
 }

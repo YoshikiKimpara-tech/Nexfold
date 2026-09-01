@@ -154,7 +154,6 @@ export const FileRow = memo(function FileRow({
           {columnValue(entry, c.key, folderSize)}
         </div>
       ))}
-      <div style={{ flex: 1 }} />
       <button
         className="row-copy"
         title={ja.toolbar.copyPath}
