@@ -231,7 +231,7 @@ export const ja = {
     backgroundClear: "解除",
     backgroundOpacity: "濃さ",
     backgroundScale: "拡大率",
-    backgroundScaleHint: "ペイン横幅に対する%。ダブルクリックで100%",
+    backgroundScaleHint: "ウィンドウ幅に対する%。ダブルクリックで100%",
     backgroundPosition: "表示位置",
     backgroundPositionHint:
       "50=中央。25〜75は余白の出ない範囲 (25/75=端揃え)、それを超えると余白を作れます。ダブルクリックで中央",

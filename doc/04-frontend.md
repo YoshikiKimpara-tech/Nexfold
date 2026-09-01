@@ -172,7 +172,7 @@ HTML5 DnD は Tauri の dragDrop 機構と競合するため、アプリ内DnD�
 | `paneSplit` | `0.5` | 左ペイン幅比率 0.15〜0.85 |
 | `backgroundImage` / `backgroundOpacity` | `""` / `0.15` | 背景画像パス / 濃さ 0.05〜0.6 |
 | `backgroundPosX` / `backgroundPosY` | `50` / `50` | 背景画像の表示位置 (50=中央、大きいほど右/下。画像・ペイン実寸からpx計算し端揃えを超えて移動可) |
-| `backgroundScale` | `100` | 背景画像の拡大率 (ペイン横幅に対する%、50〜300) |
+| `backgroundScale` | `100` | 背景画像の拡大率 (ウィンドウ幅に対する%、50〜300。ペイン/サイドバーのリサイズで画像サイズが変わらない) |
 | `paneDirection` | `"row"` | デュアルペインの並び方向 (row=左右 / column=上下) |
 | `folderSizeEnabled` | `false` | フォルダサイズのバックグラウンド計算(オフなら列は空欄、スキャン自体を起動しない) |
 | `confirmDrop` | `true` | DnD前の確認ダイアログ |

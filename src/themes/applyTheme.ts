@@ -121,13 +121,22 @@ function recomputeBgPosition() {
   if (!bgState) return;
   const root = document.documentElement.style;
   const el = document.querySelector(".app-main");
-  if (!el || !bgImgSize) {
-    // レイアウト前・画像寸法未取得の間の暫定値(観測開始/読込完了後に再計算される)
+  if (!el) {
+    // レイアウト前の暫定値(観測開始後に再計算される)
+    root.setProperty("--bg-image-size", `${bgState.scale}% auto`);
     root.setProperty("--bg-image-position", `${bgState.posX}% ${bgState.posY}%`);
     return;
   }
   const rect = el.getBoundingClientRect();
-  const w = (rect.width * bgState.scale) / 100;
+  // 拡大率はウィンドウ幅基準のピクセル値にする。ペイン幅基準(%)だと
+  // サイドバーやペインのリサイズで画像の大きさまで変わってしまうため
+  const w = (window.innerWidth * bgState.scale) / 100;
+  root.setProperty("--bg-image-size", `${Math.round(w)}px auto`);
+  if (!bgImgSize) {
+    // 画像寸法の読込完了までは位置のみ暫定(完了後に再計算される)
+    root.setProperty("--bg-image-position", `${bgState.posX}% ${bgState.posY}%`);
+    return;
+  }
   const h = (w * bgImgSize.h) / bgImgSize.w;
   const offX = bgAxisOffset(rect.width, w, bgState.posX);
   const offY = bgAxisOffset(rect.height, h, bgState.posY);
@@ -169,7 +178,6 @@ export function applyBackground(
   bgState = { posX: clampPos(posX), posY: clampPos(posY), scale: clampedScale };
   root.setProperty("--bg-image", `url("${convertFileSrc(imagePath)}")`);
   root.setProperty("--bg-image-opacity", String(Math.min(0.6, Math.max(0.05, opacity))));
-  root.setProperty("--bg-image-size", `${clampedScale}% auto`);
   if (bgImgPath !== imagePath) {
     bgImgPath = imagePath;
     bgImgSize = null;
