@@ -1,20 +1,103 @@
 use crate::error::AppError;
 use serde::Deserialize;
+use std::cell::Cell;
 use std::sync::mpsc;
-use windows::core::PCWSTR;
-use windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
+use windows::core::{Interface, PCWSTR};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
-    ILFindLastID, ILFree, IContextMenu, IShellFolder, SHBindToParent, SHParseDisplayName,
-    CMF_EXPLORE, CMIC_MASK_PTINVOKE, CMINVOKECOMMANDINFO, CMINVOKECOMMANDINFOEX,
+    ILFindLastID, ILFree, IContextMenu, IContextMenu2, IContextMenu3, IShellFolder,
+    SHBindToParent, SHParseDisplayName, CMF_EXPLORE, CMIC_MASK_PTINVOKE, CMINVOKECOMMANDINFO,
+    CMINVOKECOMMANDINFOEX,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, DeleteMenu, DestroyMenu, GetCursorPos, GetMenuItemCount,
-    GetMenuItemID, GetMenuItemInfoW, GetMenuStringW, PostMessageW, SetForegroundWindow,
-    TrackPopupMenuEx, HMENU, MENUITEMINFOW, MF_BYPOSITION, MF_SEPARATOR, MF_STRING, MFT_SEPARATOR,
-    MIIM_FTYPE, SW_SHOWNORMAL, TPM_LEFTALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_NULL,
+    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DeleteMenu, DestroyMenu,
+    GetCursorPos, GetMenuItemCount, GetMenuItemID, GetMenuItemInfoW, GetMenuStringW,
+    GetWindowLongPtrW, PostMessageW, RegisterClassW, SetForegroundWindow, SetWindowLongPtrW,
+    TrackPopupMenuEx, GWLP_USERDATA, HMENU, MENUITEMINFOW, MF_BYPOSITION, MF_SEPARATOR, MF_STRING,
+    MFT_SEPARATOR, MIIM_FTYPE, SW_SHOWNORMAL, TPM_LEFTALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON,
+    WINDOW_EX_STYLE, WINDOW_STYLE, WM_DRAWITEM, WM_INITMENUPOPUP, WM_MEASUREITEM, WM_MENUCHAR,
+    WM_NULL, WNDCLASSW,
 };
+
+// ---- メニューメッセージ転送用の非表示オーナーウィンドウ ----
+// シェルの「新規作成」「送る」サブメニューは WM_INITMENUPOPUP を IContextMenu2/3 に
+// 転送して初めて中身が作られる(7-Zip等のアイコン描画も WM_DRAWITEM 転送が必要)。
+// tauri のメインウィンドウをオーナーにすると転送できないため、専用の wndproc を持つ
+// 隠しウィンドウを作り、それをメニューのオーナーにする。
+
+struct MenuMsgTarget {
+    cm2: Option<IContextMenu2>,
+    cm3: Option<IContextMenu3>,
+}
+
+unsafe extern "system" fn menu_host_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    if matches!(
+        msg,
+        WM_INITMENUPOPUP | WM_DRAWITEM | WM_MEASUREITEM | WM_MENUCHAR
+    ) {
+        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const MenuMsgTarget;
+        if !ptr.is_null() {
+            let target = &*ptr;
+            if let Some(cm3) = &target.cm3 {
+                let mut result = LRESULT(0);
+                if cm3.HandleMenuMsg2(msg, wparam, lparam, Some(&mut result)).is_ok() {
+                    return if msg == WM_MENUCHAR { result } else { LRESULT(0) };
+                }
+            } else if let Some(cm2) = &target.cm2 {
+                if cm2.HandleMenuMsg(msg, wparam, lparam).is_ok() {
+                    return LRESULT(0);
+                }
+            }
+        }
+    }
+    DefWindowProcW(hwnd, msg, wparam, lparam)
+}
+
+thread_local! {
+    static MENU_HOST_HWND: Cell<isize> = const { Cell::new(0) };
+}
+
+/// メニューオーナー用の隠しウィンドウをこのスレッドに1つだけ作って返す
+unsafe fn menu_host_window() -> HWND {
+    MENU_HOST_HWND.with(|cell| {
+        if cell.get() == 0 {
+            let class_name = to_wide("CustomExplorerMenuHost");
+            let hinstance = GetModuleHandleW(None).unwrap_or_default();
+            let wc = WNDCLASSW {
+                lpfnWndProc: Some(menu_host_proc),
+                hInstance: hinstance.into(),
+                lpszClassName: PCWSTR::from_raw(class_name.as_ptr()),
+                ..Default::default()
+            };
+            let _ = RegisterClassW(&wc); // 2回目以降は既登録エラーになるが無視してよい
+            if let Ok(hwnd) = CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                PCWSTR::from_raw(class_name.as_ptr()),
+                PCWSTR::null(),
+                WINDOW_STYLE(0),
+                0,
+                0,
+                0,
+                0,
+                None,
+                None,
+                Some(hinstance.into()),
+                None,
+            ) {
+                cell.set(hwnd.0 as isize);
+            }
+        }
+        HWND(cell.get() as *mut _)
+    })
+}
 
 #[derive(Deserialize, Clone)]
 pub struct ExtraMenuItem {
@@ -119,20 +202,31 @@ unsafe fn track_menu(
 
         remove_hidden_items(hmenu, hidden);
 
+        // 「新規作成」「送る」等の遅延生成サブメニューを動かすため、
+        // メニューメッセージを IContextMenu2/3 に転送する隠しウィンドウをオーナーにする
+        let target = MenuMsgTarget {
+            cm2: cm.cast().ok(),
+            cm3: cm.cast().ok(),
+        };
+        let host = menu_host_window();
+        let owner = if host.0.is_null() { hwnd } else { host };
+        SetWindowLongPtrW(owner, GWLP_USERDATA, &target as *const MenuMsgTarget as isize);
+
         let mut pt = POINT::default();
         let _ = GetCursorPos(&mut pt);
-        let _ = SetForegroundWindow(hwnd);
+        let _ = SetForegroundWindow(owner);
 
         let cmd = TrackPopupMenuEx(
             hmenu,
             (TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD).0,
             pt.x,
             pt.y,
-            hwnd,
+            owner,
             None,
         );
         // TPM_RETURNCMD 指定時、戻り値(BOOL)が選択されたコマンドID
-        let _ = PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0));
+        let _ = PostMessageW(Some(owner), WM_NULL, WPARAM(0), LPARAM(0));
+        SetWindowLongPtrW(owner, GWLP_USERDATA, 0);
         let cmd = cmd.0 as u32;
 
         if cmd == 0 {

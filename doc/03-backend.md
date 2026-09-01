@@ -159,7 +159,11 @@ Win32_System_DataExchange, Win32_System_Memory)。
 - 背景メニュー: `BindToObject` → `CreateViewObject`
 - アプリ独自項目は `EXTRA_ID_BASE = 0x7000` 起点で先頭に `AppendMenuW`、シェル項目は ID 1〜0x6FFF で `QueryContextMenu`
 - `hidden_items` はラベル部分一致(`&` 除去+小文字化)で `DeleteMenu`、その後セパレータの連続/先頭/末尾を整理
-- `GetCursorPos` の物理座標で `TrackPopupMenuEx`(`TPM_RETURNCMD`)、直前に `SetForegroundWindow`、直後に `PostMessageW(WM_NULL)`
+- **メニューメッセージ転送**: 「新規作成」「送る」等のサブメニューは `WM_INITMENUPOPUP` を
+  `IContextMenu2/3::HandleMenuMsg(2)` に転送して初めて中身が作られる(7-Zip等のアイコン描画は
+  `WM_DRAWITEM`/`WM_MEASUREITEM`)。専用 wndproc を持つ隠しウィンドウ(`CustomExplorerMenuHost`、
+  スレッドに1つ、`GWLP_USERDATA` に転送先を差し込む)をメニューのオーナーにして転送する
+- `GetCursorPos` の物理座標で `TrackPopupMenuEx`(`TPM_RETURNCMD`、オーナーは上記隠しウィンドウ)、直前に `SetForegroundWindow`、直後に `PostMessageW(WM_NULL)`
 - シェル項目は `InvokeCommand`(序数verb)で実行
 
 ### clipboard.rs — クリップボード
