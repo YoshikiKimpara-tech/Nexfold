@@ -43,6 +43,9 @@ export const openPathShell = (path: string) => invoke<void>("open_path_shell", {
 /** OSへのドラッグアウト (シェルネイティブ DoDragDrop)。ドロップ完了まで解決しない */
 export const startOsDrag = (paths: string[]) => invoke<void>("start_os_drag", { paths });
 
+/** OSからのドロップ受け入れ (自前IDropTarget) をWebViewの子ウィンドウ群に登録する */
+export const installOsDropTarget = () => invoke<string[]>("install_os_drop_target");
+
 export const setDefaultFolderApp = (enable: boolean) =>
   invoke<boolean>("set_default_folder_app", { enable });
 

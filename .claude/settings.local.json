@@ -73,7 +73,32 @@
       "Bash(git commit -m 'release: v1.2.1 \\(設定UIタブ化+移動+リサイズ / 背景画像の安定化 / ペイン透過統一 / 既定アプリ機能削除\\) *)",
       "Bash(git commit -m 'feat: お気に入りの表示名変更 + 新規タブをまっさらな状態で開くように *)",
       "PowerShell(Start-Process \"C:\\\\workspace\"; Start-Sleep -Seconds 2; \"launched via ShellExecute \\(Win+R相当\\)\")",
-      "Bash(git commit -m 'feat: 「フォルダを開く既定のアプリ」設定を復活 \\(Win+R のパス実行対応\\) *)"
+      "Bash(git commit -m 'feat: 「フォルダを開く既定のアプリ」設定を復活 \\(Win+R のパス実行対応\\) *)",
+      "Bash(sed -i 's/\"version\": \"1.2.1\"/\"version\": \"1.2.2\"/' src-tauri/tauri.conf.json package.json)",
+      "Bash(sed -i '3s/version = \"1.2.1\"/version = \"1.2.2\"/' src-tauri/Cargo.toml)",
+      "Bash(sed -i '/^name = \"tauri-app\"$/{n;s/version = \"1.2.1\"/version = \"1.2.2\"/}' src-tauri/Cargo.lock)",
+      "Bash(git commit -m 'release: v1.2.2 \\(お気に入り表示名 / まっさら新規タブ / 既定フォルダーアプリ復活\\) *)",
+      "PowerShell(cmd /c \"scripts\\\\default-folder-app-enable.cmd C:\\\\workspace\\\\custom-explorer\\\\src-tauri\\\\target\\\\debug\\\\tauri-app.exe <nul\"; \"\"; \"--- registry after enable:\"; \\(Get-ItemProperty \"Registry::HKEY_CLASSES_ROOT\\\\Folder\\\\shell\\\\open\\\\command\"\\).\"\\(default\\)\"; \"\"; cmd /c \"scripts\\\\default-folder-app-disable.cmd <nul\"; \"--- keys after disable:\"; foreach \\($c in \"Folder\",\"Directory\",\"Drive\"\\) { if \\(Test-Path \"HKCU:\\\\Software\\\\Classes\\\\$c\\\\shell\\\\open\"\\) { \"$c : EXISTS\" } else { \"$c : clean\" } })",
+      "PowerShell(cmd /c \"scripts\\\\default-folder-app-enable.cmd C:\\\\workspace\\\\custom-explorer\\\\src-tauri\\\\target\\\\debug\\\\tauri-app.exe <nul\"; \"--- registry after enable:\"; \\(Get-ItemProperty \"Registry::HKEY_CLASSES_ROOT\\\\Folder\\\\shell\\\\open\\\\command\"\\).\"\\(default\\)\"; \"DelegateExecute='\" + \\(Get-ItemProperty \"Registry::HKEY_CLASSES_ROOT\\\\Folder\\\\shell\\\\open\\\\command\"\\).DelegateExecute + \"'\"; cmd /c \"scripts\\\\default-folder-app-disable.cmd <nul\"; \"--- keys after disable:\"; foreach \\($c in \"Folder\",\"Directory\",\"Drive\"\\) { if \\(Test-Path \"HKCU:\\\\Software\\\\Classes\\\\$c\\\\shell\\\\open\"\\) { \"$c : EXISTS\" } else { \"$c : clean\" } })",
+      "Bash(git commit -m 'feat: 既定フォルダーアプリの手動登録/解除スクリプトを追加 *)",
+      "Bash(sed -i 's/\"version\": \"1.2.2\"/\"version\": \"1.2.3\"/' src-tauri/tauri.conf.json package.json)",
+      "Bash(sed -i '3s/version = \"1.2.2\"/version = \"1.2.3\"/' src-tauri/Cargo.toml)",
+      "Bash(sed -i '/^name = \"tauri-app\"$/{n;s/version = \"1.2.2\"/version = \"1.2.3\"/}' src-tauri/Cargo.lock)",
+      "Bash(git commit -m 'release: v1.2.3 \\(既定アプリ手動登録スクリプト + リリースAssetsに追加\\) *)",
+      "Bash(git commit -m 'feat: ファイルのお気に入りはダブルクリックで開くように変更 *)",
+      "Bash(git commit -m 'fix: 長いパスでもパスバー右端にクリック用の余白を確保 *)",
+      "Bash(sed -i 's/\"version\": \"1.2.3\"/\"version\": \"1.2.4\"/' src-tauri/tauri.conf.json package.json)",
+      "Bash(sed -i '3s/version = \"1.2.3\"/version = \"1.2.4\"/' src-tauri/Cargo.toml)",
+      "Bash(sed -i '/^name = \"tauri-app\"$/{n;s/version = \"1.2.3\"/version = \"1.2.4\"/}' src-tauri/Cargo.lock)",
+      "Bash(git commit -m 'release: v1.2.4 \\(ファイルお気に入りのダブルクリック化 / パスバー右端の余白\\) *)",
+      "Bash(git commit -m 'fix: シェルメニューの「新規作成」「送る」サブメニューが機能しない問題を修正 *)",
+      "Bash(git commit -m 'fix: 実行ファイル名を CustomExplorer.exe に変更 + 手動登録スクリプトの exe 検出を修正 *)",
+      "Bash(sed -i 's/\"version\": \"1.2.4\"/\"version\": \"1.2.5\"/' src-tauri/tauri.conf.json package.json)",
+      "Bash(sed -i '3s/version = \"1.2.4\"/version = \"1.2.5\"/' src-tauri/Cargo.toml)",
+      "Bash(sed -i '/^name = \"tauri-app\"$/{n;s/version = \"1.2.4\"/version = \"1.2.5\"/}' src-tauri/Cargo.lock)",
+      "Bash(git commit -m 'release: v1.2.5 \\(新規作成/送るメニュー修正 / exe名変更 / cmdダウンロード化\\) *)",
+      "Bash(xargs grep -l \"RegisterDragDrop\\\\|AllowExternalDrop\")",
+      "PowerShell(Stop-Process *)"
     ]
   }
 }

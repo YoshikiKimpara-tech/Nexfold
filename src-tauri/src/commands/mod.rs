@@ -3,6 +3,7 @@ pub mod clipboard;
 pub mod default_app;
 pub mod drag_out;
 pub mod drives;
+pub mod drop_target;
 pub mod fonts;
 pub mod folder_size;
 pub mod fs_list;

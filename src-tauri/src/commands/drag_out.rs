@@ -6,7 +6,6 @@
 //! DoDragDrop で渡す自前実装に置き換えた。
 
 use crate::error::AppError;
-use std::sync::mpsc;
 use windows::core::implement;
 use windows::Win32::Foundation::{
     COLORREF, DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, POINT, SIZE, S_OK,
@@ -34,6 +33,18 @@ use windows::core::BOOL;
 
 fn to_wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+/// デバッグ用ステージログ (%TEMP%\ce-drag.log)。問題解析時のみ参照する
+fn dbg_log(msg: &str) {
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(std::env::temp_dir().join("ce-drag.log"))
+    {
+        let _ = writeln!(f, "{}", msg);
+    }
 }
 
 #[implement(IDropSource)]
@@ -159,49 +170,44 @@ unsafe fn attach_drag_image(data: &IDataObject, first_path: &str) {
     }
 }
 
-fn run_on_main<F: FnOnce() -> Result<(), AppError> + Send + 'static>(
-    window: tauri::WebviewWindow,
-    f: F,
-) -> Result<(), AppError> {
-    let (tx, rx) = mpsc::channel();
-    window
-        .run_on_main_thread(move || {
-            let _ = tx.send(f());
-        })
-        .map_err(|e| AppError::msg(e.to_string()))?;
-    rx.recv().map_err(|e| AppError::msg(e.to_string()))?
-}
-
 /// OSドラッグを開始する。マウス左ボタンが押されたままの状態で呼ぶこと。
-/// ドロップ完了/キャンセルまでブロックする (メインスレッドのモーダルループ)。
+/// ドロップ完了/キャンセルまでブロックする。
+/// メインスレッド(taoイベントループ内)で DoDragDrop を回すと入力ポンプが競合して
+/// 固まるため、旧 drag-rs プラグインと同様にワーカースレッドで実行する
+/// (DoDragDrop がスレッド上に自前の隠しウィンドウを作って入力を処理する)。
 #[tauri::command]
-pub async fn start_os_drag(
-    window: tauri::WebviewWindow,
-    paths: Vec<String>,
-) -> Result<(), AppError> {
+pub async fn start_os_drag(paths: Vec<String>) -> Result<(), AppError> {
     if paths.is_empty() {
         return Ok(());
     }
-    run_on_main(window, move || unsafe {
+    tauri::async_runtime::spawn_blocking(move || unsafe {
+        dbg_log("start_os_drag: enter");
         // 左ボタンが既に離されていたら何もしない。押下なしで DoDragDrop に入ると
         // マウスキャプチャが効かず、入力を受け取れないまま固まることがある
         if (GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000) == 0 {
+            dbg_log("start_os_drag: button not down, skip");
             return Ok(());
         }
         // tao が初期化済みなら S_FALSE が返るだけ
         let _ = OleInitialize(None);
+        dbg_log("start_os_drag: ole init done");
         let data = shell_data_object(&paths)?;
+        dbg_log("start_os_drag: data object ok");
         attach_drag_image(&data, &paths[0]);
+        dbg_log("start_os_drag: drag image done");
         let source: IDropSource = DropSource.into();
         let mut effect = DROPEFFECT(0);
         // MOVEを許可すると「ターゲットがコピー後にソース削除を期待する」ケースで
         // 削除されず不整合になりうるため、コピー/リンクのみ許可する
-        let _ = DoDragDrop(
+        let hr = DoDragDrop(
             &data,
             &source,
             DROPEFFECT_COPY | DROPEFFECT_LINK,
             &mut effect,
         );
+        dbg_log(&format!("start_os_drag: DoDragDrop returned {:?} effect={:?}", hr, effect));
         Ok(())
     })
+    .await
+    .map_err(|e| AppError::msg(e.to_string()))?
 }

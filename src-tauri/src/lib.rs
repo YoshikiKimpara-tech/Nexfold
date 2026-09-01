@@ -3,8 +3,8 @@ mod error;
 mod state;
 
 use commands::{
-    cleanup, clipboard, default_app, drag_out, drives, folder_size, fonts, fs_list, fs_ops, icons,
-    rename_batch, search, shell_menu, shell_open, themes, undo, watch,
+    cleanup, clipboard, default_app, drag_out, drives, drop_target, folder_size, fonts, fs_list,
+    fs_ops, icons, rename_batch, search, shell_menu, shell_open, themes, undo, watch,
 };
 use tauri::{Emitter, Manager};
 
@@ -61,6 +61,7 @@ pub fn run() {
             shell_menu::show_shell_background_menu,
             shell_open::open_path_shell,
             drag_out::start_os_drag,
+            drop_target::install_os_drop_target,
             default_app::set_default_folder_app,
             default_app::is_default_folder_app,
             default_app::take_startup_dirs,
