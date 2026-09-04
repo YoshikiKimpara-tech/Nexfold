@@ -102,7 +102,22 @@
       "Bash(git commit -m 'fix: Outlookメールのドロップ対応を完成 + ドラッグアウトをメインスレッド実行に戻す *)",
       "Bash(git commit -m 'feat: ファイル操作/表示の改善5点 *)",
       "Bash(git commit -m 'feat: お気に入りメニューの整理と削除確認 *)",
-      "Bash(git commit -m 'fix: Sidebar.tsx に混入していた NUL 文字を除去 *)"
+      "Bash(git commit -m 'fix: Sidebar.tsx に混入していた NUL 文字を除去 *)",
+      "Bash(git commit -m 'feat: 確認ダイアログをネイティブMessageBoxからテーマ追従のアプリ内ダイアログに変更 *)",
+      "Bash(sed -i 's/\"version\": \"1.2.5\"/\"version\": \"1.3.0\"/' src-tauri/tauri.conf.json package.json)",
+      "Bash(sed -i '3s/version = \"1.2.5\"/version = \"1.3.0\"/' src-tauri/Cargo.toml)",
+      "Bash(sed -i '/^name = \"tauri-app\"$/{n;s/version = \"1.2.5\"/version = \"1.3.0\"/}' src-tauri/Cargo.lock)",
+      "Bash(git commit -m 'release: v1.3.0 \\(Outlookドロップ / 切り取り表示 / コピー複製 / ペイン別列幅 / テーマ確認ダイアログ 他\\) *)",
+      "Bash(git commit -m 'feat: 確認ダイアログの←→キー選択 / 行コピーボタンを列の真横に / グループの視認性改善 *)",
+      "Bash(sed -i 's/\"version\": \"1.3.0\"/\"version\": \"1.3.1\"/' src-tauri/tauri.conf.json package.json)",
+      "Bash(sed -i '3s/version = \"1.3.0\"/version = \"1.3.1\"/' src-tauri/Cargo.toml)",
+      "Bash(sed -i '/^name = \"tauri-app\"$/{n;s/version = \"1.3.0\"/version = \"1.3.1\"/}' src-tauri/Cargo.lock)",
+      "Bash(git commit -m 'release: v1.3.1 \\(確認ダイアログのキー選択 / コピーボタン位置 / グループ視認性\\) *)",
+      "Bash(sed -i 's/cursor: col-resize;/cursor: ew-resize;/g; s/cursor: row-resize;/cursor: ns-resize;/g' src/styles/global.css)",
+      "Bash(sed -i 's/document.body.style.cursor = \"col-resize\";/document.body.style.cursor = \"ew-resize\";/' src/components/sidebar/Sidebar.tsx)",
+      "Bash(sed -i 's/document.body.style.cursor = vertical ? \"row-resize\" : \"col-resize\";/document.body.style.cursor = vertical ? \"ns-resize\" : \"ew-resize\";/' src/components/pane/PaneContainer.tsx)",
+      "Bash(git commit -m 'fix: リサイズカーソルを ew-resize / ns-resize に変更 *)",
+      "Bash(pnpm add *)"
     ]
   }
 }

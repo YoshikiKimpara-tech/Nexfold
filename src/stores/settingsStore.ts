@@ -54,6 +54,8 @@ export interface Settings {
   paneDividerVisible: boolean;
   /** テーマの彩度係数 (0-2、1=そのまま) */
   themeVividness: number;
+  /** クイックオープンのグローバルホットキー (Win+R相当。空=無効) */
+  quickOpenHotkey: string;
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -87,6 +89,7 @@ const DEFAULT_SETTINGS: Settings = {
   confirmDrop: true,
   paneDividerVisible: true,
   themeVividness: 1,
+  quickOpenHotkey: "Ctrl+Alt+R",
 };
 
 const store = new LazyStore("settings.json");
@@ -166,6 +169,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       confirmDrop: s.confirmDrop,
       paneDividerVisible: s.paneDividerVisible,
       themeVividness: s.themeVividness,
+      quickOpenHotkey: s.quickOpenHotkey,
     });
   },
 }));

@@ -65,7 +65,8 @@ export function ColumnHeader({ paneId, tabId }: Props) {
     <div key={key} className="col-wrap" style={{ width: widths[key] }}>
       <button
         className="col"
-        style={{ width: "100%" }}
+        // サイズ列は値が右寄せなのでタイトルも右寄せにして視覚を揃える
+        style={{ width: "100%", justifyContent: key === "size" ? "flex-end" : undefined }}
         onClick={() => {
           const sk = SORTABLE[key];
           if (sk) setSort(tabId, sk);
@@ -81,8 +82,6 @@ export function ColumnHeader({ paneId, tabId }: Props) {
     <div className="file-list-header">
       {headerCell("name", ja.columns.name)}
       {columns.filter((c) => c.visible).map((c) => headerCell(c.key, ja.columns[c.key]))}
-      {/* 行側のパスコピーボタンは最終カラムの真横に来るため、スペーサーも同位置に置く */}
-      <div className="row-copy-spacer" />
       <div style={{ flex: 1 }} />
     </div>
   );

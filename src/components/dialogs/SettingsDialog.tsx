@@ -449,6 +449,23 @@ export function SettingsDialog() {
             <>
               <div className="settings-row">
                 <span>
+                  {ja.settings.quickOpenHotkey}
+                  <div className="settings-hint">{ja.settings.quickOpenHotkeyHint}</div>
+                </span>
+                <input
+                  style={{ width: 160 }}
+                  defaultValue={settings.quickOpenHotkey}
+                  placeholder="Ctrl+Alt+R"
+                  spellCheck={false}
+                  onBlur={(e) => settings.update({ quickOpenHotkey: e.target.value.trim() })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                  }}
+                />
+              </div>
+
+              <div className="settings-row">
+                <span>
                   {ja.settings.defaultApp}
                   <div className="settings-hint">{ja.settings.defaultAppHint}</div>
                 </span>

@@ -27,6 +27,8 @@ import {
   onSearchResult,
 } from "./ipc/events";
 import { takeStartupDirs } from "./ipc/commands";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 import { useSearchStore } from "./stores/searchStore";
 import { ja } from "./i18n/ja";
 import { useDirectoryStore } from "./stores/directoryStore";
@@ -57,10 +59,44 @@ if (import.meta.env.DEV) {
   });
 }
 
+/** クイックオープン (Win+R相当): ウィンドウを前面化して空タブのパス入力へ */
+async function quickOpen() {
+  const win = getCurrentWindow();
+  await win.show().catch(() => {});
+  await win.unminimize().catch(() => {});
+  await win.setFocus().catch(() => {});
+  const tabs = useTabsStore.getState();
+  const active = tabs.activeTab(tabs.activePaneId);
+  if (active.path) {
+    tabs.openTab(tabs.activePaneId, ""); // 空タブ (パス入力にautofocus)
+  } else {
+    // すでに空タブなら入力欄へフォーカスし直す
+    document.querySelector<HTMLInputElement>(".path-bar input")?.focus();
+  }
+}
+
 export default function App() {
   const loaded = useSettingsStore((s) => s.loaded);
   const sidebarVisible = useSettingsStore((s) => s.sidebarVisible);
+  const quickOpenHotkey = useSettingsStore((s) => s.quickOpenHotkey);
   const initialized = useRef(false);
+
+  // グローバルホットキーの登録 (設定変更で再登録。空欄なら解除のみ)
+  useEffect(() => {
+    if (!loaded) return;
+    void (async () => {
+      await unregisterAll().catch(() => {});
+      const accel = quickOpenHotkey.trim();
+      if (!accel) return;
+      try {
+        await register(accel, (e) => {
+          if (e.state === "Pressed") void quickOpen();
+        });
+      } catch (err) {
+        useFileOpsStore.getState().finishOp("", ja.settings.hotkeyError(String(err)));
+      }
+    })();
+  }, [loaded, quickOpenHotkey]);
 
   useEffect(() => {
     // 初期ロードは一度だけ。イベント購読はStrictModeの再マウントでも毎回張り直す

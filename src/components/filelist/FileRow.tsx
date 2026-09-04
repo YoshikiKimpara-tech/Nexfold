@@ -145,28 +145,48 @@ export const FileRow = memo(function FileRow({
           </span>
         )}
       </div>
-      {columns.map((c) => (
+      {columns.map((c, i) => (
         <div
           key={c.key}
-          className={clsx("col", { num: c.key === "size" })}
-          style={{ width: c.width }}
+          className="col"
+          style={{ width: c.width, display: "flex", alignItems: "center", gap: 4 }}
         >
-          {columnValue(entry, c.key, folderSize)}
+          <span
+            className={clsx("col-value", { num: c.key === "size" })}
+            style={{
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              // サイズ列は右寄せを維持しつつ、コピーボタンをその直後に置く
+              flex: c.key === "size" ? 1 : undefined,
+              textAlign: c.key === "size" ? "right" : undefined,
+            }}
+          >
+            {columnValue(entry, c.key, folderSize)}
+          </span>
+          {i === columns.length - 1 && copyButton(copied, copyPath)}
         </div>
       ))}
-      <button
-        className="row-copy"
-        title={ja.toolbar.copyPath}
-        // 行のドラッグ開始・クリック選択・ダブルクリックを巻き込まない
-        onPointerDownCapture={(e) => e.stopPropagation()}
-        onDoubleClick={(e) => e.stopPropagation()}
-        onClick={(e) => {
-          e.stopPropagation();
-          copyPath();
-        }}
-      >
-        {copied ? <Check size={13} color="var(--color-accent)" /> : <Copy size={13} />}
-      </button>
+      {columns.length === 0 && copyButton(copied, copyPath)}
     </div>
   );
 });
+
+/** 最終カラムの値の直後に置くパスコピーボタン */
+function copyButton(copied: boolean, copyPath: () => void) {
+  return (
+    <button
+      className="row-copy"
+      title={ja.toolbar.copyPath}
+      // 行のドラッグ開始・クリック選択・ダブルクリックを巻き込まない
+      onPointerDownCapture={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        copyPath();
+      }}
+    >
+      {copied ? <Check size={13} color="var(--color-accent)" /> : <Copy size={13} />}
+    </button>
+  );
+}
