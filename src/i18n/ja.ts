@@ -259,6 +259,7 @@ export const ja = {
     quickOpenHotkeyHint:
       "どこからでもこのアプリを前面化してパス入力を開くグローバルキー (Win+R代わり)。空欄で無効。例: Ctrl+Shift+Space / Ctrl+Alt+R",
     hotkeyError: (msg: string) => `ホットキーを登録できませんでした: ${msg}`,
+    quickOpenShortcutLabel: "クイックオープン: どこからでも前面化してパス入力 (グローバル・操作タブで変更可)",
     shortcuts: "キーボードショートカット",
     open: "設定",
   },

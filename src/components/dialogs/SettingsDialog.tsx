@@ -533,6 +533,12 @@ export function SettingsDialog() {
                   <span>{label}</span>
                 </div>
               ))}
+              {settings.quickOpenHotkey.trim() && (
+                <div className="shortcut-row">
+                  <kbd>{settings.quickOpenHotkey.trim()}</kbd>
+                  <span>{ja.settings.quickOpenShortcutLabel}</span>
+                </div>
+              )}
             </div>
           )}
         </div>
