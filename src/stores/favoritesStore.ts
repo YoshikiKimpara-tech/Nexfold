@@ -32,8 +32,6 @@ interface FavoritesState {
   removeGroup: (name: string) => void;
   renameGroup: (oldName: string, newName: string) => void;
   setGroup: (path: string, group: string | null) => void;
-  /** グループの親を変更する (null = 最上位へ) */
-  setGroupParent: (name: string, parent: string | null) => void;
   /** 表示名(ニックネーム)を変更する。空ならフォルダ名に戻す。実フォルダ名は変更しない */
   renameFavorite: (path: string, name: string) => void;
   /** path のお気に入りを targetPath の直前(after=trueなら直後)へ移動する(グループも移動先に合わせる) */
@@ -121,15 +119,6 @@ export const useFavoritesStore = create<FavoritesState>((set, get) => {
         favorites: get().favorites.map((f) =>
           f.group && removed.has(f.group) ? { ...f, group: undefined } : f,
         ),
-      });
-    },
-    setGroupParent: (name, parent) => {
-      const target = parent ? get().groups.find((g) => g.name === parent) : null;
-      // 自分に子がいる場合や親がサブグループの場合はネストさせない (2階層まで)
-      const hasChildren = get().groups.some((g) => g.parent === name);
-      const newParent = !hasChildren && target && !target.parent ? target.name : undefined;
-      commit({
-        groups: get().groups.map((g) => (g.name === name ? { ...g, parent: newParent } : g)),
       });
     },
     setGroup: (path, group) => {

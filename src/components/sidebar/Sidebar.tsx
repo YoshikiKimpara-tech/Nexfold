@@ -251,11 +251,6 @@ function groupContextMenu(e: React.MouseEvent, group: FavGroup) {
           onSubmit: (name) => useFavoritesStore.getState().addGroup(name, group.name),
         }),
     });
-  } else {
-    items.push({
-      label: ja.sidebar.moveGroupToTop,
-      onClick: () => useFavoritesStore.getState().setGroupParent(group.name, null),
-    });
   }
   items.push({
     label: ja.sidebar.renameGroup,
