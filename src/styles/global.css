@@ -607,8 +607,16 @@ input:focus {
   background: transparent;
 }
 
+/* ヘッダーを一覧の横スクロールへ追従させるためのクリップ枠 (scrollLeftはJSで同期) */
+.header-clip {
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
 .file-list-header {
   display: flex;
+  width: max-content;
+  min-width: 100%;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-bg-secondary);
   font-size: var(--font-size-small);

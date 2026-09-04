@@ -132,8 +132,7 @@ export const FileRow = memo(function FileRow({
     >
       <div
         className="col col-name"
-        // ペイン幅が足りないときは名前列だけ縮めて他の列を見えるまま保つ
-        style={{ width: nameWidth, flex: "0 1 auto", minWidth: 100 }}
+        style={{ width: nameWidth, flex: "0 0 auto" }}
         title={showParent ? entry.path : entry.name}
       >
         <FileRowIcon entry={entry} />

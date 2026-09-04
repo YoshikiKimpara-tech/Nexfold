@@ -47,6 +47,10 @@ export function FileList({ paneId, tabId }: Props) {
   const osDropTarget = useUiStore((s) => view != null && s.osDropDir === view.path);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  // 列がペイン幅に収まらないときは横スクロールで見る (ヘッダーも追従させる)
+  const headerClipRef = useRef<HTMLDivElement>(null);
+  const totalColumnsWidth =
+    widths.name + rowColumns.reduce((sum, c) => sum + c.width, 0) + 30; // 30: コピーボタン分
 
   const drop = useDroppable({
     id: `list:${tabId}`,
@@ -239,7 +243,9 @@ export function FileList({ paneId, tabId }: Props) {
 
   return (
     <div className="file-list">
-      <ColumnHeader paneId={paneId} tabId={tabId} />
+      <div className="header-clip" ref={headerClipRef}>
+        <ColumnHeader paneId={paneId} tabId={tabId} />
+      </div>
       <div
         className={clsx("file-list-body", {
           "drop-target-bg": drop.isOver || osDropTarget,
@@ -251,6 +257,12 @@ export function FileList({ paneId, tabId }: Props) {
         data-dir={view.path}
         onClick={handleBackgroundClick}
         onContextMenu={handleBackgroundContextMenu}
+        onScroll={(e) => {
+          // ヘッダーを一覧の横スクロールに追従させる
+          if (headerClipRef.current) {
+            headerClipRef.current.scrollLeft = e.currentTarget.scrollLeft;
+          }
+        }}
       >
         {!view.path ? (
           <div className="file-list-empty">{ja.list.blankTab}</div>
@@ -265,7 +277,13 @@ export function FileList({ paneId, tabId }: Props) {
             {view.filter ? ja.list.filterNoMatch : ja.list.empty}
           </div>
         ) : (
-          <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
+          <div
+            style={{
+              height: virtualizer.getTotalSize(),
+              position: "relative",
+              minWidth: totalColumnsWidth,
+            }}
+          >
             {virtualizer.getVirtualItems().map((item) => {
               const entry = sorted[item.index];
               return (
