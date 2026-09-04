@@ -62,7 +62,16 @@ export function ColumnHeader({ paneId, tabId }: Props) {
   };
 
   const headerCell = (key: SizableColumnKey, label: string) => (
-    <div key={key} className="col-wrap" style={{ width: widths[key] }}>
+    <div
+      key={key}
+      className="col-wrap"
+      // ペイン幅が足りないときは名前列だけ縮めて他の列を見えるまま保つ
+      style={{
+        width: widths[key],
+        flexShrink: key === "name" ? 1 : 0,
+        minWidth: key === "name" ? MIN_WIDTH.name : undefined,
+      }}
+    >
       <button
         className="col"
         // サイズ列は値が右寄せなのでタイトルも右寄せにして視覚を揃える

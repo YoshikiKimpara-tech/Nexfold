@@ -299,6 +299,8 @@ input:focus {
   flex-direction: column;
   flex: 1;
   min-width: 0;
+  /* 列幅の合計がペイン幅を超えても隣のペインへはみ出させない */
+  overflow: hidden;
 }
 
 /* 背景画像を邪魔しないよう、境界は普段ほぼ見えない細線。ホバーで太くハイライト。

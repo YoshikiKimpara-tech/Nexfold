@@ -132,11 +132,12 @@ export const FileRow = memo(function FileRow({
     >
       <div
         className="col col-name"
-        style={{ width: nameWidth, flex: "0 0 auto" }}
+        // ペイン幅が足りないときは名前列だけ縮めて他の列を見えるまま保つ
+        style={{ width: nameWidth, flex: "0 1 auto", minWidth: 100 }}
         title={showParent ? entry.path : entry.name}
       >
         <FileRowIcon entry={entry} />
-        <span style={{ overflow: "hidden", textOverflow: "ellipsis", flexShrink: 0 }}>
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {entry.name}
         </span>
         {showParent && (
