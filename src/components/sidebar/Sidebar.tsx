@@ -135,28 +135,7 @@ function favoriteContextMenu(e: React.MouseEvent, favorite: Favorite) {
         onSubmit: (name) => useFavoritesStore.getState().renameFavorite(favorite.path, name),
       }),
   });
-  items.push({ separator: true, label: "" });
-  // グループへの移動はドラッグ&ドロップで行う (グループ数だけメニューが伸びるため項目は出さない)
-  items.push({
-    label: ja.sidebar.newGroup,
-    onClick: () =>
-      useUiStore.getState().openDialog({
-        kind: "input",
-        title: ja.sidebar.newGroupTitle,
-        placeholder: ja.sidebar.newGroupPlaceholder,
-        onSubmit: (name) => {
-          const s = useFavoritesStore.getState();
-          s.addGroup(name);
-          s.setGroup(favorite.path, name.trim());
-        },
-      }),
-  });
-  if (favorite.group) {
-    items.push({
-      label: ja.sidebar.removeFromGroup,
-      onClick: () => fav.setGroup(favorite.path, null),
-    });
-  }
+  // グループへの出し入れ・並び替えはすべてドラッグ&ドロップで行う
   items.push({ separator: true, label: "" });
   items.push({
     label: ja.contextMenu.unpinFromFavorites,
@@ -414,6 +393,21 @@ export function Sidebar() {
         group={null}
         className="sidebar-section-title as-button"
         style={{ marginTop: systemDirs ? 12 : 0 }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          useUiStore.getState().openMenu(e.clientX, e.clientY, [
+            {
+              label: ja.sidebar.createGroup,
+              onClick: () =>
+                useUiStore.getState().openDialog({
+                  kind: "input",
+                  title: ja.sidebar.newGroupTitle,
+                  placeholder: ja.sidebar.newGroupPlaceholder,
+                  onSubmit: (name) => useFavoritesStore.getState().addGroup(name),
+                }),
+            },
+          ]);
+        }}
       >
         {ja.sidebar.favorites}
       </GroupDropHeader>
