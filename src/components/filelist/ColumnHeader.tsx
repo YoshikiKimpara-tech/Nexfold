@@ -42,7 +42,11 @@ export function ColumnHeader({ paneId, tabId }: Props) {
     e.preventDefault();
     e.stopPropagation();
     const startX = e.clientX;
-    const startWidth = useSettingsStore.getState().columnWidths[paneId][key];
+    // 保存値ではなく実際の表示幅を基準にする
+    // (名前列はペイン幅に合わせて縮むため、保存値と表示幅がズレていることがある)
+    const startWidth =
+      (e.currentTarget as HTMLElement).parentElement?.getBoundingClientRect().width ??
+      useSettingsStore.getState().columnWidths[paneId][key];
     const onMove = (ev: MouseEvent) => {
       const width = Math.max(MIN_WIDTH[key], startWidth + ev.clientX - startX);
       const s = useSettingsStore.getState();
