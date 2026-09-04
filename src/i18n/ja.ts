@@ -24,6 +24,8 @@ export const ja = {
     newGroup: "新しいグループへ...",
     newGroupTitle: "新しいグループ",
     newGroupPlaceholder: "グループ名",
+    newSubGroup: "サブグループを作成...",
+    moveGroupToTop: "グループの外に出す (最上位へ)",
     removeFromGroup: "グループから外す",
     renameGroup: "グループ名を変更",
     renameGroupTitle: "グループ名の変更",

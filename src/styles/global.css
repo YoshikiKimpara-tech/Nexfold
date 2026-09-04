@@ -251,6 +251,18 @@ input:focus {
   border-left: 2px solid var(--color-border);
 }
 
+/* サブグループの見出しと、その配下のお気に入りはさらに1段深くインデント */
+.sidebar-item.group-header.subgroup {
+  margin-left: 18px;
+  width: calc(100% - 18px);
+  margin-top: 2px;
+}
+
+.sidebar-item.grouped.grouped-deep {
+  margin-left: 36px;
+  width: calc(100% - 36px);
+}
+
 .sidebar-empty {
   padding: 4px 12px;
   font-size: var(--font-size-small);

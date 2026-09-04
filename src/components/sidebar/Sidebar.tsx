@@ -18,7 +18,7 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import { listDrives } from "../../ipc/commands";
 import { ja } from "../../i18n/ja";
-import { useFavoritesStore, type Favorite } from "../../stores/favoritesStore";
+import { useFavoritesStore, type FavGroup, type Favorite } from "../../stores/favoritesStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useTabsStore } from "../../stores/tabsStore";
 import { appConfirm, useUiStore, type MenuItem } from "../../stores/uiStore";
@@ -166,7 +166,7 @@ function favoriteContextMenu(e: React.MouseEvent, favorite: Favorite) {
   useUiStore.getState().openMenu(e.clientX, e.clientY, items);
 }
 
-function FavoriteItem({ favorite }: { favorite: Favorite }) {
+function FavoriteItem({ favorite, depth = 1 }: { favorite: Favorite; depth?: number }) {
   const unpin = useFavoritesStore((s) => s.unpin);
   const isFile = favorite.isDir === false;
   // ファイルの中へは転送できないが、並び替えの挿入先にはなるため droppable 自体は常に有効
@@ -197,6 +197,7 @@ function FavoriteItem({ favorite }: { favorite: Favorite }) {
         "reorder-target-after": drop.isOver && reorderDragging && insertAfter,
         "drop-target": drop.isOver && !reorderDragging && !(isFile && fileDragging),
         grouped: !!favorite.group,
+        "grouped-deep": !!favorite.group && depth >= 2,
       })}
       title={isFile ? `${favorite.path}\n${ja.sidebar.fileOpenHint}` : favorite.path}
       // ファイルは誤クリックで開かないようダブルクリックのみで開く (フォルダはクリック)
@@ -232,6 +233,87 @@ function FavoriteItem({ favorite }: { favorite: Favorite }) {
         <X size={12} />
       </span>
     </button>
+  );
+}
+
+function groupContextMenu(e: React.MouseEvent, group: FavGroup) {
+  e.preventDefault();
+  const items: MenuItem[] = [];
+  // サブグループは最上位グループの下にのみ作れる (2階層まで)
+  if (!group.parent) {
+    items.push({
+      label: ja.sidebar.newSubGroup,
+      onClick: () =>
+        useUiStore.getState().openDialog({
+          kind: "input",
+          title: ja.sidebar.newGroupTitle,
+          placeholder: ja.sidebar.newGroupPlaceholder,
+          onSubmit: (name) => useFavoritesStore.getState().addGroup(name, group.name),
+        }),
+    });
+  } else {
+    items.push({
+      label: ja.sidebar.moveGroupToTop,
+      onClick: () => useFavoritesStore.getState().setGroupParent(group.name, null),
+    });
+  }
+  items.push({
+    label: ja.sidebar.renameGroup,
+    onClick: () =>
+      useUiStore.getState().openDialog({
+        kind: "input",
+        title: ja.sidebar.renameGroupTitle,
+        initial: group.name,
+        onSubmit: (name) => useFavoritesStore.getState().renameGroup(group.name, name),
+      }),
+  });
+  items.push({ separator: true, label: "" });
+  items.push({
+    label: ja.sidebar.deleteGroup,
+    danger: true,
+    onClick: () => useFavoritesStore.getState().removeGroup(group.name),
+  });
+  useUiStore.getState().openMenu(e.clientX, e.clientY, items);
+}
+
+/** グループ見出し + 直下のお気に入り。トップレベルはさらにサブグループも描画する */
+function GroupBlock({ group, depth }: { group: FavGroup; depth: 1 | 2 }) {
+  const favorites = useFavoritesStore((s) => s.favorites);
+  const groups = useFavoritesStore((s) => s.groups);
+  const collapsed = useFavoritesStore((s) => s.collapsed);
+  const toggleCollapsed = useFavoritesStore((s) => s.toggleCollapsed);
+
+  const members = favorites.filter((f) => f.group === group.name);
+  const subs = depth === 1 ? groups.filter((g) => g.parent === group.name) : [];
+  const total =
+    members.length +
+    subs.reduce((sum, s) => sum + favorites.filter((f) => f.group === s.name).length, 0);
+  const isCollapsed = collapsed.includes(group.name);
+
+  return (
+    <div>
+      <GroupDropHeader
+        group={group.name}
+        className={clsx("sidebar-item group-header", { subgroup: depth === 2 })}
+        onClick={() => toggleCollapsed(group.name)}
+        onContextMenu={(e) => groupContextMenu(e, group)}
+      >
+        {isCollapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+        <Folder size={13} color="var(--color-accent)" />
+        <span className="label">{group.name}</span>
+        <span className="sub">{total}</span>
+      </GroupDropHeader>
+      {!isCollapsed && (
+        <>
+          {members.map((f) => (
+            <FavoriteItem key={f.path} favorite={f} depth={depth} />
+          ))}
+          {subs.map((s) => (
+            <GroupBlock key={s.name} group={s} depth={2} />
+          ))}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -297,8 +379,6 @@ export function Sidebar() {
   const sidebarWidth = useSettingsStore((s) => s.sidebarWidth);
   const favorites = useFavoritesStore((s) => s.favorites);
   const groups = useFavoritesStore((s) => s.groups);
-  const collapsed = useFavoritesStore((s) => s.collapsed);
-  const toggleCollapsed = useFavoritesStore((s) => s.toggleCollapsed);
   const [drives, setDrives] = useState<DriveInfo[]>([]);
   const [systemDirs, setSystemDirs] = useState<{
     desktop: string;
@@ -347,51 +427,15 @@ export function Sidebar() {
       ) : (
         <>
           {favorites
-            .filter((f) => !f.group || !groups.includes(f.group))
+            .filter((f) => !f.group || !groups.some((g) => g.name === f.group))
             .map((f) => (
               <FavoriteItem key={f.path} favorite={f} />
             ))}
-          {groups.map((g) => {
-            const members = favorites.filter((f) => f.group === g);
-            const isCollapsed = collapsed.includes(g);
-            return (
-              <div key={g}>
-                <GroupDropHeader
-                  group={g}
-                  className="sidebar-item group-header"
-                  onClick={() => toggleCollapsed(g)}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    useUiStore.getState().openMenu(e.clientX, e.clientY, [
-                      {
-                        label: ja.sidebar.renameGroup,
-                        onClick: () =>
-                          useUiStore.getState().openDialog({
-                            kind: "input",
-                            title: ja.sidebar.renameGroupTitle,
-                            initial: g,
-                            onSubmit: (name) =>
-                              useFavoritesStore.getState().renameGroup(g, name),
-                          }),
-                      },
-                      { separator: true, label: "" },
-                      {
-                        label: ja.sidebar.deleteGroup,
-                        danger: true,
-                        onClick: () => useFavoritesStore.getState().removeGroup(g),
-                      },
-                    ]);
-                  }}
-                >
-                  {isCollapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
-                  <Folder size={13} color="var(--color-accent)" />
-                  <span className="label">{g}</span>
-                  <span className="sub">{members.length}</span>
-                </GroupDropHeader>
-                {!isCollapsed && members.map((f) => <FavoriteItem key={f.path} favorite={f} />)}
-              </div>
-            );
-          })}
+          {groups
+            .filter((g) => !g.parent)
+            .map((g) => (
+              <GroupBlock key={g.name} group={g} depth={1} />
+            ))}
         </>
       )}
 

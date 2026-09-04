@@ -11,21 +11,29 @@ export interface Favorite {
   group?: string;
 }
 
+/** グループ (名前はグローバルに一意。parent があればそのグループのサブグループ) */
+export interface FavGroup {
+  name: string;
+  parent?: string;
+}
+
 const store = new LazyStore("favorites.json");
 
 interface FavoritesState {
   favorites: Favorite[];
-  groups: string[];
+  groups: FavGroup[];
   collapsed: string[];
   loaded: boolean;
   load: () => Promise<void>;
   pin: (path: string, isDir: boolean) => void;
   unpin: (path: string) => void;
   isPinned: (path: string) => boolean;
-  addGroup: (name: string) => void;
+  addGroup: (name: string, parent?: string) => void;
   removeGroup: (name: string) => void;
   renameGroup: (oldName: string, newName: string) => void;
   setGroup: (path: string, group: string | null) => void;
+  /** グループの親を変更する (null = 最上位へ) */
+  setGroupParent: (name: string, parent: string | null) => void;
   /** 表示名(ニックネーム)を変更する。空ならフォルダ名に戻す。実フォルダ名は変更しない */
   renameFavorite: (path: string, name: string) => void;
   /** path のお気に入りを targetPath の直前(after=trueなら直後)へ移動する(グループも移動先に合わせる) */
@@ -35,7 +43,7 @@ interface FavoritesState {
   toggleCollapsed: (group: string) => void;
 }
 
-function persist(s: { favorites: Favorite[]; groups: string[]; collapsed: string[] }) {
+function persist(s: { favorites: Favorite[]; groups: FavGroup[]; collapsed: string[] }) {
   void (async () => {
     await store.set("favorites", s.favorites);
     await store.set("groups", s.groups);
@@ -60,7 +68,9 @@ export const useFavoritesStore = create<FavoritesState>((set, get) => {
     load: async () => {
       try {
         const favorites = (await getWithRetry<Favorite[]>(store, "favorites")) ?? [];
-        const groups = (await getWithRetry<string[]>(store, "groups")) ?? [];
+        const rawGroups = (await getWithRetry<(string | FavGroup)[]>(store, "groups")) ?? [];
+        // 旧形式 (文字列配列) からの移行
+        const groups = rawGroups.map((g) => (typeof g === "string" ? { name: g } : g));
         const collapsed = (await getWithRetry<string[]>(store, "collapsed")) ?? [];
         set({ favorites, groups, collapsed, loaded: true });
       } catch {
@@ -77,16 +87,21 @@ export const useFavoritesStore = create<FavoritesState>((set, get) => {
       commit({ favorites: get().favorites.filter((f) => f.path !== path) });
     },
     isPinned: (path) => get().favorites.some((f) => f.path === path),
-    addGroup: (name) => {
+    addGroup: (name, parent) => {
       const n = name.trim();
-      if (!n || get().groups.includes(n)) return;
-      commit({ groups: [...get().groups, n] });
+      if (!n || get().groups.some((g) => g.name === n)) return;
+      // 親が存在しない/親自身がサブグループなら最上位に作る (2階層まで)
+      const p = get().groups.find((g) => g.name === parent);
+      commit({ groups: [...get().groups, { name: n, parent: p && !p.parent ? p.name : undefined }] });
     },
     renameGroup: (oldName, newName) => {
       const n = newName.trim();
-      if (!n || n === oldName || get().groups.includes(n)) return;
+      if (!n || n === oldName || get().groups.some((g) => g.name === n)) return;
       commit({
-        groups: get().groups.map((g) => (g === oldName ? n : g)),
+        groups: get().groups.map((g) => ({
+          name: g.name === oldName ? n : g.name,
+          parent: g.parent === oldName ? n : g.parent,
+        })),
         collapsed: get().collapsed.map((g) => (g === oldName ? n : g)),
         favorites: get().favorites.map((f) =>
           f.group === oldName ? { ...f, group: n } : f,
@@ -94,12 +109,27 @@ export const useFavoritesStore = create<FavoritesState>((set, get) => {
       });
     },
     removeGroup: (name) => {
+      // サブグループごと削除し、所属お気に入りはグループなしへ戻す
+      const removed = new Set(
+        get()
+          .groups.filter((g) => g.name === name || g.parent === name)
+          .map((g) => g.name),
+      );
       commit({
-        groups: get().groups.filter((g) => g !== name),
-        collapsed: get().collapsed.filter((g) => g !== name),
+        groups: get().groups.filter((g) => !removed.has(g.name)),
+        collapsed: get().collapsed.filter((g) => !removed.has(g)),
         favorites: get().favorites.map((f) =>
-          f.group === name ? { ...f, group: undefined } : f,
+          f.group && removed.has(f.group) ? { ...f, group: undefined } : f,
         ),
+      });
+    },
+    setGroupParent: (name, parent) => {
+      const target = parent ? get().groups.find((g) => g.name === parent) : null;
+      // 自分に子がいる場合や親がサブグループの場合はネストさせない (2階層まで)
+      const hasChildren = get().groups.some((g) => g.parent === name);
+      const newParent = !hasChildren && target && !target.parent ? target.name : undefined;
+      commit({
+        groups: get().groups.map((g) => (g.name === name ? { ...g, parent: newParent } : g)),
       });
     },
     setGroup: (path, group) => {
@@ -119,13 +149,20 @@ export const useFavoritesStore = create<FavoritesState>((set, get) => {
     reorderGroup: (name, target, after = false) => {
       if (name === target) return;
       const groups = [...get().groups];
-      const from = groups.indexOf(name);
+      const from = groups.findIndex((g) => g.name === name);
       if (from < 0) return;
-      groups.splice(from, 1);
-      const to =
-        target === null ? 0 : groups.indexOf(target) + (after ? 1 : 0);
-      if (target !== null && groups.indexOf(target) < 0) return;
-      groups.splice(Math.max(0, to), 0, name);
+      const [moved] = groups.splice(from, 1);
+      if (target === null) {
+        groups.unshift({ ...moved, parent: undefined });
+      } else {
+        const t = groups.find((g) => g.name === target);
+        if (!t || t.parent === moved.name) return; // 自分の子の位置へは入れない
+        // 移動先の階層に合わせる。ただし子持ちグループはサブグループ化しない (2階層まで)
+        const hasChildren = groups.some((g) => g.parent === moved.name);
+        const parent = hasChildren ? undefined : t.parent;
+        const to = groups.findIndex((g) => g.name === target) + (after ? 1 : 0);
+        groups.splice(Math.max(0, to), 0, { ...moved, parent });
+      }
       commit({ groups });
     },
     reorder: (path, targetPath, after = false) => {
