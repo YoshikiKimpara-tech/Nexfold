@@ -1,3 +1,4 @@
+pub mod archive;
 pub mod cleanup;
 pub mod clipboard;
 pub mod default_app;

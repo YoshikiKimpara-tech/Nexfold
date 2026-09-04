@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { BatchRenameDialog } from "./components/dialogs/BatchRenameDialog";
 import { CleanupDialog } from "./components/dialogs/CleanupDialog";
+import { CommandPalette } from "./components/dialogs/CommandPalette";
 import { ConfirmDialog } from "./components/dialogs/ConfirmDialog";
 import { InputDialog } from "./components/dialogs/InputDialog";
 import { PaneChoiceDialog } from "./components/dialogs/PaneChoiceDialog";
@@ -116,6 +117,8 @@ export default function App() {
           s.backgroundScale,
         );
         await useFavoritesStore.getState().load();
+        const { useRecentDirsStore } = await import("./stores/recentDirsStore");
+        await useRecentDirsStore.getState().load();
         const { useWorkspacesStore } = await import("./stores/workspacesStore");
         await useWorkspacesStore.getState().load();
         await useTabsStore.getState().load();
@@ -184,6 +187,7 @@ export default function App() {
       <BatchRenameDialog />
       <SettingsDialog />
       <CleanupDialog />
+      <CommandPalette />
       <SearchDialog />
       <SearchResultsOverlay />
       <PreviewOverlay />

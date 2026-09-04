@@ -11,7 +11,7 @@ import {
 } from "../actions/fileActions";
 import { eventToChord, resolveKeymap, type ActionId } from "../keymap";
 import { openEntry } from "../actions/fileActions";
-import { sortEntries, useDirectoryStore } from "../stores/directoryStore";
+import { useDirectoryStore, visibleSorted } from "../stores/directoryStore";
 import { useSearchStore } from "../stores/searchStore";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useUiStore } from "../stores/uiStore";
@@ -19,11 +19,34 @@ import { useUiStore } from "../stores/uiStore";
 export function useKeyboardShortcuts() {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
       const ui = useUiStore.getState();
       if (ui.dialog || ui.confirm) return; // ダイアログ/確認表示中は無効
       if (useSearchStore.getState().open) return; // 検索結果表示中はそちらのキー操作を優先
+
+      const keymapEarly = resolveKeymap(useSettingsStore.getState().keymapOverrides);
+      // コマンドパレットはパス入力中などINPUTにフォーカスがあっても開けるようにする
+      if (keymapEarly.get(eventToChord(e)) === "palette") {
+        e.preventDefault();
+        useUiStore.getState().openDialog({ kind: "palette" });
+        return;
+      }
+
+      const target = e.target as HTMLElement;
+      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
+
+      // インクリメンタルフィルタ中: Esc=解除 / Backspace=1文字削除
+      const filterCtx = activeContext();
+      const filter = filterCtx.view?.filter ?? "";
+      if (filter && e.key === "Escape") {
+        e.preventDefault();
+        useDirectoryStore.getState().setFilter(filterCtx.tab.id, "");
+        return;
+      }
+      if (filter && e.key === "Backspace" && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        useDirectoryStore.getState().setFilter(filterCtx.tab.id, filter.slice(0, -1));
+        return;
+      }
 
       // Backspace = 履歴を戻る(なければ親へ)。Shift+Backspace = 常に親フォルダへ
       if (e.key === "Backspace" && !e.ctrlKey && !e.altKey) {
@@ -44,7 +67,8 @@ export function useKeyboardShortcuts() {
         const ctx = activeContext();
         const v = ctx.view;
         if (!v || v.entries.length === 0) return;
-        const sorted = sortEntries(v.entries, v.sortKey, v.sortAsc, v.folderSizes);
+        const sorted = visibleSorted(v);
+        if (sorted.length === 0) return;
         const dirStore = useDirectoryStore.getState();
         if (e.key === "Enter") {
           if (v.focusIndex != null && sorted[v.focusIndex]) {
@@ -72,9 +96,18 @@ export function useKeyboardShortcuts() {
         return;
       }
 
-      const keymap = resolveKeymap(useSettingsStore.getState().keymapOverrides);
-      const action = keymap.get(eventToChord(e));
-      if (!action) return;
+      const action = keymapEarly.get(eventToChord(e));
+      if (!action) {
+        // どのショートカットでもない文字キー → インクリメンタルフィルタに追記
+        if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey && e.key !== " ") {
+          const ctx = activeContext();
+          if (ctx.view?.path && !ctx.view.loading) {
+            e.preventDefault();
+            useDirectoryStore.getState().setFilter(ctx.tab.id, ctx.view.filter + e.key);
+          }
+        }
+        return;
+      }
       e.preventDefault();
 
       const { tabs, paneId, tab, view } = activeContext();
@@ -92,9 +125,10 @@ export function useKeyboardShortcuts() {
         },
         selectAll: () => {
           if (view) {
+            // フィルタ中は絞り込まれた項目だけを全選択する
             useDirectoryStore
               .getState()
-              .setSelection(tab.id, new Set(view.entries.map((x) => x.path)));
+              .setSelection(tab.id, new Set(visibleSorted(view).map((x) => x.path)));
           }
         },
         copy: () => copySelection("copy"),

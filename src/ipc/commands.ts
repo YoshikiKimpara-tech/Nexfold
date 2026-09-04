@@ -109,6 +109,14 @@ export interface TextPreview {
 export const readTextPreview = (path: string) =>
   invoke<TextPreview>("read_text_preview", { path });
 
+/** 選択項目を destDir\baseName.zip に圧縮する (衝突時は " (2)" 付与)。作成したzipのパスを返す */
+export const zipCreate = (opId: string, sources: string[], destDir: string, baseName: string) =>
+  invoke<string>("zip_create", { opId, sources, destDir, baseName });
+
+/** zipを destDir\<zip名>\ に展開する (衝突時は " (2)" 付与)。作成したフォルダのパスを返す */
+export const zipExtract = (opId: string, zipPath: string, destDir: string) =>
+  invoke<string>("zip_extract", { opId, zipPath, destDir });
+
 export const startWatch = (watchId: string, path: string) =>
   invoke<void>("start_watch", { watchId, path });
 

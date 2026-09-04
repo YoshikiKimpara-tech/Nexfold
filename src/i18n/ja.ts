@@ -46,6 +46,8 @@ export const ja = {
     loading: "読み込み中...",
     itemsCount: (n: number) => `${n} 個の項目`,
     selectedCount: (n: number) => `${n} 個を選択中`,
+    filterCount: (n: number) => `${n} 件`,
+    filterNoMatch: "一致する項目がありません",
     calculating: "計算中...",
     folderType: "フォルダー",
   },
@@ -60,6 +62,8 @@ export const ja = {
     delete: "削除",
     rename: "名前の変更",
     batchRename: "一括リネーム...",
+    compressZip: "ZIPに圧縮",
+    extractZipHere: "ここに展開",
     newFolder: "新しいフォルダー",
     pinToFavorites: "お気に入りにピン留め",
     unpinFromFavorites: "お気に入りから外す",
@@ -169,6 +173,8 @@ export const ja = {
     renameDesc: (n: number) => `${n} 個のリネーム`,
     deleteDesc: (n: number) => `${n} 個の削除`,
     newFolderDesc: "新しいフォルダーの作成",
+    zipCreateDesc: (name: string) => `ZIP圧縮 (${name})`,
+    zipExtractDesc: (name: string) => `ZIP展開 (${name})`,
   },
   preview: {
     unsupported: "このファイルはプレビューできません",
@@ -190,6 +196,14 @@ export const ja = {
     paneChoiceBody: (name: string) => `ワークスペース「${name}」を開くペインを選んでください。`,
     leftPane: "左ペイン",
     rightPane: "右ペイン",
+  },
+  palette: {
+    placeholder: "パス・お気に入り・履歴を検索...",
+    empty: "候補がありません",
+    hint: "↑↓: 選択 / Enter: 開く / Ctrl+Enter: 新しいタブで開く",
+    badgeFav: "★",
+    badgeTab: "タブ",
+    badgeRecent: "履歴",
   },
   dnd: {
     show: "表示",
@@ -267,11 +281,13 @@ export const ja = {
   shortcutActions: {
     switchPane: "ペイン切り替え",
     preview: "プレビュー展開 / 閉じる",
+    palette: "コマンドパレット (パス/お気に入り/履歴へジャンプ)",
   },
   // keymap.ts にないハードコードされたキー操作
   shortcutExtras: [
     ["Backspace", "履歴を戻る (履歴が無ければ親フォルダへ)"],
     ["Shift+Backspace", "常に親フォルダへ"],
     ["Ctrl+ドロップ", "ドラッグ&ドロップをコピーではなく移動に"],
+    ["文字キー", "表示中の一覧を名前で絞り込み (Escで解除)"],
   ],
 } as const;

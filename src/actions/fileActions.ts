@@ -14,6 +14,8 @@ import {
   renameItem,
   restoreFromTrash,
   setClipboardFiles,
+  zipCreate,
+  zipExtract,
 } from "../ipc/commands";
 import { useDirectoryStore } from "../stores/directoryStore";
 import { useFavoritesStore } from "../stores/favoritesStore";
@@ -240,8 +242,12 @@ export function openBatchRename() {
   useUiStore.getState().openDialog({ kind: "batchRename", tabId: tab.id });
 }
 
+/** zip内の仮想パス ("C:\a\b.zip\inner") かどうか */
+export const isZipVirtualPath = (p: string) => /\.zip\\/i.test(p);
+
 export function openEntry(paneId: PaneId, entry: FileEntry) {
-  if (entry.isDir) useTabsStore.getState().navigate(paneId, entry.path);
+  // zipはフォルダのようにタブ内で中身を閲覧する (外部アプリで開くのは右クリックから)
+  if (entry.isDir || entry.ext === "zip") useTabsStore.getState().navigate(paneId, entry.path);
   // plugin-opener は一部の関連付け(Office等)で失敗するため ShellExecuteW 直呼びで開く
   else void openFileDefault(entry.path);
 }
@@ -265,6 +271,45 @@ export function openInOtherPane(paneId: PaneId, path: string) {
 
 export function revealInExplorer(path: string) {
   void revealItemInDir(path);
+}
+
+/** 選択項目をZIPに圧縮する。進捗/エラーは file-op イベント経由で表示される */
+export async function compressToZip(sources: string[], destDir: string) {
+  if (sources.length === 0) return;
+  const stem = (p: string) => {
+    const b = basename(p);
+    const i = b.lastIndexOf(".");
+    return i > 0 ? b.slice(0, i) : b;
+  };
+  const base = sources.length === 1 ? stem(sources[0]) : basename(destDir) || "アーカイブ";
+  try {
+    const created = await zipCreate(crypto.randomUUID(), sources, destDir, base);
+    useUndoStore.getState().push({
+      kind: "copy",
+      createdPaths: [created],
+      desc: ja.undo.zipCreateDesc(basename(created)),
+    });
+  } catch {
+    // エラー/キャンセルは file-op:done イベント側で表示済み
+  } finally {
+    useDirectoryStore.getState().reloadByPath(destDir);
+  }
+}
+
+/** zipを destDir\<zip名>\ に展開する */
+export async function extractZipHere(zipPath: string, destDir: string) {
+  try {
+    const created = await zipExtract(crypto.randomUUID(), zipPath, destDir);
+    useUndoStore.getState().push({
+      kind: "copy",
+      createdPaths: [created],
+      desc: ja.undo.zipExtractDesc(basename(zipPath)),
+    });
+  } catch {
+    // エラー/キャンセルは file-op:done イベント側で表示済み
+  } finally {
+    useDirectoryStore.getState().reloadByPath(destDir);
+  }
 }
 
 export function togglePin(path: string, isDir: boolean) {

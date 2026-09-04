@@ -3,6 +3,9 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import clsx from "clsx";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
+  compressToZip,
+  extractZipHere,
+  isZipVirtualPath,
   openBatchRename,
   openEntry,
   openInNewTab,
@@ -15,7 +18,7 @@ import {
   showShellContextMenu,
   type ExtraMenuItem,
 } from "../../ipc/commands";
-import { sortEntries, useDirectoryStore } from "../../stores/directoryStore";
+import { useDirectoryStore, visibleSorted } from "../../stores/directoryStore";
 import { rowHeightFor } from "../../themes/applyTheme";
 import { useFavoritesStore } from "../../stores/favoritesStore";
 import { useSettingsStore } from "../../stores/settingsStore";
@@ -52,10 +55,9 @@ export function FileList({ paneId, tabId }: Props) {
   });
 
   const sorted = useMemo(
-    () =>
-      view ? sortEntries(view.entries, view.sortKey, view.sortAsc, view.folderSizes) : [],
+    () => (view ? visibleSorted(view) : []),
     // フォルダサイズ順は計算の進行に合わせて並び替える(size以外では再ソート不要)
-    [view?.entries, view?.sortKey, view?.sortAsc, view?.sortKey === "size" ? view?.folderSizes : null],
+    [view?.entries, view?.sortKey, view?.sortAsc, view?.filter, view?.sortKey === "size" ? view?.folderSizes : null],
   );
 
   const fontSize = useSettingsStore((s) => s.fontSize);
@@ -124,6 +126,22 @@ export function FileList({ paneId, tabId }: Props) {
       const isDual = useSettingsStore.getState().layout === "dual";
       const pinned = useFavoritesStore.getState().isPinned(entry.path);
 
+      // zip内の仮想パスはシェルメニューが使えないため最小限のアプリ内メニューを出す
+      if (isZipVirtualPath(entry.path)) {
+        useUiStore.getState().openMenu(e.clientX, e.clientY, [
+          { label: ja.contextMenu.open, onClick: () => openEntry(paneId, entry) },
+          ...(entry.isDir
+            ? [
+                {
+                  label: ja.contextMenu.openInNewTab,
+                  onClick: () => openInNewTab(paneId, entry.path),
+                },
+              ]
+            : []),
+        ]);
+        return;
+      }
+
       // ネイティブシェルメニューの先頭に合流させる独自項目
       const extras: ExtraMenuItem[] = [];
       if (!multi && entry.isDir) {
@@ -140,6 +158,10 @@ export function FileList({ paneId, tabId }: Props) {
         });
       }
       if (multi) extras.push({ id: "batchRename", label: ja.contextMenu.batchRename });
+      extras.push({ id: "zipCompress", label: ja.contextMenu.compressZip });
+      if (!multi && !entry.isDir && entry.ext === "zip") {
+        extras.push({ id: "zipExtractHere", label: ja.contextMenu.extractZipHere });
+      }
 
       void showShellContextMenu(paths, extras, useSettingsStore.getState().hiddenMenuItems)
         .then((action) => {
@@ -159,6 +181,12 @@ export function FileList({ paneId, tabId }: Props) {
             case "batchRename":
               openBatchRename();
               break;
+            case "zipCompress":
+              void compressToZip(paths, current.path);
+              break;
+            case "zipExtractHere":
+              void extractZipHere(entry.path, current.path);
+              break;
           }
         })
         .catch(() => {});
@@ -172,6 +200,7 @@ export function FileList({ paneId, tabId }: Props) {
       setActivePane(paneId);
       const current = useDirectoryStore.getState().views[tabId];
       if (!current?.path) return; // まっさらなタブでは背景メニューなし
+      if (isZipVirtualPath(current.path + "\\")) return; // zip内ではシェル背景メニュー不可
       // 表示中のフォルダを親に戻らずお気に入り登録できる独自項目を合流させる
       const pinned = useFavoritesStore.getState().isPinned(current.path);
       const extras: ExtraMenuItem[] = [
@@ -232,7 +261,9 @@ export function FileList({ paneId, tabId }: Props) {
             {ja.errors.loadDir(view.error)}
           </div>
         ) : sorted.length === 0 ? (
-          <div className="file-list-empty">{ja.list.empty}</div>
+          <div className="file-list-empty">
+            {view.filter ? ja.list.filterNoMatch : ja.list.empty}
+          </div>
         ) : (
           <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
             {virtualizer.getVirtualItems().map((item) => {
@@ -258,6 +289,37 @@ export function FileList({ paneId, tabId }: Props) {
           </div>
         )}
       </div>
+      {view.filter && (
+        <div className="filter-bar">
+          <input
+            autoFocus
+            value={view.filter}
+            spellCheck={false}
+            onFocus={(e) => {
+              // 末尾にカーソルを置く (autoFocus直後は全選択になるブラウザ対策)
+              const el = e.target;
+              el.setSelectionRange(el.value.length, el.value.length);
+            }}
+            onChange={(e) => useDirectoryStore.getState().setFilter(tabId, e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                useDirectoryStore.getState().setFilter(tabId, "");
+              } else if (e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp") {
+                // フォーカスを一覧へ戻して矢印キーで選択できるようにする
+                (e.target as HTMLInputElement).blur();
+              }
+            }}
+          />
+          <span className="filter-count">{ja.list.filterCount(sorted.length)}</span>
+          <button
+            className="filter-clear"
+            title="Esc"
+            onClick={() => useDirectoryStore.getState().setFilter(tabId, "")}
+          >
+            ×
+          </button>
+        </div>
+      )}
     </div>
   );
 }

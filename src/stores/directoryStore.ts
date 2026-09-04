@@ -7,6 +7,7 @@ import {
   stopWatch,
 } from "../ipc/commands";
 import type { FileEntry, SortKey } from "../types/fs";
+import { useRecentDirsStore } from "./recentDirsStore";
 import { useSettingsStore } from "./settingsStore";
 
 export interface FolderSize {
@@ -36,6 +37,8 @@ export interface DirView {
   scrollTo: number | null;
   folderSizes: Map<string, FolderSize>;
   scanId: string | null;
+  /** インクリメンタルフィルタ (名前の部分一致、空=無効) */
+  filter: string;
 }
 
 const emptyView = (path: string): DirView => ({
@@ -51,6 +54,7 @@ const emptyView = (path: string): DirView => ({
   scrollTo: null,
   folderSizes: new Map(),
   scanId: null,
+  filter: "",
 });
 
 interface DirectoryState {
@@ -64,6 +68,7 @@ interface DirectoryState {
     anchorIndex?: number | null,
     focusIndex?: number | null,
   ) => void;
+  setFilter: (tabId: string, filter: string) => void;
   requestScroll: (tabId: string, index: number) => void;
   clearScroll: (tabId: string) => void;
   applySizeProgress: (scanId: string, path: string, bytes: number, done: boolean) => void;
@@ -108,6 +113,9 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
       );
       const view = get().views[tabId];
       if (!view || view.path !== path) return; // その間に別パスへ移動済み
+
+      // 開けたフォルダをコマンドパレットの「最近」候補に記録
+      useRecentDirsStore.getState().record(path);
 
       const settings = useSettingsStore.getState();
       const folderSizeVisible =
@@ -168,6 +176,26 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
             selection,
             anchorIndex: anchor,
             focusIndex: focusIndex === undefined ? anchor : focusIndex,
+          },
+        },
+      };
+    });
+  },
+
+  setFilter: (tabId, filter) => {
+    set((s) => {
+      const view = s.views[tabId];
+      if (!view) return s;
+      // 絞り込み対象が変わるので選択・フォーカスはリセットする
+      return {
+        views: {
+          ...s.views,
+          [tabId]: {
+            ...view,
+            filter,
+            selection: new Set<string>(),
+            anchorIndex: null,
+            focusIndex: null,
           },
         },
       };
@@ -236,6 +264,13 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
     }
   },
 }));
+
+/** ソート + インクリメンタルフィルタを適用した表示用の一覧 */
+export function visibleSorted(view: DirView): FileEntry[] {
+  const sorted = sortEntries(view.entries, view.sortKey, view.sortAsc, view.folderSizes);
+  const f = view.filter.trim().toLowerCase();
+  return f ? sorted.filter((e) => e.name.toLowerCase().includes(f)) : sorted;
+}
 
 const collator = new Intl.Collator("ja", { numeric: true, sensitivity: "base" });
 

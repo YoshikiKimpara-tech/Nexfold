@@ -54,6 +54,13 @@ pub(crate) fn to_entry(path: &Path, meta: &std::fs::Metadata) -> FileEntry {
 #[tauri::command]
 pub async fn list_dir(path: String, show_hidden: bool) -> Result<Vec<FileEntry>, AppError> {
     tauri::async_runtime::spawn_blocking(move || {
+        // 実フォルダでなければ zip の仮想パス (C:\a\b.zip\inner) として解釈を試みる
+        let p = std::path::Path::new(&path);
+        if !p.is_dir() {
+            if let Some((zip, inner)) = crate::commands::archive::split_zip_path(p) {
+                return crate::commands::archive::list_zip_children(&zip, &inner);
+            }
+        }
         let mut entries = Vec::new();
         for dirent in std::fs::read_dir(&path)? {
             let Ok(dirent) = dirent else { continue };

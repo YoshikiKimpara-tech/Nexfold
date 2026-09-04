@@ -117,7 +117,11 @@
       "Bash(sed -i 's/document.body.style.cursor = \"col-resize\";/document.body.style.cursor = \"ew-resize\";/' src/components/sidebar/Sidebar.tsx)",
       "Bash(sed -i 's/document.body.style.cursor = vertical ? \"row-resize\" : \"col-resize\";/document.body.style.cursor = vertical ? \"ns-resize\" : \"ew-resize\";/' src/components/pane/PaneContainer.tsx)",
       "Bash(git commit -m 'fix: リサイズカーソルを ew-resize / ns-resize に変更 *)",
-      "Bash(pnpm add *)"
+      "Bash(pnpm add *)",
+      "PowerShell([KeySender3]::Send\\(0x79\\); Start-Sleep -Milliseconds 800; \"sent F10\")",
+      "Bash(echo \"exit=$?\")",
+      "PowerShell(\\(Get-Item C:\\\\workspace\\\\custom-explorer\\\\src-tauri\\\\src\\\\lib.rs\\).LastWriteTime = Get-Date; \"touched\")",
+      "PowerShell(Add-Type -AssemblyName System.IO.Compression.FileSystem; $z = [System.IO.Compression.ZipFile]::OpenRead\\(\"C:\\\\Users\\\\Rocks\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--workspace-custom-explorer\\\\08d7d21b-ae8f-495b-935a-bfbff255d3f3\\\\scratchpad\\\\ziptest.zip\"\\); $z.Entries | ForEach-Object { \"{0}  {1}B  {2}\" -f $_.FullName, $_.Length, $_.LastWriteTime.ToString\\(\"yyyy-MM-dd HH:mm\"\\) }; $z.Dispose\\(\\))"
     ]
   }
 }

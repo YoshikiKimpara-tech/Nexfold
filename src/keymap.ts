@@ -16,7 +16,8 @@ export type ActionId =
   | "switchPane"
   | "batchRename"
   | "undo"
-  | "preview";
+  | "preview"
+  | "palette";
 
 export const DEFAULT_KEYMAP: Record<ActionId, string> = {
   copy: "Ctrl+C",
@@ -36,6 +37,7 @@ export const DEFAULT_KEYMAP: Record<ActionId, string> = {
   batchRename: "Ctrl+F2",
   undo: "Ctrl+Z",
   preview: "Space",
+  palette: "Ctrl+P",
 };
 
 /** KeyboardEvent を "Ctrl+Shift+K" 形式に正規化 */

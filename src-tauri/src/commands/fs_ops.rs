@@ -22,33 +22,33 @@ struct FileOpProgress {
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
-struct FileOpDone {
-    op_id: String,
-    error: Option<String>,
-    canceled: bool,
+pub(crate) struct FileOpDone {
+    pub(crate) op_id: String,
+    pub(crate) error: Option<String>,
+    pub(crate) canceled: bool,
 }
 
 const CHUNK: usize = 1024 * 1024;
 const EMIT_INTERVAL: Duration = Duration::from_millis(100);
 
-struct OpCtx {
-    app: AppHandle,
-    op_id: String,
-    cancel: Arc<AtomicBool>,
-    done_count: u64,
-    total_count: u64,
-    done_bytes: u64,
-    total_bytes: u64,
-    current_name: String,
-    last_emit: Instant,
+pub(crate) struct OpCtx {
+    pub(crate) app: AppHandle,
+    pub(crate) op_id: String,
+    pub(crate) cancel: Arc<AtomicBool>,
+    pub(crate) done_count: u64,
+    pub(crate) total_count: u64,
+    pub(crate) done_bytes: u64,
+    pub(crate) total_bytes: u64,
+    pub(crate) current_name: String,
+    pub(crate) last_emit: Instant,
 }
 
 impl OpCtx {
-    fn canceled(&self) -> bool {
+    pub(crate) fn canceled(&self) -> bool {
         self.cancel.load(Ordering::Relaxed)
     }
 
-    fn emit_progress(&mut self, force: bool) {
+    pub(crate) fn emit_progress(&mut self, force: bool) {
         if !force && self.last_emit.elapsed() < EMIT_INTERVAL {
             return;
         }
@@ -68,7 +68,7 @@ impl OpCtx {
 }
 
 /// 総ファイル数と総バイト数を数える(進捗の分母)
-fn collect_totals(path: &Path, count: &mut u64, bytes: &mut u64) -> std::io::Result<()> {
+pub(crate) fn collect_totals(path: &Path, count: &mut u64, bytes: &mut u64) -> std::io::Result<()> {
     let meta = path.symlink_metadata()?;
     if meta.is_dir() {
         for e in std::fs::read_dir(path)? {
