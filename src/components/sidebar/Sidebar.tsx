@@ -280,7 +280,7 @@ export function SidebarResizer() {
       window.removeEventListener("mouseup", onUp);
       document.body.style.cursor = "";
     };
-    document.body.style.cursor = "col-resize";
+    document.body.style.cursor = "ew-resize";
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
   };

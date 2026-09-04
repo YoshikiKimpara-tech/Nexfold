@@ -50,7 +50,7 @@ export function PaneContainer() {
       window.removeEventListener("mouseup", onUp);
       document.body.style.cursor = "";
     };
-    document.body.style.cursor = vertical ? "row-resize" : "col-resize";
+    document.body.style.cursor = vertical ? "ns-resize" : "ew-resize";
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
   };
