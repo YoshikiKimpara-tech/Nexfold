@@ -257,7 +257,7 @@ export const ja = {
     hiddenMenuHint: "部分一致・1行に1つ",
     quickOpenHotkey: "クイックオープン",
     quickOpenHotkeyHint:
-      "どこからでもこのアプリを前面化してパス入力を開くグローバルキー (Win+R代わり)。空欄で無効。例: Ctrl+Alt+R / Alt+Space",
+      "どこからでもこのアプリを前面化してパス入力を開くグローバルキー (Win+R代わり)。空欄で無効。例: Ctrl+Shift+Space / Ctrl+Alt+R",
     hotkeyError: (msg: string) => `ホットキーを登録できませんでした: ${msg}`,
     shortcuts: "キーボードショートカット",
     open: "設定",

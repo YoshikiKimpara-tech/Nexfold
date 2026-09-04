@@ -89,7 +89,7 @@ const DEFAULT_SETTINGS: Settings = {
   confirmDrop: true,
   paneDividerVisible: true,
   themeVividness: 1,
-  quickOpenHotkey: "Ctrl+Alt+R",
+  quickOpenHotkey: "Ctrl+Shift+Space",
 };
 
 const store = new LazyStore("settings.json");

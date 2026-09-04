@@ -455,7 +455,7 @@ export function SettingsDialog() {
                 <input
                   style={{ width: 160 }}
                   defaultValue={settings.quickOpenHotkey}
-                  placeholder="Ctrl+Alt+R"
+                  placeholder="Ctrl+Shift+Space"
                   spellCheck={false}
                   onBlur={(e) => settings.update({ quickOpenHotkey: e.target.value.trim() })}
                   onKeyDown={(e) => {
