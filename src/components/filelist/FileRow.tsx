@@ -157,9 +157,10 @@ export const FileRow = memo(function FileRow({
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
-              // 名前以外の列は右寄せ (コピーボタンは最終列の値の直後)
-              flex: 1,
-              textAlign: "right",
+              // サイズ/種類は右寄せ。更新日時はタイトルと端が揃うよう左寄せ
+              // (コピーボタンは最終列の値の直後に置く)
+              flex: c.key === "modified" ? undefined : 1,
+              textAlign: c.key === "modified" ? undefined : "right",
             }}
           >
             {columnValue(entry, c.key, folderSize)}

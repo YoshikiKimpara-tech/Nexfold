@@ -47,6 +47,7 @@ export function FileList({ paneId, tabId }: Props) {
   const osDropTarget = useUiStore((s) => view != null && s.osDropDir === view.path);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   // インクリメンタルフィルタの入力欄にフォーカスがあるか (空でも表示を維持する)
   const [filterFocused, setFilterFocused] = useState(false);
   // 列がペイン幅に収まらないときは横スクロールで見る (ヘッダーも追従させる)
@@ -77,6 +78,31 @@ export function FileList({ paneId, tabId }: Props) {
   });
 
   useEffect(() => virtualizer.measure(), [rowHeight, virtualizer]);
+
+  // ペインが狭くなって列が収まらなくなったら名前列を自動で縮める
+  // (ペイン分割やウィンドウ縮小で列が見切れるのを防ぐ。手動で広げた分は戻さない)
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const fit = () => {
+      const width = el.clientWidth;
+      if (!width) return;
+      const s = useSettingsStore.getState();
+      const w = s.columnWidths[paneId];
+      const others = s.columns
+        .filter((c) => c.visible)
+        .reduce((sum, c) => sum + w[c.key], 0);
+      const maxName = Math.max(100, width - others - 42);
+      if (w.name > maxName + 1) {
+        s.update({
+          columnWidths: { ...s.columnWidths, [paneId]: { ...w, name: maxName } },
+        });
+      }
+    };
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [paneId]);
 
   // キーボードナビゲーションからのスクロール要求
   useEffect(() => {
@@ -244,7 +270,7 @@ export function FileList({ paneId, tabId }: Props) {
   if (!view) return null;
 
   return (
-    <div className="file-list">
+    <div className="file-list" ref={rootRef}>
       <div className="header-clip" ref={headerClipRef}>
         <ColumnHeader paneId={paneId} tabId={tabId} />
       </div>
