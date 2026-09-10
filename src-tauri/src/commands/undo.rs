@@ -57,6 +57,28 @@ pub struct TextPreview {
 
 const PREVIEW_MAX: u64 = 200_000;
 
+/// 文字コードを判別してデコードする (BOM → UTF-8 → Shift_JIS の順で判定)
+fn decode_preview(buf: &[u8]) -> String {
+    if buf.starts_with(&[0xEF, 0xBB, 0xBF]) {
+        return String::from_utf8_lossy(&buf[3..]).into_owned();
+    }
+    if buf.starts_with(&[0xFF, 0xFE]) {
+        return encoding_rs::UTF_16LE.decode(&buf[2..]).0.into_owned();
+    }
+    if buf.starts_with(&[0xFE, 0xFF]) {
+        return encoding_rs::UTF_16BE.decode(&buf[2..]).0.into_owned();
+    }
+    match std::str::from_utf8(buf) {
+        Ok(s) => s.to_string(),
+        // 読み切り位置でマルチバイト文字が途切れているだけなら UTF-8 として扱う
+        Err(e) if e.error_len().is_none() && buf.len() - e.valid_up_to() <= 3 => {
+            String::from_utf8_lossy(buf).into_owned()
+        }
+        // UTF-8として不正 → 日本語Windows定番の Shift_JIS として解釈
+        Err(_) => encoding_rs::SHIFT_JIS.decode(buf).0.into_owned(),
+    }
+}
+
 /// テキストプレビュー用の先頭読み出し
 #[tauri::command]
 pub async fn read_text_preview(path: String) -> Result<TextPreview, AppError> {
@@ -67,7 +89,7 @@ pub async fn read_text_preview(path: String) -> Result<TextPreview, AppError> {
         let mut buf = vec![0u8; PREVIEW_MAX.min(meta.len()) as usize];
         file.read_exact(&mut buf)?;
         Ok(TextPreview {
-            text: String::from_utf8_lossy(&buf).into_owned(),
+            text: decode_preview(&buf),
             truncated: meta.len() > PREVIEW_MAX,
         })
     })

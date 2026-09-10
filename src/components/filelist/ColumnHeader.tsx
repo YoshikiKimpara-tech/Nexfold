@@ -42,13 +42,27 @@ export function ColumnHeader({ paneId, tabId }: Props) {
     e.preventDefault();
     e.stopPropagation();
     const startX = e.clientX;
-    // 保存値ではなく実際の表示幅を基準にする
-    // (名前列はペイン幅に合わせて縮むため、保存値と表示幅がズレていることがある)
     const startWidth =
       (e.currentTarget as HTMLElement).parentElement?.getBoundingClientRect().width ??
       useSettingsStore.getState().columnWidths[paneId][key];
+    // ペインからはみ出す幅にはできない (他列の合計 + コピーボタン/スクロールバー分を差し引く)
+    const list = (e.currentTarget as HTMLElement).closest(".file-list") as HTMLElement | null;
+    const s0 = useSettingsStore.getState();
+    const w0 = s0.columnWidths[paneId];
+    const others = (
+      ["name", ...s0.columns.filter((c) => c.visible).map((c) => c.key)] as SizableColumnKey[]
+    )
+      .filter((k) => k !== key)
+      .reduce((sum, k) => sum + w0[k], 0);
+    const maxWidth = Math.max(
+      MIN_WIDTH[key],
+      (list?.clientWidth ?? Infinity) - others - 42,
+    );
     const onMove = (ev: MouseEvent) => {
-      const width = Math.max(MIN_WIDTH[key], startWidth + ev.clientX - startX);
+      const width = Math.min(
+        maxWidth,
+        Math.max(MIN_WIDTH[key], startWidth + ev.clientX - startX),
+      );
       const s = useSettingsStore.getState();
       s.update({
         columnWidths: {
@@ -69,8 +83,8 @@ export function ColumnHeader({ paneId, tabId }: Props) {
     <div key={key} className="col-wrap" style={{ width: widths[key] }}>
       <button
         className="col"
-        // サイズ列は値が右寄せなのでタイトルも右寄せにして視覚を揃える
-        style={{ width: "100%", justifyContent: key === "size" ? "flex-end" : undefined }}
+        // 名前以外の列は値が右寄せなのでタイトルも右寄せにして視覚を揃える
+        style={{ width: "100%", justifyContent: key !== "name" ? "flex-end" : undefined }}
         onClick={() => {
           const sk = SORTABLE[key];
           if (sk) setSort(tabId, sk);

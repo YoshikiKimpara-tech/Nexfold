@@ -98,12 +98,15 @@ export function useKeyboardShortcuts() {
 
       const action = keymapEarly.get(eventToChord(e));
       if (!action) {
-        // どのショートカットでもない文字キー → インクリメンタルフィルタに追記
-        if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey && e.key !== " ") {
+        // どのショートカットでもない文字キー (IME中は "Process") → フィルタ入力欄へフォーカスを移す。
+        // preventDefaultせず、このキー入力自体が入力欄に流れる (日本語IMEも1文字目から効く)
+        const printable = (e.key.length === 1 && e.key !== " ") || e.key === "Process";
+        if (printable && !e.ctrlKey && !e.altKey && !e.metaKey) {
           const ctx = activeContext();
           if (ctx.view?.path && !ctx.view.loading) {
-            e.preventDefault();
-            useDirectoryStore.getState().setFilter(ctx.tab.id, ctx.view.filter + e.key);
+            document
+              .querySelector<HTMLInputElement>(`input[data-filter-tab="${ctx.tab.id}"]`)
+              ?.focus();
           }
         }
         return;

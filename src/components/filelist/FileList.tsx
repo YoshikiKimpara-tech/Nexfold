@@ -1,7 +1,7 @@
 import { useDroppable } from "@dnd-kit/core";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import clsx from "clsx";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   compressToZip,
   extractZipHere,
@@ -47,6 +47,8 @@ export function FileList({ paneId, tabId }: Props) {
   const osDropTarget = useUiStore((s) => view != null && s.osDropDir === view.path);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  // インクリメンタルフィルタの入力欄にフォーカスがあるか (空でも表示を維持する)
+  const [filterFocused, setFilterFocused] = useState(false);
   // 列がペイン幅に収まらないときは横スクロールで見る (ヘッダーも追従させる)
   const headerClipRef = useRef<HTMLDivElement>(null);
   const totalColumnsWidth =
@@ -307,21 +309,21 @@ export function FileList({ paneId, tabId }: Props) {
           </div>
         )}
       </div>
-      {view.filter && (
-        <div className="filter-bar">
+      {view.path && (
+        // 入力欄は常にマウントしておく: 一覧上で文字キーを押した瞬間にここへフォーカスを
+        // 移すことで、IME(日本語)でも初回の1文字目から正しく入力できる
+        <div className={clsx("filter-bar", { collapsed: !view.filter && !filterFocused })}>
           <input
-            autoFocus
+            data-filter-tab={tabId}
             value={view.filter}
             spellCheck={false}
-            onFocus={(e) => {
-              // 末尾にカーソルを置く (autoFocus直後は全選択になるブラウザ対策)
-              const el = e.target;
-              el.setSelectionRange(el.value.length, el.value.length);
-            }}
+            onFocus={() => setFilterFocused(true)}
+            onBlur={() => setFilterFocused(false)}
             onChange={(e) => useDirectoryStore.getState().setFilter(tabId, e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape") {
                 useDirectoryStore.getState().setFilter(tabId, "");
+                (e.target as HTMLInputElement).blur();
               } else if (e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp") {
                 // フォーカスを一覧へ戻して矢印キーで選択できるようにする
                 (e.target as HTMLInputElement).blur();
