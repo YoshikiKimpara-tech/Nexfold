@@ -53,6 +53,8 @@ pub async fn restore_from_trash(paths: Vec<String>) -> Result<RestoreReport, App
 pub struct TextPreview {
     pub text: String,
     pub truncated: bool,
+    /// NULバイトを含むなどテキストとして表示できない実体
+    pub binary: bool,
 }
 
 const PREVIEW_MAX: u64 = 200_000;
@@ -88,9 +90,19 @@ pub async fn read_text_preview(path: String) -> Result<TextPreview, AppError> {
         let mut file = std::fs::File::open(&path)?;
         let mut buf = vec![0u8; PREVIEW_MAX.min(meta.len()) as usize];
         file.read_exact(&mut buf)?;
+        // UTF-16 (BOM付き) はNULを含むため、BOMなしでNULがあればバイナリとみなす
+        let has_bom = buf.starts_with(&[0xEF, 0xBB, 0xBF])
+            || buf.starts_with(&[0xFF, 0xFE])
+            || buf.starts_with(&[0xFE, 0xFF]);
+        let binary = !has_bom && buf.iter().take(8192).any(|&b| b == 0);
         Ok(TextPreview {
-            text: decode_preview(&buf),
+            text: if binary {
+                String::new()
+            } else {
+                decode_preview(&buf)
+            },
             truncated: meta.len() > PREVIEW_MAX,
+            binary,
         })
     })
     .await

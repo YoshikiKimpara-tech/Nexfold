@@ -104,6 +104,8 @@ export const restoreFromTrash = (paths: string[]) =>
 export interface TextPreview {
   text: string;
   truncated: boolean;
+  /** NULバイトを含むなどテキストとして表示できない実体 */
+  binary?: boolean;
 }
 
 export const readTextPreview = (path: string) =>

@@ -2,7 +2,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
-import { readTextPreview } from "../../ipc/commands";
+import { readTextPreview, type TextPreview } from "../../ipc/commands";
 import { useUiStore } from "../../stores/uiStore";
 import { formatBytes } from "../../utils/format";
 
@@ -19,7 +19,7 @@ export function PreviewOverlay() {
   const dialog = useUiStore((s) => s.dialog);
   const closeDialog = useUiStore((s) => s.closeDialog);
   const isOpen = dialog?.kind === "preview";
-  const [text, setText] = useState<{ text: string; truncated: boolean } | null>(null);
+  const [text, setText] = useState<TextPreview | null>(null);
   const [find, setFind] = useState("");
   const [matchIdx, setMatchIdx] = useState(0);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -63,7 +63,9 @@ export function PreviewOverlay() {
 
   const ext = isOpen ? dialog.ext : "";
   const path = isOpen ? dialog.path : "";
-  const isText = TEXT_EXTS.has(ext);
+  // 拡張子なし ("log" のようなファイル) もテキストとして開いてみる
+  // (実体がバイナリなら read_text_preview 側の判定で「プレビューできません」を出す)
+  const isText = TEXT_EXTS.has(ext) || ext === "";
 
   // クリック不要で最初から↑↓キーが効くようフォーカスを移す(描画後にリトライ)
   useEffect(() => {
@@ -142,6 +144,8 @@ export function PreviewOverlay() {
     body = <audio src={src} controls style={{ width: 480, maxWidth: "80vw" }} />;
   } else if (ext === "pdf") {
     body = <iframe className="preview-pdf" src={src} title={dialog.name} />;
+  } else if (isText && text?.binary) {
+    body = <div className="preview-unsupported">{ja.preview.unsupported}</div>;
   } else if (isText) {
     const fullText = text
       ? text.text + (text.truncated ? `\n\n${ja.preview.truncated}` : "")
