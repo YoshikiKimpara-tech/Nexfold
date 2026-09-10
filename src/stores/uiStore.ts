@@ -32,6 +32,8 @@ export type DialogState =
 export interface DragState {
   kind: "file" | "favorite" | "tab" | "favGroup";
   paths: string[];
+  /** kind=file で発生源がviewを持たないとき (検索結果): paths のうちフォルダのもの */
+  dirPaths?: string[];
   /** kind=favGroup のとき: ドラッグ中のグループ名 */
   groupName?: string;
   sourceTabId?: string;

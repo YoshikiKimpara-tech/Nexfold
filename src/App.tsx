@@ -56,6 +56,7 @@ if (import.meta.env.DEV) {
       ops: useFileOpsStore,
       settings: useSettingsStore,
       fav: useFavoritesStore,
+      search: useSearchStore,
     },
   });
 }

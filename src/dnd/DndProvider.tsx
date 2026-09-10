@@ -28,7 +28,8 @@ import { useTabsStore, type PaneId } from "../stores/tabsStore";
 import { useUiStore } from "../stores/uiStore";
 
 export type DragData =
-  | { kind: "file"; path: string; tabId: string }
+  // tabId はペインの行から。検索結果など view を持たない発生源は paths/dirPaths を直接渡す
+  | { kind: "file"; path: string; tabId?: string; paths?: string[]; dirPaths?: string[] }
   | { kind: "favorite"; path: string; isDir: boolean; fromFavorites?: boolean }
   | { kind: "favGroup"; group: string }
   | { kind: "tab"; tabId: string; paneId: PaneId; label: string };
@@ -161,16 +162,21 @@ export function DndProvider({ children }: { children: ReactNode }) {
         favoriteReorderable: data.fromFavorites,
       });
     } else {
-      const dir = useDirectoryStore.getState();
-      const view = dir.views[data.tabId];
       let paths: string[];
-      if (view?.selection.has(data.path)) {
-        paths = [...view.selection];
+      if (data.paths) {
+        // 検索結果など: 選択済みパスが直接渡ってくる
+        paths = data.paths;
       } else {
-        paths = [data.path];
-        if (view) dir.setSelection(data.tabId, new Set([data.path]));
+        const dir = useDirectoryStore.getState();
+        const view = data.tabId ? dir.views[data.tabId] : undefined;
+        if (view?.selection.has(data.path)) {
+          paths = [...view.selection];
+        } else {
+          paths = [data.path];
+          if (view && data.tabId) dir.setSelection(data.tabId, new Set([data.path]));
+        }
       }
-      ui.setDrag({ kind: "file", paths, sourceTabId: data.tabId });
+      ui.setDrag({ kind: "file", paths, sourceTabId: data.tabId, dirPaths: data.dirPaths });
       promotedRef.current = false;
     }
     ui.setDropMode("copy");
@@ -294,8 +300,10 @@ export function DndProvider({ children }: { children: ReactNode }) {
       const fav = useFavoritesStore.getState();
       const view = useDirectoryStore.getState().views[current.sourceTabId ?? ""];
       for (const p of current.paths) {
-        const entry = view?.entries.find((en) => en.path === p);
-        fav.pin(p, entry?.isDir ?? true);
+        const isDir = current.dirPaths
+          ? current.dirPaths.includes(p)
+          : (view?.entries.find((en) => en.path === p)?.isDir ?? true);
+        fav.pin(p, isDir);
         fav.setGroup(p, over.group ?? null);
       }
       return;
@@ -303,11 +311,17 @@ export function DndProvider({ children }: { children: ReactNode }) {
 
     // フォルダをタブバー(空き部分)へ = 新しいタブで開く
     if (over.type === "tabbar") {
-      if (!over.paneId || !current.sourceTabId) return;
-      const view = useDirectoryStore.getState().views[current.sourceTabId];
-      const dirs = current.paths.filter(
-        (p) => view?.entries.find((en) => en.path === p)?.isDir,
-      );
+      if (!over.paneId) return;
+      let dirs: string[];
+      if (current.dirPaths) {
+        dirs = current.paths.filter((p) => current.dirPaths!.includes(p));
+      } else {
+        if (!current.sourceTabId) return;
+        const view = useDirectoryStore.getState().views[current.sourceTabId];
+        dirs = current.paths.filter(
+          (p) => view?.entries.find((en) => en.path === p)?.isDir,
+        );
+      }
       for (const d of dirs) tabs.openTab(over.paneId, d);
       return;
     }

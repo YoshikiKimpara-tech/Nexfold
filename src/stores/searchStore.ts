@@ -16,6 +16,8 @@ interface SearchState {
   start: (query: string, root: string, showHidden: boolean) => void;
   append: (searchId: string, entries: FileEntry[]) => void;
   finish: (searchId: string, truncated: boolean) => void;
+  /** 削除などで存在しなくなった項目を結果一覧から除く */
+  removeEntries: (paths: string[]) => void;
   close: () => void;
 }
 
@@ -56,6 +58,11 @@ export const useSearchStore = create<SearchState>((set, get) => ({
   finish: (searchId, truncated) => {
     if (get().searchId !== searchId) return;
     set({ loading: false, truncated });
+  },
+
+  removeEntries: (paths) => {
+    const gone = new Set(paths.map((p) => p.toLowerCase()));
+    set((s) => ({ entries: s.entries.filter((e) => !gone.has(e.path.toLowerCase())) }));
   },
 
   close: () => {
