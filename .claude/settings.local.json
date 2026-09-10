@@ -123,7 +123,18 @@
       "PowerShell(\\(Get-Item C:\\\\workspace\\\\custom-explorer\\\\src-tauri\\\\src\\\\lib.rs\\).LastWriteTime = Get-Date; \"touched\")",
       "PowerShell(Add-Type -AssemblyName System.IO.Compression.FileSystem; $z = [System.IO.Compression.ZipFile]::OpenRead\\(\"C:\\\\Users\\\\Rocks\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--workspace-custom-explorer\\\\08d7d21b-ae8f-495b-935a-bfbff255d3f3\\\\scratchpad\\\\ziptest.zip\"\\); $z.Entries | ForEach-Object { \"{0}  {1}B  {2}\" -f $_.FullName, $_.Length, $_.LastWriteTime.ToString\\(\"yyyy-MM-dd HH:mm\"\\) }; $z.Dispose\\(\\))",
       "PowerShell($p = Get-Process gitlab-runner -ErrorAction SilentlyContinue; if \\($p\\) { \"already running \\(pid $\\($p.Id\\)\\)\" } else { Start-Process -FilePath \"C:\\\\Users\\\\Rocks\\\\gitlab-runner\\\\gitlab-runner.exe\" -ArgumentList \"run\" -WorkingDirectory \"C:\\\\Users\\\\Rocks\\\\gitlab-runner\" -WindowStyle Hidden; Start-Sleep 3; $p2 = Get-Process gitlab-runner -ErrorAction SilentlyContinue; if \\($p2\\) { \"started \\(pid $\\($p2.Id\\)\\)\" } else { \"FAILED to start\" } })",
-      "Bash(curl -s \"https://gitlab.com/api/v4/projects/85739321/pipelines?ref=v1.4.0\")"
+      "Bash(curl -s \"https://gitlab.com/api/v4/projects/85739321/pipelines?ref=v1.4.0\")",
+      "Bash(env)",
+      "Bash(sed 's/=glpat-\\\\\\(.\\\\{6\\\\}\\\\\\).*/=glpat-\\\\1.../')",
+      "Read(//c/Users/Rocks/**)",
+      "Read(//c/Users/Rocks/gitlab-runner/**)",
+      "PowerShell(cd C:\\\\workspace\\\\custom-explorer\\\\src-tauri; $out = cargo check 2>&1; $errs = $out | Select-String -Pattern \"error\\(\\\\[|:\\)\"; if \\($errs\\) { $errs | Select-Object -First 10 } else { \"cargo check OK\" }; \\(Get-Item C:\\\\workspace\\\\custom-explorer\\\\src-tauri\\\\src\\\\lib.rs\\).LastWriteTime = Get-Date)",
+      "Bash(GIT_TERMINAL_PROMPT=0 git -c credential.interactive=false push)",
+      "Bash(GIT_SSH_COMMAND=\"ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new\" git ls-remote git@gitlab.com:yoshiki-kimpara/custom-explorer.git HEAD)",
+      "Bash(mkdir -p C:/Users/Rocks/AppData/Local/Temp/claude/C--workspace-custom-explorer/08d7d21b-ae8f-495b-935a-bfbff255d3f3/scratchpad/searchtest/sub C:/Users/Rocks/AppData/Local/Temp/claude/C--workspace-custom-explorer/08d7d21b-ae8f-495b-935a-bfbff255d3f3/scratchpad/searchdest)",
+      "Bash(echo a *)",
+      "Bash(echo b *)",
+      "Bash(echo c *)"
     ]
   }
 }
