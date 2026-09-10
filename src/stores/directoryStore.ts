@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { downloadDir } from "@tauri-apps/api/path";
 import {
   cancelFolderSizeScan,
   listDir,
@@ -79,6 +80,17 @@ interface DirectoryState {
 
 let scanSeq = 1;
 
+// ダウンロードフォルダは開いたとき更新日時の新しい順で表示する (Explorerと同じ感覚)
+let downloadsPath: string | null = null;
+void downloadDir()
+  .then((p) => {
+    downloadsPath = p.replace(/[\\/]+$/, "").toLowerCase();
+  })
+  .catch(() => {});
+
+const isDownloadsDir = (p: string) =>
+  downloadsPath != null && p.replace(/[\\/]+$/, "").toLowerCase() === downloadsPath;
+
 export const useDirectoryStore = create<DirectoryState>((set, get) => ({
   views: {},
 
@@ -86,14 +98,18 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
     const prev = get().views[tabId];
     if (prev?.scanId) void cancelFolderSizeScan(prev.scanId);
 
+    // 同一パス再読込では表示条件を維持する。ダウンロードフォルダに入るときだけ
+    // 更新日時の新しい順にし、そこから別フォルダへ出るときは名前順に戻す
+    const samePath = prev?.path === path;
+    const toDownloads = !samePath && isDownloadsDir(path);
+    const fromDownloads = !samePath && prev != null && isDownloadsDir(prev.path);
     set((s) => ({
       views: {
         ...s.views,
         [tabId]: {
           ...emptyView(path),
-          // 同一パス再読込では表示条件を維持する
-          sortKey: prev?.sortKey ?? "name",
-          sortAsc: prev?.sortAsc ?? true,
+          sortKey: toDownloads ? "modified" : fromDownloads ? "name" : (prev?.sortKey ?? "name"),
+          sortAsc: toDownloads ? false : fromDownloads ? true : (prev?.sortAsc ?? true),
         },
       },
     }));
