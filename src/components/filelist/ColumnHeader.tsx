@@ -83,8 +83,11 @@ export function ColumnHeader({ paneId, tabId }: Props) {
     <div key={key} className="col-wrap" style={{ width: widths[key] }}>
       <button
         className="col"
-        // 名前以外の列は値が右寄せなのでタイトルも右寄せにして視覚を揃える
-        style={{ width: "100%", justifyContent: key !== "name" ? "flex-end" : undefined }}
+        // サイズ/種類は値が右寄せなのでタイトルも右寄せ。名前と更新日時は左寄せ
+        style={{
+          width: "100%",
+          justifyContent: key === "size" || key === "ext" ? "flex-end" : undefined,
+        }}
         onClick={() => {
           const sk = SORTABLE[key];
           if (sk) setSort(tabId, sk);

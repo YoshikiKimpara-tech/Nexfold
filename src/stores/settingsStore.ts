@@ -67,7 +67,7 @@ const DEFAULT_SETTINGS: Settings = {
   showHiddenFiles: false,
   columns: [
     { key: "size", visible: true, width: 100 },
-    { key: "ext", visible: true, width: 70 },
+    { key: "ext", visible: false, width: 70 },
     { key: "modified", visible: true, width: 140 },
   ],
   columnWidths: {

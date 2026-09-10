@@ -99,8 +99,25 @@ export function useKeyboardShortcuts() {
       const action = keymapEarly.get(eventToChord(e));
       if (!action) {
         // どのショートカットでもない文字キー (IME中は "Process") → フィルタ入力欄へフォーカスを移す。
-        // preventDefaultせず、このキー入力自体が入力欄に流れる (日本語IMEも1文字目から効く)
-        const printable = (e.key.length === 1 && e.key !== " ") || e.key === "Process";
+        // preventDefaultせず、このキー入力自体が入力欄に流れる (日本語IMEも1文字目から効く)。
+        // CapsLock・半角/全角などIME切替キーでもフォーカスを移し、入力前に日本語/英語を切り替えられるようにする
+        const IME_SWITCH_KEYS = [
+          "Process",
+          "CapsLock",
+          "ZenkakuHankaku",
+          "KanaMode",
+          "Alphanumeric",
+          "Romaji",
+          "HiraganaKatakana",
+          "Hiragana",
+          "Katakana",
+          "Eisu",
+          "KanjiMode",
+          "Convert",
+          "NonConvert",
+        ];
+        const printable =
+          (e.key.length === 1 && e.key !== " ") || IME_SWITCH_KEYS.includes(e.key);
         if (printable && !e.ctrlKey && !e.altKey && !e.metaKey) {
           const ctx = activeContext();
           if (ctx.view?.path && !ctx.view.loading) {
