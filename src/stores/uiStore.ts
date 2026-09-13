@@ -55,6 +55,8 @@ export interface ConfirmState {
   cancelLabel?: string;
   /** OKボタンを危険色にする (削除系) */
   danger?: boolean;
+  /** キャンセルボタンを出さない (エラー通知などのアラート用) */
+  okOnly?: boolean;
   onResult: (ok: boolean) => void;
 }
 
@@ -106,6 +108,18 @@ export const useUiStore = create<UiState>((set) => ({
   setDragOverAfter: (dragOverAfter) => set({ dragOverAfter }),
   setOsDropDir: (osDropDir) => set({ osDropDir }),
 }));
+
+/** ネイティブ alert の代替。OKだけのポップアップでエラーなどを通知する */
+export function appAlert(message: string, title?: string): Promise<void> {
+  return new Promise((resolve) => {
+    useUiStore.getState().openConfirm({
+      title: title ?? "エラー",
+      message,
+      okOnly: true,
+      onResult: () => resolve(),
+    });
+  });
+}
 
 /** ネイティブ confirm の代替。テーマ付きのアプリ内ダイアログで確認する */
 export function appConfirm(

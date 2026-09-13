@@ -16,7 +16,7 @@ import { useFileOpsStore } from "../../stores/fileOpsStore";
 import { useSearchStore } from "../../stores/searchStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useTabsStore } from "../../stores/tabsStore";
-import { appConfirm, useUiStore } from "../../stores/uiStore";
+import { appAlert, appConfirm, useUiStore } from "../../stores/uiStore";
 import { useUndoStore } from "../../stores/undoStore";
 import { FileRowIcon } from "../filelist/FileRowIcon";
 import type { FileEntry } from "../../types/fs";
@@ -170,14 +170,20 @@ export function SearchResultsOverlay() {
           danger: true,
         }).then(async (ok) => {
           if (!ok) return;
-          await deleteToTrash(paths);
-          useUndoStore
-            .getState()
-            .push({ kind: "delete", paths, desc: ja.undo.deleteDesc(paths.length) });
-          useSearchStore.getState().removeEntries(paths);
-          setSelected(new Set());
-          for (const p of new Set(paths.map(parentOf))) {
-            useDirectoryStore.getState().reloadByPath(p);
+          try {
+            await deleteToTrash(paths);
+            useUndoStore
+              .getState()
+              .push({ kind: "delete", paths, desc: ja.undo.deleteDesc(paths.length) });
+            useSearchStore.getState().removeEntries(paths);
+            setSelected(new Set());
+          } catch (err) {
+            // 使用中ファイルなどで削除に失敗したらポップアップで通知する
+            void appAlert(`${String(err)}\n${ja.dialogs.opFailedHint}`, ja.dialogs.opFailedDelete);
+          } finally {
+            for (const p of new Set(paths.map(parentOf))) {
+              useDirectoryStore.getState().reloadByPath(p);
+            }
           }
         });
         return;

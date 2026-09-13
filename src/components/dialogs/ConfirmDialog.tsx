@@ -30,7 +30,9 @@ export function ConfirmDialog() {
       } else if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Tab") {
         e.stopPropagation();
         e.preventDefault();
-        (document.activeElement === okRef.current ? cancelRef : okRef).current?.focus();
+        if (!useUiStore.getState().confirm?.okOnly) {
+          (document.activeElement === okRef.current ? cancelRef : okRef).current?.focus();
+        }
       }
     };
     window.addEventListener("keydown", onKey, true);
@@ -46,9 +48,11 @@ export function ConfirmDialog() {
         <div className="dialog-title">{state.title}</div>
         <div className="confirm-message">{state.message}</div>
         <div className="dialog-buttons">
-          <button ref={cancelRef} className="button secondary" onClick={() => done(false)}>
-            {state.cancelLabel ?? ja.dialogs.cancel}
-          </button>
+          {!state.okOnly && (
+            <button ref={cancelRef} className="button secondary" onClick={() => done(false)}>
+              {state.cancelLabel ?? ja.dialogs.cancel}
+            </button>
+          )}
           <button
             ref={okRef}
             className={state.danger ? "button danger" : "button primary"}

@@ -88,6 +88,10 @@ export const ja = {
     newFolderTitle: "新しいフォルダー",
     newFolderPlaceholder: "フォルダー名",
     renameTitle: "名前の変更",
+    opFailedDelete: "削除できませんでした",
+    opFailedMove: "移動できませんでした",
+    opFailedCopy: "コピーできませんでした",
+    opFailedHint: "ファイルが他のアプリで開かれていないか確認してください。",
   },
   batchRename: {
     title: "一括リネーム",

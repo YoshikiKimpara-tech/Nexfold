@@ -1,4 +1,4 @@
-import { appConfirm } from "../stores/uiStore";
+import { appAlert, appConfirm } from "../stores/uiStore";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { ja } from "../i18n/ja";
 import {
@@ -80,6 +80,13 @@ export async function transferItems(sources: string[], destDir: string, mode: "c
         });
       }
     }
+  } catch (e) {
+    // 使用中ファイルの移動失敗など。気付けるようポップアップで通知する
+    void appAlert(
+      `${String(e)}\n${ja.dialogs.opFailedHint}`,
+      mode === "move" ? ja.dialogs.opFailedMove : ja.dialogs.opFailedCopy,
+    );
+    if (mode === "move") reloadSourceDirs(sources); // 部分的に移動済みの可能性がある
   } finally {
     useDirectoryStore.getState().reloadByPath(destDir);
   }
@@ -183,9 +190,15 @@ export async function deleteSelection() {
     danger: true,
   });
   if (!ok) return;
-  await deleteToTrash(paths);
-  useUndoStore.getState().push({ kind: "delete", paths, desc: ja.undo.deleteDesc(paths.length) });
-  useDirectoryStore.getState().reloadByPath(view.path);
+  try {
+    await deleteToTrash(paths);
+    useUndoStore.getState().push({ kind: "delete", paths, desc: ja.undo.deleteDesc(paths.length) });
+  } catch (e) {
+    // 使用中ファイルなどで削除に失敗したらポップアップで通知する
+    void appAlert(`${String(e)}\n${ja.dialogs.opFailedHint}`, ja.dialogs.opFailedDelete);
+  } finally {
+    useDirectoryStore.getState().reloadByPath(view.path);
+  }
 }
 
 export function renameSelected() {
