@@ -134,7 +134,8 @@
       "Bash(mkdir -p C:/Users/Rocks/AppData/Local/Temp/claude/C--workspace-custom-explorer/08d7d21b-ae8f-495b-935a-bfbff255d3f3/scratchpad/searchtest/sub C:/Users/Rocks/AppData/Local/Temp/claude/C--workspace-custom-explorer/08d7d21b-ae8f-495b-935a-bfbff255d3f3/scratchpad/searchdest)",
       "Bash(echo a *)",
       "Bash(echo b *)",
-      "Bash(echo c *)"
+      "Bash(echo c *)",
+      "PowerShell($path = \"C:\\\\Users\\\\Rocks\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--workspace-custom-explorer\\\\08d7d21b-ae8f-495b-935a-bfbff255d3f3\\\\scratchpad\\\\locktest\\\\locked.txt\"; $fs = [System.IO.File]::Open\\($path, 'Open', 'ReadWrite', 'None'\\); Start-Sleep 240; $fs.Close\\(\\))"
     ]
   }
 }
