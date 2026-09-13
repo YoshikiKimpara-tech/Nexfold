@@ -32,7 +32,15 @@ export function useKeyboardShortcuts() {
       }
 
       const target = e.target as HTMLElement;
-      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
+      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") {
+        // 空のフィルタ入力欄はショートカットを妨げない
+        // (CapsLock等のIME切替でフォーカスだけ移った状態でも Delete や Ctrl+Shift+N が効くように)
+        const emptyFilterInput =
+          target instanceof HTMLInputElement &&
+          target.dataset.filterTab != null &&
+          target.value === "";
+        if (!emptyFilterInput) return;
+      }
 
       // インクリメンタルフィルタ中: Esc=解除 / Backspace=1文字削除
       const filterCtx = activeContext();
