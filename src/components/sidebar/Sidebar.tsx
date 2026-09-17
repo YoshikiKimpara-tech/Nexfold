@@ -25,6 +25,16 @@ import { appConfirm, useUiStore, type MenuItem } from "../../stores/uiStore";
 import type { DriveInfo } from "../../types/fs";
 import { formatBytes } from "../../utils/format";
 
+/** クリック: 同パスのタブ切替/新規タブ。Ctrl+クリック: 今開いているタブに上書き表示 */
+function openFolder(e: React.MouseEvent, path: string) {
+  const s = useTabsStore.getState();
+  if (e.ctrlKey) {
+    s.navigate(s.activePaneId, path);
+    return;
+  }
+  openFolderInTab(path);
+}
+
 /** 同じパスのタブがあればそれに切替、なければ新しいタブで開く(既存タブを上書きしない) */
 function openFolderInTab(path: string) {
   const s = useTabsStore.getState();
@@ -111,7 +121,7 @@ function SystemFolderItem({ path, label, icon }: { path: string; label: string; 
       {...drag.listeners}
       className={clsx("sidebar-item", { "drop-target": drop.isOver })}
       title={path}
-      onClick={() => openFolderInTab(path)}
+      onClick={(e) => openFolder(e, path)}
     >
       {icon}
       <span className="label">{label}</span>
@@ -180,8 +190,8 @@ function FavoriteItem({ favorite, depth = 1 }: { favorite: Favorite; depth?: num
       })}
       title={isFile ? `${favorite.path}\n${ja.sidebar.fileOpenHint}` : favorite.path}
       // ファイルは誤クリックで開かないようダブルクリックのみで開く (フォルダはクリック)
-      onClick={() => {
-        if (!isFile) openFolderInTab(favorite.path);
+      onClick={(e) => {
+        if (!isFile) openFolder(e, favorite.path);
       }}
       onDoubleClick={() => {
         if (isFile) void openFileDefault(favorite.path);
@@ -302,7 +312,7 @@ function DriveItem({ drive }: { drive: DriveInfo }) {
       ref={drop.setNodeRef}
       className={clsx("sidebar-item", { "drop-target": drop.isOver })}
       title={ja.sidebar.freeOf(formatBytes(drive.freeBytes), formatBytes(drive.totalBytes))}
-      onClick={() => openFolderInTab(drive.mountPoint)}
+      onClick={(e) => openFolder(e, drive.mountPoint)}
     >
       {drive.isRemovable ? (
         <Usb size={14} color="var(--color-text-muted)" />

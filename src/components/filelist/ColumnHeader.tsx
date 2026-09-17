@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import { ja } from "../../i18n/ja";
 import { useDirectoryStore, visibleSorted } from "../../stores/directoryStore";
 import {
+  SIZE_COL_WIDTH,
   useSettingsStore,
   type SizableColumnKey,
 } from "../../stores/settingsStore";
@@ -33,6 +34,11 @@ const MIN_WIDTH: Record<SizableColumnKey, number> = {
 /** コピーボタン+スクロールバー分の余白 (列幅の合計に足す) */
 export const COLUMNS_RESERVE = 42;
 
+/** 保存値ベースの実効幅 (サイズ列は常に固定) */
+function effectiveWidth(key: SizableColumnKey, w: Record<SizableColumnKey, number>): number {
+  return key === "size" ? SIZE_COL_WIDTH : w[key];
+}
+
 /** その列をこれ以上広げるとペインからはみ出す、という上限幅 */
 function maxWidthFor(key: SizableColumnKey, paneId: PaneId, listEl: HTMLElement | null): number {
   const s = useSettingsStore.getState();
@@ -41,7 +47,7 @@ function maxWidthFor(key: SizableColumnKey, paneId: PaneId, listEl: HTMLElement 
     ["name", ...s.columns.filter((c) => c.visible).map((c) => c.key)] as SizableColumnKey[]
   )
     .filter((k) => k !== key)
-    .reduce((sum, k) => sum + w[k], 0);
+    .reduce((sum, k) => sum + effectiveWidth(k, w), 0);
   return Math.max(MIN_WIDTH[key], (listEl?.clientWidth ?? Infinity) - others - COLUMNS_RESERVE);
 }
 
@@ -129,7 +135,7 @@ export function ColumnHeader({ paneId, tabId, nameWidth }: Props) {
     <div
       key={key}
       className="col-wrap"
-      style={{ width: key === "name" ? nameWidth : widths[key] }}
+      style={{ width: key === "name" ? nameWidth : effectiveWidth(key, widths) }}
     >
       <button
         className="col"
@@ -145,12 +151,15 @@ export function ColumnHeader({ paneId, tabId, nameWidth }: Props) {
       >
         {label} {SORTABLE[key] ? arrow(SORTABLE[key]!) : null}
       </button>
-      <div
-        className="col-resize"
-        title={ja.columns.autoFitHint}
-        onMouseDown={startResize(key)}
-        onDoubleClick={autoFit(key)}
-      />
+      {/* サイズ列は固定幅のためリサイズハンドルなし */}
+      {key !== "size" && (
+        <div
+          className="col-resize"
+          title={ja.columns.autoFitHint}
+          onMouseDown={startResize(key)}
+          onDoubleClick={autoFit(key)}
+        />
+      )}
     </div>
   );
 

@@ -21,7 +21,7 @@ import {
 import { useDirectoryStore, visibleSorted } from "../../stores/directoryStore";
 import { rowHeightFor } from "../../themes/applyTheme";
 import { useFavoritesStore } from "../../stores/favoritesStore";
-import { useSettingsStore } from "../../stores/settingsStore";
+import { SIZE_COL_WIDTH, useSettingsStore } from "../../stores/settingsStore";
 import { useTabsStore, type PaneId } from "../../stores/tabsStore";
 import { useUiStore } from "../../stores/uiStore";
 import type { FileEntry } from "../../types/fs";
@@ -41,7 +41,14 @@ export function FileList({ paneId, tabId }: Props) {
   // 列幅はペイン別 (デュアルペインで左右が連動しない)
   const widths = useSettingsStore((s) => s.columnWidths[paneId]);
   const rowColumns = useMemo(
-    () => columns.filter((c) => c.visible).map((c) => ({ key: c.key, width: widths[c.key] })),
+    () =>
+      columns
+        .filter((c) => c.visible)
+        .map((c) => ({
+          key: c.key,
+          // サイズ列は固定幅 (保存値は使わない)
+          width: c.key === "size" ? SIZE_COL_WIDTH : widths[c.key],
+        })),
     [columns, widths],
   );
   const osDropTarget = useUiStore((s) => view != null && s.osDropDir === view.path);

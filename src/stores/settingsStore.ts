@@ -15,6 +15,9 @@ export interface ColumnSetting {
 
 export type ColumnWidths = Record<"left" | "right", Record<SizableColumnKey, number>>;
 
+/** サイズ列は固定幅 (リサイズ不可。値が短いので伸ばせる必要がない) */
+export const SIZE_COL_WIDTH = 80;
+
 export interface Settings {
   theme: string;
   layout: "single" | "dual";
