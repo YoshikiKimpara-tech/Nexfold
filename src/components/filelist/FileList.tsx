@@ -21,11 +21,11 @@ import {
 import { useDirectoryStore, visibleSorted } from "../../stores/directoryStore";
 import { rowHeightFor } from "../../themes/applyTheme";
 import { useFavoritesStore } from "../../stores/favoritesStore";
-import { SIZE_COL_WIDTH, useSettingsStore } from "../../stores/settingsStore";
+import { useSettingsStore } from "../../stores/settingsStore";
 import { useTabsStore, type PaneId } from "../../stores/tabsStore";
 import { useUiStore } from "../../stores/uiStore";
 import type { FileEntry } from "../../types/fs";
-import { ColumnHeader, COLUMNS_RESERVE } from "./ColumnHeader";
+import { ColumnHeader, FIXED_COL_WIDTHS, NAME_MIN_WIDTH } from "./ColumnHeader";
 import { FileRow } from "./FileRow";
 
 interface Props {
@@ -38,18 +38,13 @@ export function FileList({ paneId, tabId }: Props) {
   const setSelection = useDirectoryStore((s) => s.setSelection);
   const setActivePane = useTabsStore((s) => s.setActivePane);
   const columns = useSettingsStore((s) => s.columns);
-  // 列幅はペイン別 (デュアルペインで左右が連動しない)
-  const widths = useSettingsStore((s) => s.columnWidths[paneId]);
+  // 名前以外の列は右端に最小の固定幅で張り付く
   const rowColumns = useMemo(
     () =>
       columns
         .filter((c) => c.visible)
-        .map((c) => ({
-          key: c.key,
-          // サイズ列は固定幅 (保存値は使わない)
-          width: c.key === "size" ? SIZE_COL_WIDTH : widths[c.key],
-        })),
-    [columns, widths],
+        .map((c) => ({ key: c.key, width: FIXED_COL_WIDTHS[c.key] })),
+    [columns],
   );
   const osDropTarget = useUiStore((s) => view != null && s.osDropDir === view.path);
 
@@ -59,17 +54,8 @@ export function FileList({ paneId, tabId }: Props) {
   const [filterFocused, setFilterFocused] = useState(false);
   // 列がペイン幅に収まらないときは横スクロールで見る (ヘッダーも追従させる)
   const headerClipRef = useRef<HTMLDivElement>(null);
-
-  // ペイン幅を監視し、収まらないときは名前列を「表示上だけ」縮める (保存値は変えない。
-  // ペインを広げれば元の幅に戻る)
-  const [paneWidth, setPaneWidth] = useState(0);
-  const othersWidth = rowColumns.reduce((sum, c) => sum + c.width, 0);
-  const nameWidth =
-    paneWidth > 0
-      ? Math.max(100, Math.min(widths.name, paneWidth - othersWidth - COLUMNS_RESERVE))
-      : widths.name;
-  // コピーボタンは最終列の内側に収まるため、列幅の合計そのものが必要幅
-  const totalColumnsWidth = nameWidth + othersWidth;
+  const totalColumnsWidth =
+    NAME_MIN_WIDTH + rowColumns.reduce((sum, c) => sum + c.width, 0);
 
   const drop = useDroppable({
     id: `list:${tabId}`,
@@ -95,15 +81,6 @@ export function FileList({ paneId, tabId }: Props) {
 
   useEffect(() => virtualizer.measure(), [rowHeight, virtualizer]);
 
-  // ペイン幅の変化を監視 (名前列の表示上の縮小に使う)
-  useEffect(() => {
-    const el = rootRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setPaneWidth(el.clientWidth));
-    ro.observe(el);
-    setPaneWidth(el.clientWidth);
-    return () => ro.disconnect();
-  }, []);
 
   // キーボードナビゲーションからのスクロール要求
   useEffect(() => {
@@ -273,7 +250,7 @@ export function FileList({ paneId, tabId }: Props) {
   return (
     <div className="file-list" ref={rootRef}>
       <div className="header-clip" ref={headerClipRef}>
-        <ColumnHeader paneId={paneId} tabId={tabId} nameWidth={nameWidth} />
+        <ColumnHeader tabId={tabId} />
       </div>
       <div
         className={clsx("file-list-body", {
@@ -323,7 +300,6 @@ export function FileList({ paneId, tabId }: Props) {
                   index={item.index}
                   selected={view.selection.has(entry.path)}
                   columns={rowColumns}
-                  nameWidth={nameWidth}
                   folderSize={entry.isDir ? view.folderSizes.get(entry.path) : undefined}
                   top={item.start}
                   showParent={false}

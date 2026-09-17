@@ -23,8 +23,6 @@ interface Props {
   index: number;
   selected: boolean;
   columns: RowColumn[];
-  /** 名前列の幅 (ペイン別設定) */
-  nameWidth: number;
   folderSize: FolderSize | undefined;
   top: number;
   /** 検索結果表示時: 親フォルダパスを併記 */
@@ -58,7 +56,6 @@ export const FileRow = memo(function FileRow({
   index,
   selected,
   columns,
-  nameWidth,
   folderSize,
   top,
   showParent,
@@ -132,7 +129,8 @@ export const FileRow = memo(function FileRow({
     >
       <div
         className="col col-name"
-        style={{ width: nameWidth, flex: "0 0 auto" }}
+        // 名前列は残り幅を全部使う (他の列は右端に固定幅で張り付く)
+        style={{ flex: "1 1 100px", minWidth: 100 }}
         title={showParent ? entry.path : entry.name}
       >
         <FileRowIcon entry={entry} />
@@ -149,7 +147,7 @@ export const FileRow = memo(function FileRow({
         <div
           key={c.key}
           className="col"
-          style={{ width: c.width, display: "flex", alignItems: "center", gap: 4 }}
+          style={{ width: c.width, flexShrink: 0, display: "flex", alignItems: "center", gap: 4 }}
         >
           <span
             className={clsx("col-value", { num: c.key === "size" })}
