@@ -149,21 +149,20 @@ export const FileRow = memo(function FileRow({
           className="col"
           style={{ width: c.width, flexShrink: 0, display: "flex", alignItems: "center", gap: 4 }}
         >
+          {/* 値は右端揃え。コピーボタンは値の左に置き、右端に空白を残さない */}
+          {i === columns.length - 1 && copyButton(copied, copyPath)}
           <span
             className={clsx("col-value", { num: c.key === "size" })}
             style={{
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
-              // サイズ/種類は右寄せ。更新日時はタイトルと端が揃うよう左寄せ
-              // (コピーボタンは最終列の値の直後に置く)
-              flex: c.key === "modified" ? undefined : 1,
-              textAlign: c.key === "modified" ? undefined : "right",
+              flex: 1,
+              textAlign: "right",
             }}
           >
             {columnValue(entry, c.key, folderSize)}
           </span>
-          {i === columns.length - 1 && copyButton(copied, copyPath)}
         </div>
       ))}
       {columns.length === 0 && copyButton(copied, copyPath)}

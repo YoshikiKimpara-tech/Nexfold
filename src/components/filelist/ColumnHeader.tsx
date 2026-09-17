@@ -46,10 +46,10 @@ export function ColumnHeader({ tabId }: Props) {
     >
       <button
         className="col"
-        // サイズ/種類は値が右寄せなのでタイトルも右寄せにして視覚を揃える
+        // 名前以外は値が右端揃えなのでタイトルも右揃えにして端を合わせる
         style={{
           width: "100%",
-          justifyContent: key === "size" || key === "ext" ? "flex-end" : undefined,
+          justifyContent: key !== "name" ? "flex-end" : undefined,
         }}
         onClick={() => setSort(tabId, SORTABLE[key])}
       >
