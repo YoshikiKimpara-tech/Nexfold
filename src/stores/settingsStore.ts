@@ -66,13 +66,13 @@ const DEFAULT_SETTINGS: Settings = {
   showHidden: false,
   showHiddenFiles: false,
   columns: [
-    { key: "size", visible: true, width: 100 },
+    { key: "size", visible: true, width: 80 },
     { key: "ext", visible: false, width: 70 },
-    { key: "modified", visible: true, width: 140 },
+    { key: "modified", visible: true, width: 150 },
   ],
   columnWidths: {
-    left: { name: 280, size: 100, ext: 70, modified: 140 },
-    right: { name: 280, size: 100, ext: 70, modified: 140 },
+    left: { name: 280, size: 80, ext: 70, modified: 150 },
+    right: { name: 280, size: 80, ext: 70, modified: 150 },
   },
   keymapOverrides: {},
   hiddenMenuItems: ["クイック アクセスにピン留め"],

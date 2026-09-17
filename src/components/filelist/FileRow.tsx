@@ -34,7 +34,7 @@ interface Props {
   onContextMenu: (e: React.MouseEvent, index: number) => void;
 }
 
-function columnValue(
+export function columnValue(
   entry: FileEntry,
   key: ColumnKey,
   folderSize: FolderSize | undefined,

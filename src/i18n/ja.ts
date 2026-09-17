@@ -39,6 +39,7 @@ export const ja = {
     size: "サイズ",
     ext: "種類",
     modified: "更新日時",
+    autoFitHint: "ドラッグで幅変更 / ダブルクリックで内容に合わせる",
   },
   list: {
     empty: "このフォルダは空です",
