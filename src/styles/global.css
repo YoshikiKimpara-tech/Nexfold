@@ -718,32 +718,6 @@ input:focus {
   font-variant-numeric: tabular-nums;
 }
 
-/* 行末のパスコピーボタン(ホバー時のみ表示) */
-.file-row .row-copy {
-  width: 26px;
-  height: 100%;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-muted);
-  opacity: 0;
-}
-
-.file-row:hover .row-copy,
-.file-row.selected .row-copy {
-  opacity: 1;
-}
-
-.file-row .row-copy:hover {
-  color: var(--color-accent);
-}
-
-.row-copy-spacer {
-  width: 26px;
-  flex-shrink: 0;
-}
-
 .col-name-header {
   flex: 1;
   min-width: 120px;

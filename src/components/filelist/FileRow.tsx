@@ -1,10 +1,9 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import clsx from "clsx";
-import { Check, Copy } from "lucide-react";
-import { memo, useState } from "react";
+import { memo } from "react";
 import { ja } from "../../i18n/ja";
 import { FileRowIcon } from "./FileRowIcon";
-import { setClipboardText, startOsDrag } from "../../ipc/commands";
+import { startOsDrag } from "../../ipc/commands";
 import { useDirectoryStore, type FolderSize } from "../../stores/directoryStore";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
 import type { ColumnKey } from "../../stores/settingsStore";
@@ -78,15 +77,6 @@ export const FileRow = memo(function FileRow({
   const cutPending = useFileOpsStore(
     (s) => s.clipboard?.mode === "cut" && s.clipboard.paths.includes(entry.path),
   );
-  const [copied, setCopied] = useState(false);
-
-  const copyPath = () => {
-    void setClipboardText(entry.path).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1200);
-    });
-  };
-
   // Alt+ドラッグ = OSへのドラッグアウト(Teams・VSCode・ブラウザ・エクスプローラー等へドロップ可能)
   const beginOsDragOut = async () => {
     const view = useDirectoryStore.getState().views[tabId];
@@ -143,14 +133,12 @@ export const FileRow = memo(function FileRow({
           </span>
         )}
       </div>
-      {columns.map((c, i) => (
+      {columns.map((c) => (
         <div
           key={c.key}
           className="col"
           style={{ width: c.width, flexShrink: 0, display: "flex", alignItems: "center", gap: 4 }}
         >
-          {/* 値は右端揃え。コピーボタンは値の左に置き、右端に空白を残さない */}
-          {i === columns.length - 1 && copyButton(copied, copyPath)}
           <span
             className={clsx("col-value", { num: c.key === "size" })}
             style={{
@@ -165,26 +153,6 @@ export const FileRow = memo(function FileRow({
           </span>
         </div>
       ))}
-      {columns.length === 0 && copyButton(copied, copyPath)}
     </div>
   );
 });
-
-/** 最終カラムの値の直後に置くパスコピーボタン */
-function copyButton(copied: boolean, copyPath: () => void) {
-  return (
-    <button
-      className="row-copy"
-      title={ja.toolbar.copyPath}
-      // 行のドラッグ開始・クリック選択・ダブルクリックを巻き込まない
-      onPointerDownCapture={(e) => e.stopPropagation()}
-      onDoubleClick={(e) => e.stopPropagation()}
-      onClick={(e) => {
-        e.stopPropagation();
-        copyPath();
-      }}
-    >
-      {copied ? <Check size={13} color="var(--color-accent)" /> : <Copy size={13} />}
-    </button>
-  );
-}

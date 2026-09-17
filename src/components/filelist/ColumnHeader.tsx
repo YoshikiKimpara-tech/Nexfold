@@ -12,7 +12,7 @@ interface Props {
 export const FIXED_COL_WIDTHS: Record<ColumnKey, number> = {
   size: 80,
   ext: 70,
-  modified: 160, // "2026/09/14 02:03" + パスコピーボタンが収まる幅
+  modified: 135, // "2026/09/14 02:03" が収まる幅
 };
 
 /** 名前列の最小幅。ペインがこれ以上狭いときは横スクロールで見る */
