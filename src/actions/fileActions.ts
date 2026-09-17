@@ -49,8 +49,9 @@ export async function transferItems(sources: string[], destDir: string, mode: "c
   const duplicateInPlace =
     mode === "copy" && sources.every((s) => norm(parentOf(s)) === norm(destDir));
   let overwrite = false;
+  let conflicts: string[] = [];
   if (!duplicateInPlace) {
-    const conflicts = await existsConflicts(sources, destDir);
+    conflicts = await existsConflicts(sources, destDir);
     if (conflicts.length > 0) {
       overwrite = await appConfirm(ja.dialogs.conflictBody(conflicts), {
         title: ja.dialogs.conflictTitle,
@@ -59,16 +60,29 @@ export async function transferItems(sources: string[], destDir: string, mode: "c
       });
     }
   }
+  // 完了をステータスバーで通知し、対象行を一瞬ハイライトする (ポップアップは出さない)
+  const notifyDone = (created: string[]) => {
+    const overwritten = overwrite ? conflicts.length : 0;
+    const skipped = overwrite ? 0 : conflicts.length;
+    useFileOpsStore
+      .getState()
+      .finishOp("", ja.fileOp.transferDone(mode, created.length, overwritten, skipped));
+    if (created.length > 0) {
+      useUiStore.getState().setFlashPaths(new Set(created));
+      setTimeout(() => useUiStore.getState().setFlashPaths(null), 2000);
+    }
+  };
   const opId = crypto.randomUUID();
   try {
     if (mode === "move") {
-      await moveItems(opId, sources, destDir, overwrite);
+      const created = await moveItems(opId, sources, destDir, overwrite);
       reloadSourceDirs(sources);
       useUndoStore.getState().push({
         kind: "move",
         items: sources.map((s) => ({ from: s, to: `${destDir}\\${basename(s)}` })),
         desc: ja.undo.moveDesc(sources.length),
       });
+      notifyDone(created);
     } else {
       // 実際に作成されたパス (複製時は「- コピー」名) をUndoに積む
       const created = await copyItems(opId, sources, destDir, overwrite, duplicateInPlace);
@@ -79,6 +93,7 @@ export async function transferItems(sources: string[], destDir: string, mode: "c
           desc: ja.undo.copyDesc(created.length),
         });
       }
+      notifyDone(created);
     }
   } catch (e) {
     // 使用中ファイルの移動失敗など。気付けるようポップアップで通知する

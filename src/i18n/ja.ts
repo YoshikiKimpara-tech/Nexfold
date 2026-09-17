@@ -116,6 +116,10 @@ export const ja = {
   fileOp: {
     copying: (name: string) => `コピー中: ${name}`,
     moving: (name: string) => `移動中: ${name}`,
+    transferDone: (mode: "copy" | "move", n: number, overwritten: number, skipped: number) =>
+      `${n} 個を${mode === "move" ? "移動" : "コピー"}しました` +
+      (overwritten > 0 ? ` (${overwritten} 件を上書き)` : "") +
+      (skipped > 0 ? ` (${skipped} 件をスキップ)` : ""),
     cancel: "キャンセル",
     error: (msg: string) => `エラー: ${msg}`,
     canceled: "操作をキャンセルしました",

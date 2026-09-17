@@ -77,6 +77,8 @@ export const FileRow = memo(function FileRow({
   const cutPending = useFileOpsStore(
     (s) => s.clipboard?.mode === "cut" && s.clipboard.paths.includes(entry.path),
   );
+  // コピー/移動直後の項目を一瞬ハイライト (上書きに気付けるように)
+  const flashed = useUiStore((s) => s.flashPaths?.has(entry.path) ?? false);
   // Alt+ドラッグ = OSへのドラッグアウト(Teams・VSCode・ブラウザ・エクスプローラー等へドロップ可能)
   const beginOsDragOut = async () => {
     const view = useDirectoryStore.getState().views[tabId];
@@ -107,6 +109,7 @@ export const FileRow = memo(function FileRow({
         selected,
         "hidden-file": entry.isHidden,
         "cut-pending": cutPending,
+        flash: flashed,
         "drop-target": (drop.isOver && !isDragSource) || osDropTarget,
         "drag-source": isDragSource,
       })}

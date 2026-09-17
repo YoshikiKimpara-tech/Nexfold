@@ -74,6 +74,8 @@ interface UiState {
   dragOverAfter: boolean;
   /** OSからのドラッグのドロップ先ディレクトリ(ハイライト用) */
   osDropDir: string | null;
+  /** コピー/移動直後に一瞬ハイライトする行のパス (上書きされたことを画面上で示す) */
+  flashPaths: Set<string> | null;
   openMenu: (x: number, y: number, items: MenuItem[]) => void;
   closeMenu: () => void;
   openDialog: (dialog: DialogState) => void;
@@ -85,6 +87,7 @@ interface UiState {
   setDragOverType: (type: string | null) => void;
   setDragOverAfter: (after: boolean) => void;
   setOsDropDir: (dir: string | null) => void;
+  setFlashPaths: (paths: Set<string> | null) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -96,6 +99,7 @@ export const useUiStore = create<UiState>((set) => ({
   dragOverType: null,
   dragOverAfter: false,
   osDropDir: null,
+  flashPaths: null,
   openMenu: (x, y, items) => set({ menu: { x, y, items } }),
   closeMenu: () => set({ menu: null }),
   openDialog: (dialog) => set({ dialog }),
@@ -107,6 +111,7 @@ export const useUiStore = create<UiState>((set) => ({
   setDragOverType: (dragOverType) => set({ dragOverType }),
   setDragOverAfter: (dragOverAfter) => set({ dragOverAfter }),
   setOsDropDir: (osDropDir) => set({ osDropDir }),
+  setFlashPaths: (flashPaths) => set({ flashPaths }),
 }));
 
 /** ネイティブ alert の代替。OKだけのポップアップでエラーなどを通知する */

@@ -718,6 +718,20 @@ input:focus {
   font-variant-numeric: tabular-nums;
 }
 
+/* コピー/移動直後の行を一瞬ハイライト (上書きに気付けるように) */
+.file-row.flash {
+  animation: row-flash 1.6s ease-out;
+}
+
+@keyframes row-flash {
+  0%, 40% {
+    background: var(--color-bg-selected);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
 .col-name-header {
   flex: 1;
   min-width: 120px;
