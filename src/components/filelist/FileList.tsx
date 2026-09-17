@@ -25,7 +25,7 @@ import { SIZE_COL_WIDTH, useSettingsStore } from "../../stores/settingsStore";
 import { useTabsStore, type PaneId } from "../../stores/tabsStore";
 import { useUiStore } from "../../stores/uiStore";
 import type { FileEntry } from "../../types/fs";
-import { ColumnHeader } from "./ColumnHeader";
+import { ColumnHeader, COLUMNS_RESERVE } from "./ColumnHeader";
 import { FileRow } from "./FileRow";
 
 interface Props {
@@ -66,9 +66,10 @@ export function FileList({ paneId, tabId }: Props) {
   const othersWidth = rowColumns.reduce((sum, c) => sum + c.width, 0);
   const nameWidth =
     paneWidth > 0
-      ? Math.max(100, Math.min(widths.name, paneWidth - othersWidth - 42))
+      ? Math.max(100, Math.min(widths.name, paneWidth - othersWidth - COLUMNS_RESERVE))
       : widths.name;
-  const totalColumnsWidth = nameWidth + othersWidth + 30; // 30: コピーボタン分
+  // コピーボタンは最終列の内側に収まるため、列幅の合計そのものが必要幅
+  const totalColumnsWidth = nameWidth + othersWidth;
 
   const drop = useDroppable({
     id: `list:${tabId}`,

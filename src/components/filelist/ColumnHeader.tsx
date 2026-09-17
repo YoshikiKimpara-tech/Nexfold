@@ -31,8 +31,8 @@ const MIN_WIDTH: Record<SizableColumnKey, number> = {
   modified: 50,
 };
 
-/** コピーボタン+スクロールバー分の余白 (列幅の合計に足す) */
-export const COLUMNS_RESERVE = 42;
+/** 縦スクロールバー分の余白 (コピーボタンは最終列の内側に収まるためこれだけでよい) */
+export const COLUMNS_RESERVE = 16;
 
 /** 保存値ベースの実効幅 (サイズ列は常に固定) */
 function effectiveWidth(key: SizableColumnKey, w: Record<SizableColumnKey, number>): number {
