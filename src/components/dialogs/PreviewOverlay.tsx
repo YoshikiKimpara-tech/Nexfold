@@ -63,6 +63,8 @@ export function PreviewOverlay() {
   const [maximized, setMaximized] = useState(false);
   const [nativeError, setNativeError] = useState(false);
   const nativeRef = useRef<HTMLDivElement>(null);
+  const htmlRef = useRef<HTMLIFrameElement>(null);
+  const pdfRef = useRef<HTMLIFrameElement>(null);
   // スライド番号表示 (pptx/ppsx のみ。総数はzipから、現在位置はスクロール率から推定)
   const [slideTotal, setSlideTotal] = useState<number | null>(null);
   const [slideCurrent, setSlideCurrent] = useState(1);
@@ -120,6 +122,22 @@ export function PreviewOverlay() {
   // mdは既定でMarkdown整形表示 (ヘッダーのボタンでソース表示と切替可能)
   const showMarkdown = ext === "md" && !mdRaw && text != null && !text.binary;
   const isRenderableSource = ext === "md" || isHtml;
+
+  // html: srcdocで描画すると親からスクロール制御できる (↑↓キー対応のため)。
+  // 相対パスの画像等はファイルの場所を<base>で指す
+  const htmlDoc = useMemo(() => {
+    if (!showHtml || !text) return "";
+    const dir = path.slice(0, path.lastIndexOf("\\") + 1);
+    return `<base href="${convertFileSrc(dir)}/">` + text.text;
+  }, [showHtml, text, path]);
+
+  // PDFはWebView2内蔵ビューアに任せるほかないため、開いたらフォーカスを渡して
+  // ↑↓/PgUp/PgDnが直接効くようにする (閉じるのは×ボタン/背景クリック/ヘッダーのEsc)
+  useEffect(() => {
+    if (!isOpen || ext !== "pdf") return;
+    const timer = setTimeout(() => pdfRef.current?.focus(), 300);
+    return () => clearTimeout(timer);
+  }, [isOpen, ext]);
   const markdownHtml = useMemo(
     () => (showMarkdown && text ? renderMarkdown(text.text, path) : ""),
     [showMarkdown, text, path],
@@ -303,6 +321,24 @@ export function PreviewOverlay() {
         void previewHostSlideDelta(delta).catch(() => {});
         return;
       }
+      // HTMLレンダリング表示: ↑↓/PgUp/PgDn でスクロール (srcdocなので親から操作できる)
+      if (
+        htmlRef.current &&
+        ["ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(e.key) &&
+        !inFindInput
+      ) {
+        const doc = htmlRef.current.contentDocument;
+        const el = doc?.scrollingElement;
+        if (el) {
+          e.preventDefault();
+          e.stopPropagation();
+          const page = htmlRef.current.clientHeight * 0.9;
+          const delta =
+            e.key === "ArrowDown" ? 60 : e.key === "ArrowUp" ? -60 : e.key === "PageDown" ? page : -page;
+          el.scrollBy(0, delta);
+        }
+        return;
+      }
       if (e.key === " " && !inFindInput) {
         e.preventDefault();
         // 閉じた直後にショートカット側が同じSpaceで再オープンしないよう伝播を止める
@@ -332,12 +368,20 @@ export function PreviewOverlay() {
   } else if (AUDIO_EXTS.has(ext)) {
     body = <audio src={src} controls style={{ width: 480, maxWidth: "80vw" }} />;
   } else if (ext === "pdf") {
-    body = <iframe className="preview-pdf" src={src} title={dialog.name} />;
+    body = <iframe ref={pdfRef} className="preview-pdf" src={src} title={dialog.name} />;
   } else if (isText && text?.binary) {
     body = <div className="preview-unsupported">{ja.preview.unsupported}</div>;
   } else if (showHtml) {
-    // ローカルHTMLをレンダリング表示 (sandboxでスクリプト等は無効化)
-    body = <iframe className="preview-pdf" sandbox="" src={src} title={dialog.name} />;
+    // ローカルHTMLをレンダリング表示 (スクリプトは無効。srcdocなので↑↓スクロールを親から制御できる)
+    body = (
+      <iframe
+        ref={htmlRef}
+        className="preview-pdf"
+        sandbox="allow-same-origin"
+        srcDoc={htmlDoc}
+        title={dialog.name}
+      />
+    );
   } else if (showMarkdown) {
     body = (
       <div

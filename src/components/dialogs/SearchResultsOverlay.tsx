@@ -156,6 +156,9 @@ export function SearchResultsOverlay() {
         const cut = e.key === "x" || e.key === "X";
         void setClipboardFiles(paths, cut);
         useFileOpsStore.getState().setClipboard({ paths, mode: cut ? "cut" : "copy" });
+        if (!cut) {
+          useFileOpsStore.getState().finishOp("", ja.fileOp.copiedToClipboard(paths.length));
+        }
         return;
       }
       if (e.key === "Delete") {

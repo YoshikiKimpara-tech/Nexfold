@@ -116,6 +116,7 @@ export const ja = {
   fileOp: {
     copying: (name: string) => `コピー中: ${name}`,
     moving: (name: string) => `移動中: ${name}`,
+    copiedToClipboard: (n: number) => `${n} 個の項目をコピーしました (Ctrl+Vで貼り付け)`,
     transferDone: (mode: "copy" | "move", n: number, overwritten: number, skipped: number) =>
       `${n} 個を${mode === "move" ? "移動" : "コピー"}しました` +
       (overwritten > 0 ? ` (${overwritten} 件を上書き)` : "") +

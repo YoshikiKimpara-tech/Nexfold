@@ -177,6 +177,12 @@ export function copySelection(mode: "copy" | "cut") {
     // Windowsクリップボードへ書き込む(エクスプローラーへの貼り付けも可能)
     void setClipboardFiles(paths, mode === "cut");
     useFileOpsStore.getState().setClipboard({ paths, mode });
+    if (mode === "copy") {
+      // 切り取りは薄い表示で分かるが、コピーは何も起きないためフラッシュ+ステータスで通知
+      useUiStore.getState().setFlashPaths(new Set(paths));
+      setTimeout(() => useUiStore.getState().setFlashPaths(null), 2000);
+      useFileOpsStore.getState().finishOp("", ja.fileOp.copiedToClipboard(paths.length));
+    }
   }
 }
 
