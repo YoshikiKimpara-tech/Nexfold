@@ -118,6 +118,31 @@ export function FileList({ paneId, tabId }: Props) {
     [paneId],
   );
 
+  // フォルダ背景のシェルメニュー (新規作成・貼り付け等)。行メニューからも開けるよう関数化
+  const openBackgroundMenu = useCallback((dirPath: string) => {
+    if (isZipVirtualPath(dirPath + "\\")) return; // zip内ではシェル背景メニュー不可
+    // 表示中のフォルダを親に戻らずお気に入り登録できる独自項目を合流させる
+    const pinned = useFavoritesStore.getState().isPinned(dirPath);
+    const extras: ExtraMenuItem[] = [
+      {
+        id: pinned ? "unpinCurrent" : "pinCurrent",
+        label: pinned
+          ? ja.contextMenu.unpinCurrentFromFavorites
+          : ja.contextMenu.pinCurrentToFavorites,
+      },
+    ];
+    // 貼り付けはネイティブ項目がWindowsクリップボード(アプリのコピーも書き込む)で動く
+    void showShellBackgroundMenu(dirPath, extras, useSettingsStore.getState().hiddenMenuItems)
+      .then((action) => {
+        // 新規作成・貼り付け等の結果を反映
+        setTimeout(() => useDirectoryStore.getState().reloadByPath(dirPath), 800);
+        if (action === "pinCurrent" || action === "unpinCurrent") {
+          togglePin(dirPath, true);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const handleRowContextMenu = useCallback(
     (e: React.MouseEvent, index: number) => {
       e.preventDefault();
@@ -169,6 +194,8 @@ export function FileList({ paneId, tabId }: Props) {
       }
       if (multi) extras.push({ id: "batchRename", label: ja.contextMenu.batchRename });
       extras.push({ id: "zipCompress", label: ja.contextMenu.compressZip });
+      // 行が横いっぱいに並ぶと背景メニューを出す隙間がないため、行メニューからも開けるようにする
+      extras.push({ id: "bgMenu", label: ja.contextMenu.openFolderMenu });
       if (!multi && !entry.isDir && entry.ext === "zip") {
         extras.push({ id: "zipExtractHere", label: ja.contextMenu.extractZipHere });
       }
@@ -197,11 +224,14 @@ export function FileList({ paneId, tabId }: Props) {
             case "zipExtractHere":
               void extractZipHere(entry.path, current.path);
               break;
+            case "bgMenu":
+              openBackgroundMenu(current.path);
+              break;
           }
         })
         .catch(() => {});
     },
-    [paneId, tabId, sorted, setSelection, setActivePane],
+    [paneId, tabId, sorted, setSelection, setActivePane, openBackgroundMenu],
   );
 
   const handleBackgroundContextMenu = useCallback(
@@ -210,29 +240,9 @@ export function FileList({ paneId, tabId }: Props) {
       setActivePane(paneId);
       const current = useDirectoryStore.getState().views[tabId];
       if (!current?.path) return; // まっさらなタブでは背景メニューなし
-      if (isZipVirtualPath(current.path + "\\")) return; // zip内ではシェル背景メニュー不可
-      // 表示中のフォルダを親に戻らずお気に入り登録できる独自項目を合流させる
-      const pinned = useFavoritesStore.getState().isPinned(current.path);
-      const extras: ExtraMenuItem[] = [
-        {
-          id: pinned ? "unpinCurrent" : "pinCurrent",
-          label: pinned
-            ? ja.contextMenu.unpinCurrentFromFavorites
-            : ja.contextMenu.pinCurrentToFavorites,
-        },
-      ];
-      // 貼り付けはネイティブ項目がWindowsクリップボード(アプリのコピーも書き込む)で動く
-      void showShellBackgroundMenu(current.path, extras, useSettingsStore.getState().hiddenMenuItems)
-        .then((action) => {
-          // 新規作成・貼り付け等の結果を反映
-          setTimeout(() => useDirectoryStore.getState().reloadByPath(current.path), 800);
-          if (action === "pinCurrent" || action === "unpinCurrent") {
-            togglePin(current.path, true);
-          }
-        })
-        .catch(() => {});
+      openBackgroundMenu(current.path);
     },
-    [paneId, tabId, setActivePane],
+    [paneId, tabId, setActivePane, openBackgroundMenu],
   );
 
   const handleBackgroundClick = useCallback(

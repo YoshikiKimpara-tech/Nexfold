@@ -27,10 +27,10 @@ use tauri::{Emitter, Manager};
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, CreateWindowExW, DestroyWindow, FindWindowExW, GetForegroundWindow,
-    GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW, UnhookWindowsHookEx,
-    GWL_STYLE, HHOOK, HWND_TOP, KBDLLHOOKSTRUCT, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SWP_NOZORDER, WH_KEYBOARD_LL, WINDOW_EX_STYLE, WM_KEYDOWN, WS_CHILD, WS_CLIPCHILDREN,
-    WS_CLIPSIBLINGS, WS_VISIBLE,
+    GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos,
+    SetWindowsHookExW, UnhookWindowsHookEx, GWL_STYLE, HHOOK, HWND_TOP, KBDLLHOOKSTRUCT,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WH_KEYBOARD_LL, WINDOW_EX_STYLE,
+    WM_KEYDOWN, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_VISIBLE,
 };
 
 fn to_wide(s: &str) -> Vec<u16> {
@@ -321,10 +321,14 @@ thread_local! {
 
 static DBG_SEEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static DBG_FG: AtomicIsize = AtomicIsize::new(0);
+static DBG_LAST_VK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static DBG_LAST_MATCH: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-/// フックの動作診断用 (installed, キー観測数, 直近の前面hwnd, 登録hwnd)
+/// フックの動作診断用 (installed, 観測数, 直近前面hwnd, 登録hwnd, 直近vk, 直近判定)
 #[tauri::command]
-pub async fn preview_keys_debug(window: tauri::WebviewWindow) -> Result<(bool, u32, i64, i64), AppError> {
+pub async fn preview_keys_debug(
+    window: tauri::WebviewWindow,
+) -> Result<(bool, u32, i64, i64, u32, u32), AppError> {
     run_main(&window, || {
         let installed = KB_HOOK.with(|h| h.borrow().is_some());
         (
@@ -332,22 +336,33 @@ pub async fn preview_keys_debug(window: tauri::WebviewWindow) -> Result<(bool, u
             DBG_SEEN.load(Ordering::Relaxed),
             DBG_FG.load(Ordering::Relaxed) as i64,
             HOOK_MAIN_HWND.load(Ordering::Relaxed) as i64,
+            DBG_LAST_VK.load(Ordering::Relaxed),
+            DBG_LAST_MATCH.load(Ordering::Relaxed),
         )
     })
 }
 
 unsafe extern "system" fn kb_hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    if code >= 0 && wparam.0 as u32 == WM_KEYDOWN {
+    // 矢印等の拡張キーは WM_SYSKEYDOWN で届くことがあるため両方対象にする
+    let msg = wparam.0 as u32;
+    if code >= 0 && (msg == WM_KEYDOWN || msg == 0x0104) {
         DBG_SEEN.fetch_add(1, Ordering::Relaxed);
-        DBG_FG.store(GetForegroundWindow().0 as isize, Ordering::Relaxed);
         let kb = &*(lparam.0 as *const KBDLLHOOKSTRUCT);
         let vk = kb.vkCode;
-        // 自アプリが前面のときだけ反応する
+        DBG_LAST_VK.store(vk, Ordering::Relaxed);
         let foreground = GetForegroundWindow().0 as isize;
-        if foreground == HOOK_MAIN_HWND.load(Ordering::Relaxed) {
-            let is_close = vk == 0x20 || vk == 0x1B; // Space / Esc
-            let is_nav = matches!(vk, 0x21 | 0x22 | 0x26 | 0x28); // PgUp/PgDn/↑/↓
-            if is_close || (is_nav && HOOK_CAPTURE_NAV.load(Ordering::Relaxed)) {
+        let is_close = vk == 0x20 || vk == 0x1B; // Space / Esc
+        let is_nav = matches!(vk, 0x21 | 0x22 | 0x26 | 0x28); // PgUp/PgDn/↑/↓
+        if is_close || is_nav {
+            DBG_FG.store(foreground, Ordering::Relaxed);
+            let fg_match = foreground == HOOK_MAIN_HWND.load(Ordering::Relaxed);
+            let nav_on = HOOK_CAPTURE_NAV.load(Ordering::Relaxed);
+            DBG_LAST_MATCH.store(
+                (fg_match as u32) | ((nav_on as u32) << 1),
+                Ordering::Relaxed,
+            );
+            // 自アプリが前面のときだけ反応する
+            if fg_match && (is_close || nav_on) {
                 if let Some(app) = HOOK_APP.get() {
                     let _ = app.emit("preview:key", vk);
                 }
@@ -407,6 +422,7 @@ pub async fn preview_keys_stop(window: tauri::WebviewWindow, gen: u32) -> Result
         hook_stop_on_this_thread();
     })
 }
+
 
 fn run_main<T: Send + 'static>(
     window: &tauri::WebviewWindow,

@@ -64,6 +64,7 @@ export const ja = {
     batchRename: "一括リネーム...",
     compressZip: "ZIPに圧縮",
     extractZipHere: "ここに展開",
+    openFolderMenu: "新規作成など (フォルダのメニュー)...",
     newFolder: "新しいフォルダー",
     pinToFavorites: "お気に入りにピン留め",
     unpinFromFavorites: "お気に入りから外す",

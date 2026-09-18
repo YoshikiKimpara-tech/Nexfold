@@ -32,6 +32,82 @@ const TEXT_EXTS = new Set([
   "csv", "tsv", "bat", "cmd", "ps1", "sh", "sql", "gitignore", "env", "conf", "properties",
 ]);
 
+/** pdf.js による自前PDFビューア。DOMなのでキー操作・スクロールが素直に効く */
+function PdfView({ src }: { src: string }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    let doc: { destroy: () => unknown } | null = null;
+    let io: IntersectionObserver | null = null;
+    void (async () => {
+      const pdfjs = await import("pdfjs-dist");
+      const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
+      pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+      const task = pdfjs.getDocument({ url: src });
+      doc = task;
+      const loaded = await task.promise;
+      const container = containerRef.current;
+      if (cancelled || !container) return;
+      container.innerHTML = "";
+      const pageWidth = Math.min(container.clientWidth - 28, 1200);
+      // ページのプレースホルダを並べ、見えたものだけレンダリングする
+      const first = await loaded.getPage(1);
+      const vp1 = first.getViewport({ scale: 1 });
+      const estHeight = (pageWidth / vp1.width) * vp1.height;
+      for (let i = 1; i <= loaded.numPages; i++) {
+        const holder = document.createElement("div");
+        holder.className = "pdf-page";
+        holder.dataset.page = String(i);
+        holder.style.minHeight = `${estHeight}px`;
+        container.appendChild(holder);
+      }
+      io = new IntersectionObserver(
+        (entries) => {
+          for (const en of entries) {
+            if (!en.isIntersecting) continue;
+            const el = en.target as HTMLElement;
+            if (el.dataset.rendered) continue;
+            el.dataset.rendered = "1";
+            io?.unobserve(el);
+            void (async () => {
+              const page = await loaded.getPage(Number(el.dataset.page));
+              if (cancelled) return;
+              const base = page.getViewport({ scale: 1 });
+              const scale = pageWidth / base.width;
+              const vp = page.getViewport({ scale: scale * window.devicePixelRatio });
+              const canvas = document.createElement("canvas");
+              canvas.width = vp.width;
+              canvas.height = vp.height;
+              canvas.style.width = `${pageWidth}px`;
+              const ctx = canvas.getContext("2d");
+              if (!ctx) return;
+              await page.render({ canvas, canvasContext: ctx, viewport: vp }).promise;
+              if (!cancelled) {
+                el.style.minHeight = "";
+                el.appendChild(canvas);
+              }
+            })();
+          }
+        },
+        { root: container, rootMargin: "800px" },
+      );
+      for (const el of container.children) io.observe(el);
+    })().catch(() => {
+      if (!cancelled) setError(true);
+    });
+    return () => {
+      cancelled = true;
+      io?.disconnect();
+      void doc?.destroy();
+    };
+  }, [src]);
+
+  if (error) return <div className="preview-unsupported">{ja.preview.unsupported}</div>;
+  return <div className="preview-pdf-view" ref={containerRef} />;
+}
+
 /** テーマの背景色が暗いか (mermaidの配色切替用) */
 function isDarkTheme(): boolean {
   const bg = getComputedStyle(document.documentElement).getPropertyValue("--color-bg").trim();
@@ -67,7 +143,6 @@ export function PreviewOverlay() {
   const [nativeError, setNativeError] = useState(false);
   const nativeRef = useRef<HTMLDivElement>(null);
   const htmlRef = useRef<HTMLIFrameElement>(null);
-  const pdfRef = useRef<HTMLIFrameElement>(null);
   // スライド番号表示 (pptx/ppsx のみ。総数はzipから、現在位置はスクロール率から推定)
   const [slideTotal, setSlideTotal] = useState<number | null>(null);
   const [slideCurrent, setSlideCurrent] = useState(1);
@@ -134,18 +209,10 @@ export function PreviewOverlay() {
     return `<base href="${convertFileSrc(dir)}/">` + text.text;
   }, [showHtml, text, path]);
 
-  // PDFはWebView2内蔵ビューアに任せるほかないため、開いたらフォーカスを渡して
-  // ↑↓/PgUp/PgDnが直接効くようにする
+  // パワポ表示中はフォーカスがWebView外へ移ることがあり、Space/Escが届かなくなる。
+  // ネイティブ側の低レベルキーフックで拾って閉じる (クリック後の↑↓移動も担う)
   useEffect(() => {
-    if (!isOpen || ext !== "pdf") return;
-    const timer = setTimeout(() => pdfRef.current?.focus(), 300);
-    return () => clearTimeout(timer);
-  }, [isOpen, ext]);
-
-  // PDF/パワポ表示中はフォーカスがWebView外へ移ることがあり、Space/Escが届かなくなる。
-  // ネイティブ側の低レベルキーフックで拾って閉じる (パワポは↑↓等のスライド移動も担う)
-  useEffect(() => {
-    if (!isOpen || (!isNative && ext !== "pdf")) return;
+    if (!isOpen || !isNative) return;
     let unlisten: (() => void) | undefined;
     let disposed = false;
     let keysGen: number | null = null;
@@ -365,6 +432,23 @@ export function PreviewOverlay() {
         void previewHostSlideDelta(delta).catch(() => {});
         return;
       }
+      // PDF (pdf.js): ↑↓/PgUp/PgDn でスクロール
+      if (
+        ext === "pdf" &&
+        ["ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(e.key) &&
+        !inFindInput
+      ) {
+        const el = document.querySelector(".preview-pdf-view");
+        if (el) {
+          e.preventDefault();
+          e.stopPropagation();
+          const page = el.clientHeight * 0.9;
+          const delta =
+            e.key === "ArrowDown" ? 80 : e.key === "ArrowUp" ? -80 : e.key === "PageDown" ? page : -page;
+          el.scrollBy(0, delta);
+        }
+        return;
+      }
       // HTMLレンダリング表示: ↑↓/PgUp/PgDn でスクロール (srcdocなので親から操作できる)
       if (
         htmlRef.current &&
@@ -392,7 +476,7 @@ export function PreviewOverlay() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [isOpen, closeDialog, isNative]);
+  }, [isOpen, closeDialog, isNative, ext]);
 
   if (!isOpen) return null;
 
@@ -412,7 +496,7 @@ export function PreviewOverlay() {
   } else if (AUDIO_EXTS.has(ext)) {
     body = <audio src={src} controls style={{ width: 480, maxWidth: "80vw" }} />;
   } else if (ext === "pdf") {
-    body = <iframe ref={pdfRef} className="preview-pdf" src={src} title={dialog.name} />;
+    body = <PdfView src={src} />;
   } else if (isText && text?.binary) {
     body = <div className="preview-unsupported">{ja.preview.unsupported}</div>;
   } else if (showHtml) {

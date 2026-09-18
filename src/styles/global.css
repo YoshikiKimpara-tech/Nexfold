@@ -1473,6 +1473,27 @@ input:focus {
   height: 78vh;
 }
 
+/* pdf.js ビューア */
+.preview-pdf-view {
+  width: 80vw;
+  max-width: 1240px;
+  height: 78vh;
+  overflow: auto;
+  background: var(--color-bg);
+}
+
+.preview-pdf-view .pdf-page {
+  display: flex;
+  justify-content: center;
+  margin: 12px auto;
+}
+
+.preview-frame.maximized .preview-pdf-view {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+}
+
 /* プレビューの最大化 */
 .preview-frame.maximized {
   width: 97vw;
