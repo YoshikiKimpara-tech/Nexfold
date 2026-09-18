@@ -152,6 +152,18 @@ export const previewKeysStart = (captureNav: boolean) =>
 
 export const previewKeysStop = (gen: number) => invoke<void>("preview_keys_stop", { gen });
 
+export interface ShellNewType {
+  ext: string;
+  label: string;
+}
+
+/** エクスプローラーの「新規作成」と同じ、レジストリ由来のファイル種別一覧 */
+export const listShellNew = () => invoke<ShellNewType[]>("list_shell_new");
+
+/** ShellNew定義に従って新規ファイルを作成 (作成したパスを返す) */
+export const createShellNew = (dir: string, ext: string, name: string) =>
+  invoke<string>("create_shell_new", { dir, ext, name });
+
 export const startWatch = (watchId: string, path: string) =>
   invoke<void>("start_watch", { watchId, path });
 

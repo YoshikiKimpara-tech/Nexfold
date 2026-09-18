@@ -75,19 +75,33 @@ function PdfView({ src }: { src: string }) {
               const page = await loaded.getPage(Number(el.dataset.page));
               if (cancelled) return;
               const base = page.getViewport({ scale: 1 });
-              const scale = pageWidth / base.width;
-              const vp = page.getViewport({ scale: scale * window.devicePixelRatio });
+              const cssScale = pageWidth / base.width;
+              const cssVp = page.getViewport({ scale: cssScale });
+              const vp = page.getViewport({ scale: cssScale * window.devicePixelRatio });
               const canvas = document.createElement("canvas");
               canvas.width = vp.width;
               canvas.height = vp.height;
               canvas.style.width = `${pageWidth}px`;
+              canvas.style.height = `${cssVp.height}px`;
               const ctx = canvas.getContext("2d");
               if (!ctx) return;
               await page.render({ canvas, canvasContext: ctx, viewport: vp }).promise;
-              if (!cancelled) {
-                el.style.minHeight = "";
-                el.appendChild(canvas);
-              }
+              if (cancelled) return;
+              el.style.minHeight = "";
+              el.style.width = `${pageWidth}px`;
+              el.style.height = `${cssVp.height}px`;
+              el.appendChild(canvas);
+              // テキストレイヤー: 透明な文字を重ねて選択・コピーできるようにする
+              const textDiv = document.createElement("div");
+              textDiv.className = "pdf-text-layer";
+              textDiv.style.setProperty("--scale-factor", String(cssScale));
+              el.appendChild(textDiv);
+              const textLayer = new pdfjs.TextLayer({
+                textContentSource: page.streamTextContent(),
+                container: textDiv,
+                viewport: cssVp,
+              });
+              await textLayer.render();
             })();
           }
         },

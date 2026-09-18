@@ -3,7 +3,6 @@ import {
   activeContext,
   copySelection,
   deleteSelection,
-  newFolderInActiveDir,
   openBatchRename,
   pasteIntoActiveDir,
   renameSelected,
@@ -179,7 +178,8 @@ export function useKeyboardShortcuts() {
         paste: () => void pasteIntoActiveDir(),
         delete: () => void deleteSelection(),
         rename: () => renameSelected(),
-        newFolder: () => newFolderInActiveDir(),
+        // フォルダーだけでなくファイル種別も選べる新規作成ダイアログ
+        newFolder: () => useUiStore.getState().openDialog({ kind: "newItem" }),
         batchRename: () => openBatchRename(),
         undo: () => void undoLast(),
         preview: () => {

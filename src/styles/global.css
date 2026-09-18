@@ -1483,9 +1483,38 @@ input:focus {
 }
 
 .preview-pdf-view .pdf-page {
-  display: flex;
-  justify-content: center;
+  position: relative;
   margin: 12px auto;
+}
+
+.preview-pdf-view .pdf-page canvas {
+  position: absolute;
+  inset: 0;
+}
+
+/* pdf.js テキストレイヤー (透明文字で選択・コピーを可能にする) */
+.pdf-text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  line-height: 1;
+  forced-color-adjust: none;
+  user-select: text;
+}
+
+.pdf-text-layer span {
+  position: absolute;
+  white-space: pre;
+  transform-origin: 0 0;
+  color: transparent;
+  cursor: text;
+  user-select: text;
+}
+
+.pdf-text-layer ::selection,
+.pdf-text-layer span::selection {
+  background: rgba(30, 120, 255, 0.35);
+  color: transparent;
 }
 
 .preview-frame.maximized .preview-pdf-view {
@@ -1859,6 +1888,16 @@ input:focus {
   border-top: 1px solid var(--color-border);
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
+}
+
+/* 新規作成ダイアログ */
+.new-item-dialog {
+  width: 440px;
+}
+
+.new-item-list {
+  max-height: 46vh;
+  overflow-y: auto;
 }
 
 /* ---------- Incremental filter bar ---------- */

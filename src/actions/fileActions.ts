@@ -6,6 +6,7 @@ import {
   clearClipboard,
   copyItems,
   createFolder,
+  createShellNew,
   deleteToTrash,
   existsConflicts,
   getClipboardFiles,
@@ -264,6 +265,33 @@ export function newFolderInActiveDir() {
             desc: ja.undo.newFolderDesc,
           });
           useDirectoryStore.getState().reloadByPath(view.path);
+        })
+        .catch((e) => useFileOpsStore.getState().finishOp("", ja.fileOp.error(String(e))));
+    },
+  });
+}
+
+/** ShellNew種別で新規ファイルを作成する (名前入力ダイアログ → 作成 → フラッシュ表示) */
+export function createNewFileInActiveDir(ext: string, label: string) {
+  const { view } = activeContext();
+  if (!view?.path) return;
+  const dir = view.path;
+  useUiStore.getState().openDialog({
+    kind: "input",
+    title: ja.dialogs.newItemTitle,
+    initial: `新しい ${label}${ext}`,
+    selectBaseName: true,
+    onSubmit: (value) => {
+      void createShellNew(dir, ext, value)
+        .then((created) => {
+          useUndoStore.getState().push({
+            kind: "copy",
+            createdPaths: [created],
+            desc: ja.undo.newFileDesc,
+          });
+          useDirectoryStore.getState().reloadByPath(dir);
+          useUiStore.getState().setFlashPaths(new Set([created]));
+          setTimeout(() => useUiStore.getState().setFlashPaths(null), 2000);
         })
         .catch((e) => useFileOpsStore.getState().finishOp("", ja.fileOp.error(String(e))));
     },
