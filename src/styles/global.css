@@ -1573,6 +1573,16 @@ input:focus {
   margin: 16px 0;
 }
 
+.preview-markdown .mermaid-diagram {
+  margin: 12px 0;
+  overflow-x: auto;
+}
+
+.preview-markdown .mermaid-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+
 .preview-text-wrap {
   position: relative;
   width: 100%;

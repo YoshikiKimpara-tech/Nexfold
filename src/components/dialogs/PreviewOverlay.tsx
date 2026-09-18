@@ -17,6 +17,17 @@ const TEXT_EXTS = new Set([
   "csv", "tsv", "bat", "cmd", "ps1", "sh", "sql", "gitignore", "env", "conf", "properties",
 ]);
 
+/** テーマの背景色が暗いか (mermaidの配色切替用) */
+function isDarkTheme(): boolean {
+  const bg = getComputedStyle(document.documentElement).getPropertyValue("--color-bg").trim();
+  const m = /^#([0-9a-f]{6})$/i.exec(bg);
+  if (!m) return true;
+  const v = parseInt(m[1], 16);
+  const lum =
+    (0.299 * ((v >> 16) & 255) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255;
+  return lum < 0.5;
+}
+
 /** Markdownを整形して安全なHTMLにする。相対パスの画像はファイルのある場所から解決する */
 function renderMarkdown(md: string, filePath: string): string {
   const html = DOMPurify.sanitize(marked.parse(md, { async: false }));
@@ -41,6 +52,7 @@ export function PreviewOverlay() {
   const [matchIdx, setMatchIdx] = useState(0);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const mdRef = useRef<HTMLDivElement>(null);
   const findRef = useRef<HTMLInputElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const jumpedRef = useRef(false);
@@ -89,6 +101,41 @@ export function PreviewOverlay() {
     () => (showMarkdown && text ? renderMarkdown(text.text, path) : ""),
     [showMarkdown, text, path],
   );
+
+  // ```mermaid ブロックを図としてレンダリングする (mermaid本体は必要時のみ遅延読込)
+  useEffect(() => {
+    const el = mdRef.current;
+    if (!showMarkdown || !el) return;
+    const blocks = [...el.querySelectorAll("code.language-mermaid")];
+    if (blocks.length === 0) return;
+    let canceled = false;
+    void (async () => {
+      const { default: mermaid } = await import("mermaid");
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: "strict",
+        theme: isDarkTheme() ? "dark" : "default",
+      });
+      for (let i = 0; i < blocks.length; i++) {
+        if (canceled) return;
+        const id = `md-mermaid-${Date.now()}-${i}`;
+        try {
+          const { svg } = await mermaid.render(id, blocks[i].textContent ?? "");
+          if (canceled) return;
+          const wrap = document.createElement("div");
+          wrap.className = "mermaid-diagram";
+          wrap.innerHTML = svg;
+          blocks[i].closest("pre")?.replaceWith(wrap);
+        } catch {
+          // 構文エラーはコードブロックのまま表示。renderが残す一時要素は掃除する
+          document.getElementById(id)?.remove();
+        }
+      }
+    })();
+    return () => {
+      canceled = true;
+    };
+  }, [markdownHtml, showMarkdown]);
 
   // クリック不要で最初から↑↓キーが効くようフォーカスを移す(描画後にリトライ)
   useEffect(() => {
@@ -174,6 +221,7 @@ export function PreviewOverlay() {
   } else if (showMarkdown) {
     body = (
       <div
+        ref={mdRef}
         className="preview-markdown"
         // marked + DOMPurify でサニタイズ済み。リンクは既定ブラウザで開く
         dangerouslySetInnerHTML={{ __html: markdownHtml }}
