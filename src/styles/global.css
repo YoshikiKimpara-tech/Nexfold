@@ -1467,6 +1467,43 @@ input:focus {
   height: 78vh;
 }
 
+/* ネイティブプレビュー (PowerPoint等) の埋め込み先プレースホルダ */
+.preview-native {
+  width: 80vw;
+  height: 78vh;
+}
+
+/* プレビューの最大化 */
+.preview-frame.maximized {
+  width: 97vw;
+  height: 95vh;
+  max-width: 97vw;
+  max-height: 95vh;
+}
+
+.preview-frame.maximized .preview-body {
+  flex: 1;
+  min-height: 0;
+}
+
+.preview-frame.maximized .preview-body.text-mode,
+.preview-frame.maximized .preview-body.md-mode {
+  width: 100%;
+  max-width: none;
+  height: auto;
+}
+
+.preview-frame.maximized .preview-pdf,
+.preview-frame.maximized .preview-native {
+  width: 100%;
+  height: 100%;
+}
+
+.preview-frame.maximized .preview-media {
+  max-width: 100%;
+  max-height: 100%;
+}
+
 /* Markdown整形表示 */
 .preview-frame .preview-body.md-mode {
   display: block;

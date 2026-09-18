@@ -4,7 +4,8 @@ mod state;
 
 use commands::{
     archive, cleanup, clipboard, default_app, drag_out, drives, drop_target, folder_size, fonts,
-    fs_list, fs_ops, icons, rename_batch, search, shell_menu, shell_open, themes, undo, watch,
+    fs_list, fs_ops, icons, preview_host, rename_batch, search, shell_menu, shell_open, themes,
+    undo, watch,
 };
 use tauri::{Emitter, Manager};
 
@@ -83,6 +84,9 @@ pub fn run() {
             watch::stop_watch,
             archive::zip_create,
             archive::zip_extract,
+            preview_host::preview_host_start,
+            preview_host::preview_host_resize,
+            preview_host::preview_host_stop,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

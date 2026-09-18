@@ -1,14 +1,23 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import DOMPurify from "dompurify";
-import { Code, Eye, Search } from "lucide-react";
+import { Code, Eye, Maximize2, Minimize2, Search } from "lucide-react";
 import { marked } from "marked";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
-import { openPathShell, readTextPreview, type TextPreview } from "../../ipc/commands";
+import {
+  openPathShell,
+  previewHostResize,
+  previewHostStart,
+  previewHostStop,
+  readTextPreview,
+  type TextPreview,
+} from "../../ipc/commands";
 import { useUiStore } from "../../stores/uiStore";
 import { formatBytes } from "../../utils/format";
 
 const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "svg", "avif"]);
+// Windowsのプレビューハンドラ (Office同梱) に任せる形式
+const NATIVE_EXTS = new Set(["ppt", "pptx", "pps", "ppsx"]);
 const VIDEO_EXTS = new Set(["mp4", "webm", "mov", "mkv", "avi"]);
 const AUDIO_EXTS = new Set(["mp3", "wav", "ogg", "flac", "m4a", "aac"]);
 const TEXT_EXTS = new Set([
@@ -48,6 +57,9 @@ export function PreviewOverlay() {
   const isOpen = dialog?.kind === "preview";
   const [text, setText] = useState<TextPreview | null>(null);
   const [mdRaw, setMdRaw] = useState(false); // md: 整形表示(false) / ソース表示(true)
+  const [maximized, setMaximized] = useState(false);
+  const [nativeError, setNativeError] = useState(false);
+  const nativeRef = useRef<HTMLDivElement>(null);
   const [find, setFind] = useState("");
   const [matchIdx, setMatchIdx] = useState(0);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -95,6 +107,7 @@ export function PreviewOverlay() {
   // 拡張子なし ("log" のようなファイル) もテキストとして開いてみる
   // (実体がバイナリなら read_text_preview 側の判定で「プレビューできません」を出す)
   const isText = TEXT_EXTS.has(ext) || ext === "";
+  const isNative = NATIVE_EXTS.has(ext);
   // mdは既定でMarkdown整形表示 (ヘッダーのボタンでソース表示と切替可能)
   const showMarkdown = ext === "md" && !mdRaw && text != null && !text.binary;
   const markdownHtml = useMemo(
@@ -158,11 +171,68 @@ export function PreviewOverlay() {
     return () => clearInterval(timer);
   }, [isOpen, isText, showMarkdown, text != null]);
 
+  // ネイティブプレビュー (PowerPoint等): 表示位置の子ウィンドウにハンドラを埋め込む
+  useEffect(() => {
+    if (!isOpen || !isNative) return;
+    setNativeError(false);
+    const rectOf = () => {
+      const r = nativeRef.current!.getBoundingClientRect();
+      const s = window.devicePixelRatio;
+      return {
+        x: Math.round(r.x * s),
+        y: Math.round(r.y * s),
+        w: Math.round(r.width * s),
+        h: Math.round(r.height * s),
+      };
+    };
+    let stopped = false;
+    // レイアウト確定後に開始
+    const timer = setTimeout(() => {
+      if (!nativeRef.current) return;
+      const r = rectOf();
+      previewHostStart(path, r.x, r.y, r.w, r.h, window.devicePixelRatio).catch(() => {
+        if (!stopped) setNativeError(true);
+      });
+    }, 50);
+    const onResize = () => {
+      if (!nativeRef.current) return;
+      const r = rectOf();
+      void previewHostResize(r.x, r.y, r.w, r.h, window.devicePixelRatio).catch(() => {});
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      window.removeEventListener("resize", onResize);
+      void previewHostStop().catch(() => {});
+    };
+  }, [isOpen, isNative, path]);
+
+  // 最大化切替でネイティブ領域を追従させる
+  useEffect(() => {
+    if (!isOpen || !isNative) return;
+    const timer = setTimeout(() => {
+      const el = nativeRef.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const s = window.devicePixelRatio;
+      void previewHostResize(
+        Math.round(r.x * s),
+        Math.round(r.y * s),
+        Math.round(r.width * s),
+        Math.round(r.height * s),
+        s,
+      ).catch(() => {});
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [maximized, isOpen, isNative]);
+
   useEffect(() => {
     setText(null);
     setFind("");
     setMatchIdx(0);
     setMdRaw(false);
+    setMaximized(false);
     if (!isOpen || !isText) return;
     void readTextPreview(path)
       .then(setText)
@@ -208,7 +278,14 @@ export function PreviewOverlay() {
 
   const src = convertFileSrc(path);
   let body;
-  if (IMAGE_EXTS.has(ext)) {
+  if (isNative) {
+    body = nativeError ? (
+      <div className="preview-unsupported">{ja.preview.unsupported}</div>
+    ) : (
+      // 実体はこの位置に重ねたネイティブ子ウィンドウ (プレビューハンドラ) が描画する
+      <div className="preview-native" ref={nativeRef} />
+    );
+  } else if (IMAGE_EXTS.has(ext)) {
     body = <img className="preview-media" src={src} alt={dialog.name} />;
   } else if (VIDEO_EXTS.has(ext)) {
     body = <video className="preview-media" src={src} controls autoPlay={false} />;
@@ -284,12 +361,22 @@ export function PreviewOverlay() {
 
   return (
     <div className="dialog-backdrop preview-backdrop" onMouseDown={closeDialog}>
-      <div className="preview-frame" onMouseDown={(e) => e.stopPropagation()}>
+      <div
+        className={maximized ? "preview-frame maximized" : "preview-frame"}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         <div className="preview-header">
           <span className="label">{dialog.name}</span>
           <span className="sub">
             {formatBytes(dialog.size)} — {ja.preview.hint}
           </span>
+          <button
+            className="icon-button"
+            title={maximized ? ja.preview.restore : ja.preview.maximize}
+            onClick={() => setMaximized((v) => !v)}
+          >
+            {maximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+          </button>
           {ext === "md" && text != null && !text.binary && (
             <button
               className="icon-button md-toggle"

@@ -119,6 +119,21 @@ export const zipCreate = (opId: string, sources: string[], destDir: string, base
 export const zipExtract = (opId: string, zipPath: string, destDir: string) =>
   invoke<string>("zip_extract", { opId, zipPath, destDir });
 
+/** ネイティブプレビューハンドラ (PowerPoint等)。座標は物理ピクセル、scale=devicePixelRatio */
+export const previewHostStart = (
+  path: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  scale: number,
+) => invoke<void>("preview_host_start", { path, x, y, w, h, scale });
+
+export const previewHostResize = (x: number, y: number, w: number, h: number, scale: number) =>
+  invoke<void>("preview_host_resize", { x, y, w, h, scale });
+
+export const previewHostStop = () => invoke<void>("preview_host_stop");
+
 export const startWatch = (watchId: string, path: string) =>
   invoke<void>("start_watch", { watchId, path });
 

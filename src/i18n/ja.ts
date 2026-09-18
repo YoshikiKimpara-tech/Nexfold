@@ -191,6 +191,8 @@ export const ja = {
     findPlaceholder: "検索 (Ctrl+F, Enter=次へ)",
     mdSource: "Markdownのソースを表示",
     mdRendered: "Markdownを整形表示",
+    maximize: "最大化",
+    restore: "元のサイズに戻す",
   },
   workspace: {
     title: "ワークスペース",
