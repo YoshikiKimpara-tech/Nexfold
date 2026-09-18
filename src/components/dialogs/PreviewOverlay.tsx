@@ -1,6 +1,6 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import DOMPurify from "dompurify";
-import { Code, Eye, Maximize2, Minimize2, Search } from "lucide-react";
+import { Code, Eye, Maximize2, Minimize2, Search, X } from "lucide-react";
 import { marked } from "marked";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
@@ -114,8 +114,12 @@ export function PreviewOverlay() {
   // (実体がバイナリなら read_text_preview 側の判定で「プレビューできません」を出す)
   const isText = TEXT_EXTS.has(ext) || ext === "";
   const isNative = NATIVE_EXTS.has(ext);
+  // htmlはレンダリング表示 (mdRaw=trueでソース表示に切替)
+  const isHtml = ext === "html" || ext === "htm";
+  const showHtml = isHtml && !mdRaw && text != null && !text.binary;
   // mdは既定でMarkdown整形表示 (ヘッダーのボタンでソース表示と切替可能)
   const showMarkdown = ext === "md" && !mdRaw && text != null && !text.binary;
+  const isRenderableSource = ext === "md" || isHtml;
   const markdownHtml = useMemo(
     () => (showMarkdown && text ? renderMarkdown(text.text, path) : ""),
     [showMarkdown, text, path],
@@ -159,7 +163,7 @@ export function PreviewOverlay() {
   // クリック不要で最初から↑↓キーが効くようフォーカスを移す(描画後にリトライ)
   useEffect(() => {
     if (!isOpen) return;
-    const wantTextarea = isText && !showMarkdown;
+    const wantTextarea = isText && !showMarkdown && !showHtml;
     let tries = 0;
     const timer = setInterval(() => {
       tries++;
@@ -175,7 +179,7 @@ export function PreviewOverlay() {
       }
     }, 60);
     return () => clearInterval(timer);
-  }, [isOpen, isText, showMarkdown, text != null]);
+  }, [isOpen, isText, showMarkdown, showHtml, text != null]);
 
   // ネイティブプレビュー (PowerPoint等): 表示位置の子ウィンドウにハンドラを埋め込む
   useEffect(() => {
@@ -331,6 +335,9 @@ export function PreviewOverlay() {
     body = <iframe className="preview-pdf" src={src} title={dialog.name} />;
   } else if (isText && text?.binary) {
     body = <div className="preview-unsupported">{ja.preview.unsupported}</div>;
+  } else if (showHtml) {
+    // ローカルHTMLをレンダリング表示 (sandboxでスクリプト等は無効化)
+    body = <iframe className="preview-pdf" sandbox="" src={src} title={dialog.name} />;
   } else if (showMarkdown) {
     body = (
       <div
@@ -418,7 +425,10 @@ export function PreviewOverlay() {
           >
             {maximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
           </button>
-          {ext === "md" && text != null && !text.binary && (
+          <button className="icon-button" title={ja.preview.close} onClick={closeDialog}>
+            <X size={15} />
+          </button>
+          {isRenderableSource && text != null && !text.binary && (
             <button
               className="icon-button md-toggle"
               title={mdRaw ? ja.preview.mdRendered : ja.preview.mdSource}
@@ -427,7 +437,7 @@ export function PreviewOverlay() {
               {mdRaw ? <Eye size={14} /> : <Code size={14} />}
             </button>
           )}
-          {isText && !showMarkdown && (
+          {isText && !showMarkdown && !showHtml && (
             <span className="preview-find">
               <Search size={13} />
               <input

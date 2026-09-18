@@ -15,8 +15,9 @@ use windows::Win32::UI::Shell::{
     ASSOCSTR_SHELLEXTENSION,
 };
 use windows::Win32::UI::Accessibility::{
-    CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationRangeValuePattern,
-    TreeScope_Subtree, UIA_ControlTypePropertyId, UIA_RangeValuePatternId,
+    CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationInvokePattern,
+    IUIAutomationRangeValuePattern, TreeScope_Subtree, UIA_ButtonControlTypeId,
+    UIA_ControlTypePropertyId, UIA_InvokePatternId, UIA_RangeValuePatternId,
     UIA_ScrollBarControlTypeId,
 };
 use windows::Win32::UI::HiDpi::{SetThreadDpiHostingBehavior, DPI_HOSTING_BEHAVIOR_MIXED};
@@ -216,17 +217,26 @@ unsafe fn resize_on_this_thread(x: i32, y: i32, w: i32, h: i32, scale: f64) {
     });
 }
 
-/// ハンドラ内のスクロールバー要素を探す (PowerPointプレビューでは値がスライド番号そのもの)
-unsafe fn find_scrollbar(host: HWND) -> windows::core::Result<IUIAutomationElement> {
-    let ua: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
-    let root = ua.ElementFromHandle(host)?;
+unsafe fn control_type_condition(
+    ua: &IUIAutomation,
+    type_id: i32,
+) -> windows::core::Result<windows::Win32::UI::Accessibility::IUIAutomationCondition> {
     let mut v = windows::Win32::System::Variant::VARIANT::default();
     {
         let inner = &mut *v.Anonymous.Anonymous;
         inner.vt = windows::Win32::System::Variant::VT_I4;
-        inner.Anonymous.lVal = UIA_ScrollBarControlTypeId.0;
+        inner.Anonymous.lVal = type_id;
     }
-    let cond = ua.CreatePropertyCondition(UIA_ControlTypePropertyId, &v)?;
+    ua.CreatePropertyCondition(UIA_ControlTypePropertyId, &v)
+}
+
+/// ハンドラ内のスクロールバー要素を探す (PowerPointプレビューでは値がスライド番号そのもの)
+unsafe fn find_scrollbar(
+    ua: &IUIAutomation,
+    host: HWND,
+) -> windows::core::Result<IUIAutomationElement> {
+    let root = ua.ElementFromHandle(host)?;
+    let cond = control_type_condition(ua, UIA_ScrollBarControlTypeId.0)?;
     root.FindFirst(TreeScope_Subtree, &cond)
 }
 
@@ -238,7 +248,8 @@ unsafe fn slide_info_on_this_thread() -> (f64, f64) {
             return (0.0, 0.0);
         };
         (|| -> windows::core::Result<(f64, f64)> {
-            let el = find_scrollbar(session.host)?;
+            let ua: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
+            let el = find_scrollbar(&ua, session.host)?;
             let p: IUIAutomationRangeValuePattern =
                 el.GetCurrentPattern(UIA_RangeValuePatternId)?.cast()?;
             Ok((p.CurrentValue()?, p.CurrentMaximum()?))
@@ -247,7 +258,8 @@ unsafe fn slide_info_on_this_thread() -> (f64, f64) {
     })
 }
 
-/// スライドを delta 枚だけ移動する (スクロールバーの値を直接設定)
+/// スライドを1枚移動する。スクロールバー内の「1画面分移動」ボタンをInvokeする
+/// (RangeValueのSetValueはバーだけ動いて表示が追従しないため、実ボタンを押す)
 unsafe fn slide_delta_on_this_thread(delta: i32) {
     SESSION.with(|s| {
         let borrowed = s.borrow();
@@ -255,13 +267,21 @@ unsafe fn slide_delta_on_this_thread(delta: i32) {
             return;
         };
         let _ = (|| -> windows::core::Result<()> {
-            let el = find_scrollbar(session.host)?;
-            let p: IUIAutomationRangeValuePattern =
-                el.GetCurrentPattern(UIA_RangeValuePatternId)?.cast()?;
-            let cur = p.CurrentValue()?;
-            let min = p.CurrentMinimum()?;
-            let max = p.CurrentMaximum()?;
-            p.SetValue((cur + delta as f64).clamp(min, max))
+            let ua: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
+            let bar = find_scrollbar(&ua, session.host)?;
+            // ボタンは文書順に [1行上, 1画面上, 1画面下, 1行下] (Thumbはボタンでない)
+            let cond = control_type_condition(&ua, UIA_ButtonControlTypeId.0)?;
+            let buttons = bar.FindAll(TreeScope_Subtree, &cond)?;
+            if buttons.Length()? >= 4 {
+                let idx = if delta > 0 { 2 } else { 1 };
+                let btn = buttons.GetElement(idx)?;
+                let ip: IUIAutomationInvokePattern =
+                    btn.GetCurrentPattern(UIA_InvokePatternId)?.cast()?;
+                for _ in 0..delta.abs() {
+                    ip.Invoke()?;
+                }
+            }
+            Ok(())
         })();
     });
 }

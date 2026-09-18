@@ -193,6 +193,7 @@ export const ja = {
     mdRendered: "Markdownを整形表示",
     maximize: "最大化",
     restore: "元のサイズに戻す",
+    close: "閉じる (Esc)",
     slideOf: (current: number, total: number) => `スライド ${current} / ${total} (↑↓で移動)`,
   },
   workspace: {
@@ -302,6 +303,7 @@ export const ja = {
     ["Shift+Backspace", "常に親フォルダへ"],
     ["Ctrl+ドロップ", "ドラッグ&ドロップをコピーではなく移動に"],
     ["Ctrl+クリック", "サイドバーのフォルダを今開いているタブに上書きで表示"],
+    ["Ctrl+↑ / Ctrl+↓", "一番上 / 一番下の項目へジャンプ"],
     ["文字キー", "表示中の一覧を名前で絞り込み (Escで解除)"],
   ],
 } as const;

@@ -66,6 +66,21 @@ export function useKeyboardShortcuts() {
         return;
       }
 
+      // Ctrl+↑ / Ctrl+↓ = 一番上 / 一番下の項目へジャンプ
+      if ((e.key === "ArrowUp" || e.key === "ArrowDown") && e.ctrlKey && !e.altKey) {
+        const ctx = activeContext();
+        const v = ctx.view;
+        if (!v) return;
+        const sorted = visibleSorted(v);
+        if (sorted.length === 0) return;
+        e.preventDefault();
+        const next = e.key === "ArrowUp" ? 0 : sorted.length - 1;
+        const dirStore = useDirectoryStore.getState();
+        dirStore.setSelection(ctx.tab.id, new Set([sorted[next].path]), next, next);
+        dirStore.requestScroll(ctx.tab.id, next);
+        return;
+      }
+
       // 上下キーでファイル選択を移動 (Shiftで範囲拡張、Enterで開く)
       if (
         (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "Enter") &&
