@@ -1467,6 +1467,112 @@ input:focus {
   height: 78vh;
 }
 
+/* Markdown整形表示 */
+.preview-frame .preview-body.md-mode {
+  display: block;
+  width: 76vw;
+  max-width: 900px;
+  height: 78vh;
+  overflow: auto;
+}
+
+.preview-markdown {
+  padding: 20px 28px 40px;
+  line-height: 1.7;
+  word-break: break-word;
+}
+
+.preview-markdown h1,
+.preview-markdown h2 {
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 6px;
+  margin: 20px 0 12px;
+}
+
+.preview-markdown h3,
+.preview-markdown h4,
+.preview-markdown h5 {
+  margin: 16px 0 8px;
+}
+
+.preview-markdown p,
+.preview-markdown ul,
+.preview-markdown ol,
+.preview-markdown blockquote,
+.preview-markdown table,
+.preview-markdown pre {
+  margin: 8px 0;
+}
+
+.preview-markdown ul,
+.preview-markdown ol {
+  padding-left: 24px;
+}
+
+.preview-markdown ul {
+  list-style: disc;
+}
+
+.preview-markdown ol {
+  list-style: decimal;
+}
+
+.preview-markdown code {
+  background: var(--color-bg-tertiary);
+  border-radius: var(--radius);
+  padding: 1px 5px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.92em;
+}
+
+.preview-markdown pre {
+  background: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  overflow-x: auto;
+}
+
+.preview-markdown pre code {
+  background: none;
+  padding: 0;
+}
+
+.preview-markdown blockquote {
+  border-left: 3px solid var(--color-border);
+  padding: 2px 12px;
+  color: var(--color-text-muted);
+}
+
+.preview-markdown table {
+  border-collapse: collapse;
+}
+
+.preview-markdown th,
+.preview-markdown td {
+  border: 1px solid var(--color-border);
+  padding: 4px 10px;
+}
+
+.preview-markdown th {
+  background: var(--color-bg-tertiary);
+}
+
+.preview-markdown a {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.preview-markdown img {
+  max-width: 100%;
+}
+
+.preview-markdown hr {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  margin: 16px 0;
+}
+
 .preview-text-wrap {
   position: relative;
   width: 100%;

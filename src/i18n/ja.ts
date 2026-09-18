@@ -189,6 +189,8 @@ export const ja = {
     truncated: "(先頭のみ表示)",
     hint: "Space / Esc で閉じる",
     findPlaceholder: "検索 (Ctrl+F, Enter=次へ)",
+    mdSource: "Markdownのソースを表示",
+    mdRendered: "Markdownを整形表示",
   },
   workspace: {
     title: "ワークスペース",

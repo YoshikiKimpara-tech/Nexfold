@@ -1,8 +1,10 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { Search } from "lucide-react";
+import DOMPurify from "dompurify";
+import { Code, Eye, Search } from "lucide-react";
+import { marked } from "marked";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
-import { readTextPreview, type TextPreview } from "../../ipc/commands";
+import { openPathShell, readTextPreview, type TextPreview } from "../../ipc/commands";
 import { useUiStore } from "../../stores/uiStore";
 import { formatBytes } from "../../utils/format";
 
@@ -15,11 +17,26 @@ const TEXT_EXTS = new Set([
   "csv", "tsv", "bat", "cmd", "ps1", "sh", "sql", "gitignore", "env", "conf", "properties",
 ]);
 
+/** Markdownを整形して安全なHTMLにする。相対パスの画像はファイルのある場所から解決する */
+function renderMarkdown(md: string, filePath: string): string {
+  const html = DOMPurify.sanitize(marked.parse(md, { async: false }));
+  const dir = filePath.slice(0, filePath.lastIndexOf("\\"));
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  for (const img of doc.querySelectorAll("img")) {
+    const src = img.getAttribute("src") ?? "";
+    if (src && !/^(https?:|data:)/i.test(src)) {
+      img.setAttribute("src", convertFileSrc(`${dir}\\${src.replace(/\//g, "\\")}`));
+    }
+  }
+  return doc.body.innerHTML;
+}
+
 export function PreviewOverlay() {
   const dialog = useUiStore((s) => s.dialog);
   const closeDialog = useUiStore((s) => s.closeDialog);
   const isOpen = dialog?.kind === "preview";
   const [text, setText] = useState<TextPreview | null>(null);
+  const [mdRaw, setMdRaw] = useState(false); // md: 整形表示(false) / ソース表示(true)
   const [find, setFind] = useState("");
   const [matchIdx, setMatchIdx] = useState(0);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -66,18 +83,25 @@ export function PreviewOverlay() {
   // 拡張子なし ("log" のようなファイル) もテキストとして開いてみる
   // (実体がバイナリなら read_text_preview 側の判定で「プレビューできません」を出す)
   const isText = TEXT_EXTS.has(ext) || ext === "";
+  // mdは既定でMarkdown整形表示 (ヘッダーのボタンでソース表示と切替可能)
+  const showMarkdown = ext === "md" && !mdRaw && text != null && !text.binary;
+  const markdownHtml = useMemo(
+    () => (showMarkdown && text ? renderMarkdown(text.text, path) : ""),
+    [showMarkdown, text, path],
+  );
 
   // クリック不要で最初から↑↓キーが効くようフォーカスを移す(描画後にリトライ)
   useEffect(() => {
     if (!isOpen) return;
+    const wantTextarea = isText && !showMarkdown;
     let tries = 0;
     const timer = setInterval(() => {
       tries++;
-      if (isText && textRef.current) {
+      if (wantTextarea && textRef.current) {
         textRef.current.focus();
         textRef.current.setSelectionRange(0, 0);
         if (document.activeElement === textRef.current || tries > 10) clearInterval(timer);
-      } else if (!isText) {
+      } else if (!wantTextarea) {
         bodyRef.current?.focus();
         clearInterval(timer);
       } else if (tries > 10) {
@@ -85,12 +109,13 @@ export function PreviewOverlay() {
       }
     }, 60);
     return () => clearInterval(timer);
-  }, [isOpen, isText, text != null]);
+  }, [isOpen, isText, showMarkdown, text != null]);
 
   useEffect(() => {
     setText(null);
     setFind("");
     setMatchIdx(0);
+    setMdRaw(false);
     if (!isOpen || !isText) return;
     void readTextPreview(path)
       .then(setText)
@@ -146,6 +171,21 @@ export function PreviewOverlay() {
     body = <iframe className="preview-pdf" src={src} title={dialog.name} />;
   } else if (isText && text?.binary) {
     body = <div className="preview-unsupported">{ja.preview.unsupported}</div>;
+  } else if (showMarkdown) {
+    body = (
+      <div
+        className="preview-markdown"
+        // marked + DOMPurify でサニタイズ済み。リンクは既定ブラウザで開く
+        dangerouslySetInnerHTML={{ __html: markdownHtml }}
+        onClick={(e) => {
+          const a = (e.target as HTMLElement).closest("a");
+          if (a?.href) {
+            e.preventDefault();
+            if (/^https?:/i.test(a.href)) void openPathShell(a.href).catch(() => {});
+          }
+        }}
+      />
+    );
   } else if (isText) {
     const fullText = text
       ? text.text + (text.truncated ? `\n\n${ja.preview.truncated}` : "")
@@ -202,7 +242,16 @@ export function PreviewOverlay() {
           <span className="sub">
             {formatBytes(dialog.size)} — {ja.preview.hint}
           </span>
-          {isText && (
+          {ext === "md" && text != null && !text.binary && (
+            <button
+              className="icon-button md-toggle"
+              title={mdRaw ? ja.preview.mdRendered : ja.preview.mdSource}
+              onClick={() => setMdRaw((v) => !v)}
+            >
+              {mdRaw ? <Eye size={14} /> : <Code size={14} />}
+            </button>
+          )}
+          {isText && !showMarkdown && (
             <span className="preview-find">
               <Search size={13} />
               <input
@@ -235,11 +284,17 @@ export function PreviewOverlay() {
           )}
         </div>
         <div
-          className={isText ? "preview-body text-mode" : "preview-body"}
+          className={
+            showMarkdown
+              ? "preview-body md-mode"
+              : isText
+                ? "preview-body text-mode"
+                : "preview-body"
+          }
           ref={bodyRef}
-          tabIndex={isText ? undefined : -1}
+          tabIndex={isText && !showMarkdown ? undefined : -1}
           onMouseDown={() => {
-            if (isText) setTimeout(() => textRef.current?.focus(), 0);
+            if (isText && !showMarkdown) setTimeout(() => textRef.current?.focus(), 0);
           }}
         >
           {body}
