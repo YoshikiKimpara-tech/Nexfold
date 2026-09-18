@@ -87,6 +87,9 @@ pub fn run() {
             preview_host::preview_host_start,
             preview_host::preview_host_resize,
             preview_host::preview_host_stop,
+            preview_host::preview_host_slide,
+            preview_host::preview_host_slide_delta,
+            preview_host::pptx_slide_count,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

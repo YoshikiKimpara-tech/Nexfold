@@ -6,7 +6,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
 import {
   openPathShell,
+  pptxSlideCount,
   previewHostResize,
+  previewHostSlide,
+  previewHostSlideDelta,
   previewHostStart,
   previewHostStop,
   readTextPreview,
@@ -60,6 +63,9 @@ export function PreviewOverlay() {
   const [maximized, setMaximized] = useState(false);
   const [nativeError, setNativeError] = useState(false);
   const nativeRef = useRef<HTMLDivElement>(null);
+  // スライド番号表示 (pptx/ppsx のみ。総数はzipから、現在位置はスクロール率から推定)
+  const [slideTotal, setSlideTotal] = useState<number | null>(null);
+  const [slideCurrent, setSlideCurrent] = useState(1);
   const [find, setFind] = useState("");
   const [matchIdx, setMatchIdx] = useState(0);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -175,6 +181,12 @@ export function PreviewOverlay() {
   useEffect(() => {
     if (!isOpen || !isNative) return;
     setNativeError(false);
+    setSlideTotal(null);
+    setSlideCurrent(1);
+    // スライド総数 (pptx/ppsx はzipなので数えられる。旧形式は0が返り非表示)
+    void pptxSlideCount(path)
+      .then((n) => setSlideTotal(n > 0 ? n : null))
+      .catch(() => {});
     const rectOf = () => {
       const r = nativeRef.current!.getBoundingClientRect();
       const s = window.devicePixelRatio;
@@ -207,6 +219,22 @@ export function PreviewOverlay() {
       void previewHostStop().catch(() => {});
     };
   }, [isOpen, isNative, path]);
+
+  // 現在のスライド番号 (ハンドラ内スクロールバーの値 = スライド番号。ホイールにも追従)
+  useEffect(() => {
+    if (!isOpen || !isNative) return;
+    const timer = setInterval(() => {
+      previewHostSlide()
+        .then(([current, total]) => {
+          if (total >= 1) {
+            setSlideCurrent(Math.round(current));
+            setSlideTotal(Math.round(total));
+          }
+        })
+        .catch(() => {});
+    }, 400);
+    return () => clearInterval(timer);
+  }, [isOpen, isNative]);
 
   // 最大化切替でネイティブ領域を追従させる
   useEffect(() => {
@@ -263,6 +291,14 @@ export function PreviewOverlay() {
         }
         return;
       }
+      // ネイティブプレビュー (パワポ等): ↑↓/PgUp/PgDn でスライド移動
+      if (isNative && ["ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        const delta = e.key === "ArrowDown" || e.key === "PageDown" ? 1 : -1;
+        void previewHostSlideDelta(delta).catch(() => {});
+        return;
+      }
       if (e.key === " " && !inFindInput) {
         e.preventDefault();
         // 閉じた直後にショートカット側が同じSpaceで再オープンしないよう伝播を止める
@@ -272,7 +308,7 @@ export function PreviewOverlay() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [isOpen, closeDialog]);
+  }, [isOpen, closeDialog, isNative]);
 
   if (!isOpen) return null;
 
@@ -370,6 +406,11 @@ export function PreviewOverlay() {
           <span className="sub">
             {formatBytes(dialog.size)} — {ja.preview.hint}
           </span>
+          {isNative && slideTotal != null && (
+            <span className="sub preview-slide-count">
+              {ja.preview.slideOf(slideCurrent, slideTotal)}
+            </span>
+          )}
           <button
             className="icon-button"
             title={maximized ? ja.preview.restore : ja.preview.maximize}

@@ -193,6 +193,7 @@ export const ja = {
     mdRendered: "Markdownを整形表示",
     maximize: "最大化",
     restore: "元のサイズに戻す",
+    slideOf: (current: number, total: number) => `スライド ${current} / ${total} (↑↓で移動)`,
   },
   workspace: {
     title: "ワークスペース",

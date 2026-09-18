@@ -14,6 +14,11 @@ use windows::Win32::UI::Shell::{
     AssocQueryStringW, IPreviewHandler, SHCreateStreamOnFileEx, ASSOCF_NONE,
     ASSOCSTR_SHELLEXTENSION,
 };
+use windows::Win32::UI::Accessibility::{
+    CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationRangeValuePattern,
+    TreeScope_Subtree, UIA_ControlTypePropertyId, UIA_RangeValuePatternId,
+    UIA_ScrollBarControlTypeId,
+};
 use windows::Win32::UI::HiDpi::{SetThreadDpiHostingBehavior, DPI_HOSTING_BEHAVIOR_MIXED};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DestroyWindow, FindWindowExW, GetWindowLongPtrW, SetWindowLongPtrW,
@@ -211,6 +216,56 @@ unsafe fn resize_on_this_thread(x: i32, y: i32, w: i32, h: i32, scale: f64) {
     });
 }
 
+/// ハンドラ内のスクロールバー要素を探す (PowerPointプレビューでは値がスライド番号そのもの)
+unsafe fn find_scrollbar(host: HWND) -> windows::core::Result<IUIAutomationElement> {
+    let ua: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
+    let root = ua.ElementFromHandle(host)?;
+    let mut v = windows::Win32::System::Variant::VARIANT::default();
+    {
+        let inner = &mut *v.Anonymous.Anonymous;
+        inner.vt = windows::Win32::System::Variant::VT_I4;
+        inner.Anonymous.lVal = UIA_ScrollBarControlTypeId.0;
+    }
+    let cond = ua.CreatePropertyCondition(UIA_ControlTypePropertyId, &v)?;
+    root.FindFirst(TreeScope_Subtree, &cond)
+}
+
+/// (現在スライド, 総数)。取得できないときは (0, 0)
+unsafe fn slide_info_on_this_thread() -> (f64, f64) {
+    SESSION.with(|s| {
+        let borrowed = s.borrow();
+        let Some(session) = borrowed.as_ref() else {
+            return (0.0, 0.0);
+        };
+        (|| -> windows::core::Result<(f64, f64)> {
+            let el = find_scrollbar(session.host)?;
+            let p: IUIAutomationRangeValuePattern =
+                el.GetCurrentPattern(UIA_RangeValuePatternId)?.cast()?;
+            Ok((p.CurrentValue()?, p.CurrentMaximum()?))
+        })()
+        .unwrap_or((0.0, 0.0))
+    })
+}
+
+/// スライドを delta 枚だけ移動する (スクロールバーの値を直接設定)
+unsafe fn slide_delta_on_this_thread(delta: i32) {
+    SESSION.with(|s| {
+        let borrowed = s.borrow();
+        let Some(session) = borrowed.as_ref() else {
+            return;
+        };
+        let _ = (|| -> windows::core::Result<()> {
+            let el = find_scrollbar(session.host)?;
+            let p: IUIAutomationRangeValuePattern =
+                el.GetCurrentPattern(UIA_RangeValuePatternId)?.cast()?;
+            let cur = p.CurrentValue()?;
+            let min = p.CurrentMinimum()?;
+            let max = p.CurrentMaximum()?;
+            p.SetValue((cur + delta as f64).clamp(min, max))
+        })();
+    });
+}
+
 fn run_main<T: Send + 'static>(
     window: &tauri::WebviewWindow,
     f: impl FnOnce() -> T + Send + 'static,
@@ -263,4 +318,38 @@ pub async fn preview_host_stop(window: tauri::WebviewWindow) -> Result<(), AppEr
     run_main(&window, move || unsafe {
         stop_on_this_thread();
     })
+}
+
+/// (現在スライド, 総数) を返す。取得できないときは (0, 0)
+#[tauri::command]
+pub async fn preview_host_slide(window: tauri::WebviewWindow) -> Result<(f64, f64), AppError> {
+    run_main(&window, move || unsafe { slide_info_on_this_thread() })
+}
+
+/// スライドを delta 枚だけ移動する
+#[tauri::command]
+pub async fn preview_host_slide_delta(
+    window: tauri::WebviewWindow,
+    delta: i32,
+) -> Result<(), AppError> {
+    run_main(&window, move || unsafe {
+        slide_delta_on_this_thread(delta);
+    })
+}
+
+/// pptx (zip) 内のスライド数を数える。旧形式ppt等、数えられない場合は 0
+#[tauri::command]
+pub async fn pptx_slide_count(path: String) -> Result<u32, AppError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let Ok(file) = std::fs::File::open(&path) else {
+            return Ok(0);
+        };
+        let Ok(ar) = zip::ZipArchive::new(std::io::BufReader::new(file)) else {
+            return Ok(0);
+        };
+        let re = regex::Regex::new(r"^ppt/slides/slide\d+\.xml$").unwrap();
+        Ok(ar.file_names().filter(|n| re.is_match(n)).count() as u32)
+    })
+    .await
+    .map_err(|e| AppError::msg(e.to_string()))?
 }

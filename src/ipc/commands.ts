@@ -134,6 +134,16 @@ export const previewHostResize = (x: number, y: number, w: number, h: number, sc
 
 export const previewHostStop = () => invoke<void>("preview_host_stop");
 
+/** (現在スライド, 総数)。取得できないときは (0, 0) */
+export const previewHostSlide = () => invoke<[number, number]>("preview_host_slide");
+
+/** スライドを delta 枚移動 */
+export const previewHostSlideDelta = (delta: number) =>
+  invoke<void>("preview_host_slide_delta", { delta });
+
+/** pptx内のスライド数 (数えられない形式は0) */
+export const pptxSlideCount = (path: string) => invoke<number>("pptx_slide_count", { path });
+
 export const startWatch = (watchId: string, path: string) =>
   invoke<void>("start_watch", { watchId, path });
 
