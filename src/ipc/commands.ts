@@ -119,7 +119,8 @@ export const zipCreate = (opId: string, sources: string[], destDir: string, base
 export const zipExtract = (opId: string, zipPath: string, destDir: string) =>
   invoke<string>("zip_extract", { opId, zipPath, destDir });
 
-/** ネイティブプレビューハンドラ (PowerPoint等)。座標は物理ピクセル、scale=devicePixelRatio */
+/** ネイティブプレビューハンドラ (PowerPoint等)。座標は物理ピクセル、scale=devicePixelRatio。
+ *  戻り値はセッション世代 (stopに渡す。古いstopが新しいプレビューを壊さないように) */
 export const previewHostStart = (
   path: string,
   x: number,
@@ -127,12 +128,12 @@ export const previewHostStart = (
   w: number,
   h: number,
   scale: number,
-) => invoke<void>("preview_host_start", { path, x, y, w, h, scale });
+) => invoke<number>("preview_host_start", { path, x, y, w, h, scale });
 
 export const previewHostResize = (x: number, y: number, w: number, h: number, scale: number) =>
   invoke<void>("preview_host_resize", { x, y, w, h, scale });
 
-export const previewHostStop = () => invoke<void>("preview_host_stop");
+export const previewHostStop = (gen: number) => invoke<void>("preview_host_stop", { gen });
 
 /** (現在スライド, 総数)。取得できないときは (0, 0) */
 export const previewHostSlide = () => invoke<[number, number]>("preview_host_slide");
@@ -143,6 +144,13 @@ export const previewHostSlideDelta = (delta: number) =>
 
 /** pptx内のスライド数 (数えられない形式は0) */
 export const pptxSlideCount = (path: string) => invoke<number>("pptx_slide_count", { path });
+
+/** プレビュー用キーフック開始 (Space/Escを常時、captureNav=trueで↑↓等も拾い "preview:key" を発火)。
+ *  戻り値は世代番号 (stopに渡す) */
+export const previewKeysStart = (captureNav: boolean) =>
+  invoke<number>("preview_keys_start", { captureNav });
+
+export const previewKeysStop = (gen: number) => invoke<void>("preview_keys_stop", { gen });
 
 export const startWatch = (watchId: string, path: string) =>
   invoke<void>("start_watch", { watchId, path });

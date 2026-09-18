@@ -1,4 +1,5 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import DOMPurify from "dompurify";
 import { Code, Eye, Maximize2, Minimize2, Search, X } from "lucide-react";
 import { marked } from "marked";
@@ -7,6 +8,8 @@ import { ja } from "../../i18n/ja";
 import {
   openPathShell,
   pptxSlideCount,
+  previewKeysStart,
+  previewKeysStop,
   previewHostResize,
   previewHostSlide,
   previewHostSlideDelta,
@@ -132,12 +135,45 @@ export function PreviewOverlay() {
   }, [showHtml, text, path]);
 
   // PDFはWebView2内蔵ビューアに任せるほかないため、開いたらフォーカスを渡して
-  // ↑↓/PgUp/PgDnが直接効くようにする (閉じるのは×ボタン/背景クリック/ヘッダーのEsc)
+  // ↑↓/PgUp/PgDnが直接効くようにする
   useEffect(() => {
     if (!isOpen || ext !== "pdf") return;
     const timer = setTimeout(() => pdfRef.current?.focus(), 300);
     return () => clearTimeout(timer);
   }, [isOpen, ext]);
+
+  // PDF/パワポ表示中はフォーカスがWebView外へ移ることがあり、Space/Escが届かなくなる。
+  // ネイティブ側の低レベルキーフックで拾って閉じる (パワポは↑↓等のスライド移動も担う)
+  useEffect(() => {
+    if (!isOpen || (!isNative && ext !== "pdf")) return;
+    let unlisten: (() => void) | undefined;
+    let disposed = false;
+    let keysGen: number | null = null;
+    void listen<number>("preview:key", (e) => {
+      const vk = e.payload;
+      if (vk === 0x20 || vk === 0x1b) {
+        closeDialog();
+      } else if (isNative && (vk === 0x26 || vk === 0x21)) {
+        void previewHostSlideDelta(-1).catch(() => {});
+      } else if (isNative && (vk === 0x28 || vk === 0x22)) {
+        void previewHostSlideDelta(1).catch(() => {});
+      }
+    }).then((f) => {
+      unlisten = f;
+      if (disposed) f();
+    });
+    previewKeysStart(isNative)
+      .then((gen) => {
+        keysGen = gen;
+        if (disposed) void previewKeysStop(gen).catch(() => {});
+      })
+      .catch(() => {});
+    return () => {
+      disposed = true;
+      unlisten?.();
+      if (keysGen != null) void previewKeysStop(keysGen).catch(() => {});
+    };
+  }, [isOpen, isNative, ext, closeDialog]);
   const markdownHtml = useMemo(
     () => (showMarkdown && text ? renderMarkdown(text.text, path) : ""),
     [showMarkdown, text, path],
@@ -219,14 +255,21 @@ export function PreviewOverlay() {
         h: Math.round(r.height * s),
       };
     };
-    let stopped = false;
+    let disposed = false;
+    let hostGen: number | null = null;
     // レイアウト確定後に開始
     const timer = setTimeout(() => {
       if (!nativeRef.current) return;
       const r = rectOf();
-      previewHostStart(path, r.x, r.y, r.w, r.h, window.devicePixelRatio).catch(() => {
-        if (!stopped) setNativeError(true);
-      });
+      previewHostStart(path, r.x, r.y, r.w, r.h, window.devicePixelRatio)
+        .then((gen) => {
+          hostGen = gen;
+          // 開始完了前にクリーンアップ済みなら自分の分だけ止める
+          if (disposed) void previewHostStop(gen).catch(() => {});
+        })
+        .catch(() => {
+          if (!disposed) setNativeError(true);
+        });
     }, 50);
     const onResize = () => {
       if (!nativeRef.current) return;
@@ -235,10 +278,11 @@ export function PreviewOverlay() {
     };
     window.addEventListener("resize", onResize);
     return () => {
-      stopped = true;
+      disposed = true;
       clearTimeout(timer);
       window.removeEventListener("resize", onResize);
-      void previewHostStop().catch(() => {});
+      // 世代付きstop: StrictModeの二重実行でも新しいセッションを壊さない
+      if (hostGen != null) void previewHostStop(hostGen).catch(() => {});
     };
   }, [isOpen, isNative, path]);
 
@@ -380,6 +424,15 @@ export function PreviewOverlay() {
         sandbox="allow-same-origin"
         srcDoc={htmlDoc}
         title={dialog.name}
+        // iframe内クリックでフォーカスが移っても Space/Esc で閉じられるようにする
+        onLoad={() => {
+          htmlRef.current?.contentDocument?.addEventListener("keydown", (ke) => {
+            if (ke.key === " " || ke.key === "Escape") {
+              ke.preventDefault();
+              closeDialog();
+            }
+          });
+        }}
       />
     );
   } else if (showMarkdown) {

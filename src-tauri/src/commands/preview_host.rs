@@ -21,10 +21,16 @@ use windows::Win32::UI::Accessibility::{
     UIA_ScrollBarControlTypeId,
 };
 use windows::Win32::UI::HiDpi::{SetThreadDpiHostingBehavior, DPI_HOSTING_BEHAVIOR_MIXED};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+use std::sync::OnceLock;
+use tauri::{Emitter, Manager};
+use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DestroyWindow, FindWindowExW, GetWindowLongPtrW, SetWindowLongPtrW,
-    SetWindowPos, GWL_STYLE, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-    WINDOW_EX_STYLE, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_VISIBLE,
+    CallNextHookEx, CreateWindowExW, DestroyWindow, FindWindowExW, GetForegroundWindow,
+    GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW, UnhookWindowsHookEx,
+    GWL_STYLE, HHOOK, HWND_TOP, KBDLLHOOKSTRUCT, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    SWP_NOZORDER, WH_KEYBOARD_LL, WINDOW_EX_STYLE, WM_KEYDOWN, WS_CHILD, WS_CLIPCHILDREN,
+    WS_CLIPSIBLINGS, WS_VISIBLE,
 };
 
 fn to_wide(s: &str) -> Vec<u16> {
@@ -34,7 +40,12 @@ fn to_wide(s: &str) -> Vec<u16> {
 struct Session {
     handler: IPreviewHandler,
     host: HWND,
+    /// start毎に増える世代。古いstop (React StrictModeの二重実行等) を無視するために使う
+    gen: u32,
 }
+
+static SESSION_GEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static HOOK_GEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 thread_local! {
     // プレビューハンドラはメインスレッド(STA)でのみ扱う
@@ -44,11 +55,19 @@ thread_local! {
 /// {8895b1c6-b41f-4c1c-a562-0d564250836f} = プレビューハンドラのShell拡張カテゴリ
 const PREVIEW_HANDLER_CATEGORY: &str = "{8895b1c6-b41f-4c1c-a562-0d564250836f}";
 
-unsafe fn stop_on_this_thread() {
+/// gen=None は無条件停止 (新しいstartの前処理)。Some(g) は世代が一致するときだけ停止
+unsafe fn stop_on_this_thread(gen: Option<u32>) {
     SESSION.with(|s| {
-        if let Some(session) = s.borrow_mut().take() {
-            let _ = session.handler.Unload();
-            let _ = DestroyWindow(session.host);
+        let matches = match (&*s.borrow(), gen) {
+            (Some(session), Some(g)) => session.gen == g,
+            (Some(_), None) => true,
+            (None, _) => false,
+        };
+        if matches {
+            if let Some(session) = s.borrow_mut().take() {
+                let _ = session.handler.Unload();
+                let _ = DestroyWindow(session.host);
+            }
         }
     });
 }
@@ -61,9 +80,9 @@ unsafe fn start_on_this_thread(
     w: i32,
     h: i32,
     scale: f64,
-) -> Result<(), AppError> {
+) -> Result<u32, AppError> {
     let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-    stop_on_this_thread();
+    stop_on_this_thread(None);
 
     // 拡張子に登録されたプレビューハンドラのCLSIDを引く
     let ext = std::path::Path::new(path)
@@ -183,8 +202,9 @@ unsafe fn start_on_this_thread(
     }
     match result {
         Ok(()) => {
-            SESSION.with(|s| *s.borrow_mut() = Some(Session { handler, host }));
-            Ok(())
+            let gen = SESSION_GEN.fetch_add(1, Ordering::Relaxed) + 1;
+            SESSION.with(|s| *s.borrow_mut() = Some(Session { handler, host, gen }));
+            Ok(gen)
         }
         Err(e) => {
             let _ = DestroyWindow(host);
@@ -286,6 +306,108 @@ unsafe fn slide_delta_on_this_thread(delta: i32) {
     });
 }
 
+// ---- プレビュー中のキーボードフック ----
+// PDF/パワポ等の埋め込みプレビューをクリックするとフォーカスがWebViewの外へ移り、
+// Space/Escが届かなくなる。プレビュー表示中だけ低レベルフックでキーを拾い、
+// フロントへイベントで通知する (Space/Escは常に、ナビキーはパワポ表示中のみ奪う)
+
+static HOOK_APP: OnceLock<tauri::AppHandle> = OnceLock::new();
+static HOOK_MAIN_HWND: AtomicIsize = AtomicIsize::new(0);
+static HOOK_CAPTURE_NAV: AtomicBool = AtomicBool::new(false);
+
+thread_local! {
+    static KB_HOOK: RefCell<Option<HHOOK>> = const { RefCell::new(None) };
+}
+
+static DBG_SEEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static DBG_FG: AtomicIsize = AtomicIsize::new(0);
+
+/// フックの動作診断用 (installed, キー観測数, 直近の前面hwnd, 登録hwnd)
+#[tauri::command]
+pub async fn preview_keys_debug(window: tauri::WebviewWindow) -> Result<(bool, u32, i64, i64), AppError> {
+    run_main(&window, || {
+        let installed = KB_HOOK.with(|h| h.borrow().is_some());
+        (
+            installed,
+            DBG_SEEN.load(Ordering::Relaxed),
+            DBG_FG.load(Ordering::Relaxed) as i64,
+            HOOK_MAIN_HWND.load(Ordering::Relaxed) as i64,
+        )
+    })
+}
+
+unsafe extern "system" fn kb_hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if code >= 0 && wparam.0 as u32 == WM_KEYDOWN {
+        DBG_SEEN.fetch_add(1, Ordering::Relaxed);
+        DBG_FG.store(GetForegroundWindow().0 as isize, Ordering::Relaxed);
+        let kb = &*(lparam.0 as *const KBDLLHOOKSTRUCT);
+        let vk = kb.vkCode;
+        // 自アプリが前面のときだけ反応する
+        let foreground = GetForegroundWindow().0 as isize;
+        if foreground == HOOK_MAIN_HWND.load(Ordering::Relaxed) {
+            let is_close = vk == 0x20 || vk == 0x1B; // Space / Esc
+            let is_nav = matches!(vk, 0x21 | 0x22 | 0x26 | 0x28); // PgUp/PgDn/↑/↓
+            if is_close || (is_nav && HOOK_CAPTURE_NAV.load(Ordering::Relaxed)) {
+                if let Some(app) = HOOK_APP.get() {
+                    let _ = app.emit("preview:key", vk);
+                }
+                return LRESULT(1); // 既定動作 (ビューアのスクロール等) を止める
+            }
+        }
+    }
+    CallNextHookEx(None, code, wparam, lparam)
+}
+
+unsafe fn hook_start_on_this_thread() {
+    KB_HOOK.with(|h| {
+        if h.borrow().is_none() {
+            if let Ok(hook) = SetWindowsHookExW(WH_KEYBOARD_LL, Some(kb_hook_proc), None, 0) {
+                *h.borrow_mut() = Some(hook);
+            }
+        }
+    });
+}
+
+unsafe fn hook_stop_on_this_thread() {
+    KB_HOOK.with(|h| {
+        if let Some(hook) = h.borrow_mut().take() {
+            let _ = UnhookWindowsHookEx(hook);
+        }
+    });
+}
+
+/// プレビュー用キーフックを開始する (capture_nav=true でナビキーも奪う)。世代番号を返す
+#[tauri::command]
+pub async fn preview_keys_start(
+    window: tauri::WebviewWindow,
+    capture_nav: bool,
+) -> Result<u32, AppError> {
+    let _ = HOOK_APP.set(window.app_handle().clone());
+    let hwnd = window
+        .hwnd()
+        .map_err(|e| AppError::msg(e.to_string()))?
+        .0 as isize;
+    HOOK_MAIN_HWND.store(hwnd, Ordering::Relaxed);
+    HOOK_CAPTURE_NAV.store(capture_nav, Ordering::Relaxed);
+    let gen = HOOK_GEN.fetch_add(1, Ordering::Relaxed) + 1;
+    run_main(&window, || unsafe {
+        hook_start_on_this_thread();
+    })?;
+    Ok(gen)
+}
+
+/// 世代が一致するときだけフックを外す (古いstopが新しいフックを壊さないように)
+#[tauri::command]
+pub async fn preview_keys_stop(window: tauri::WebviewWindow, gen: u32) -> Result<(), AppError> {
+    if HOOK_GEN.load(Ordering::Relaxed) != gen {
+        return Ok(());
+    }
+    HOOK_CAPTURE_NAV.store(false, Ordering::Relaxed);
+    run_main(&window, || unsafe {
+        hook_stop_on_this_thread();
+    })
+}
+
 fn run_main<T: Send + 'static>(
     window: &tauri::WebviewWindow,
     f: impl FnOnce() -> T + Send + 'static,
@@ -309,7 +431,7 @@ pub async fn preview_host_start(
     w: i32,
     h: i32,
     scale: f64,
-) -> Result<(), AppError> {
+) -> Result<u32, AppError> {
     let parent = window
         .hwnd()
         .map_err(|e| AppError::msg(e.to_string()))?
@@ -334,9 +456,9 @@ pub async fn preview_host_resize(
 }
 
 #[tauri::command]
-pub async fn preview_host_stop(window: tauri::WebviewWindow) -> Result<(), AppError> {
+pub async fn preview_host_stop(window: tauri::WebviewWindow, gen: u32) -> Result<(), AppError> {
     run_main(&window, move || unsafe {
-        stop_on_this_thread();
+        stop_on_this_thread(Some(gen));
     })
 }
 
