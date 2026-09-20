@@ -27,10 +27,10 @@ use tauri::{Emitter, Manager};
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, CreateWindowExW, DestroyWindow, FindWindowExW, GetForegroundWindow,
-    GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos,
-    SetWindowsHookExW, UnhookWindowsHookEx, GWL_STYLE, HHOOK, HWND_TOP, KBDLLHOOKSTRUCT,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WH_KEYBOARD_LL, WINDOW_EX_STYLE,
-    WM_KEYDOWN, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_VISIBLE,
+    GetWindowLongPtrW, GetWindowThreadProcessId, SetWindowLongPtrW, SetWindowPos,
+    SetWindowsHookExW, GWL_STYLE, HHOOK, HWND_TOP, KBDLLHOOKSTRUCT, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SWP_NOZORDER, WH_KEYBOARD_LL, WINDOW_EX_STYLE, WM_KEYDOWN, WS_CHILD,
+    WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_VISIBLE,
 };
 
 fn to_wide(s: &str) -> Vec<u16> {
@@ -314,6 +314,9 @@ unsafe fn slide_delta_on_this_thread(delta: i32) {
 static HOOK_APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 static HOOK_MAIN_HWND: AtomicIsize = AtomicIsize::new(0);
 static HOOK_CAPTURE_NAV: AtomicBool = AtomicBool::new(false);
+/// プレビュー表示中のみtrue。フック自体は常駐させ、フラグで有効/無効を切り替える
+/// (インストール/アンインストールの非同期競合を避けるため)
+static HOOK_ACTIVE: AtomicBool = AtomicBool::new(false);
 
 thread_local! {
     static KB_HOOK: RefCell<Option<HHOOK>> = const { RefCell::new(None) };
@@ -350,18 +353,20 @@ unsafe extern "system" fn kb_hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM
         let kb = &*(lparam.0 as *const KBDLLHOOKSTRUCT);
         let vk = kb.vkCode;
         DBG_LAST_VK.store(vk, Ordering::Relaxed);
-        let foreground = GetForegroundWindow().0 as isize;
         let is_close = vk == 0x20 || vk == 0x1B; // Space / Esc
         let is_nav = matches!(vk, 0x21 | 0x22 | 0x26 | 0x28); // PgUp/PgDn/↑/↓
-        if is_close || is_nav {
-            DBG_FG.store(foreground, Ordering::Relaxed);
-            let fg_match = foreground == HOOK_MAIN_HWND.load(Ordering::Relaxed);
+        if (is_close || is_nav) && HOOK_ACTIVE.load(Ordering::Relaxed) {
+            // 前面ウィンドウが自プロセスのものかで判定 (hwnd比較より頑健)
+            let fg = GetForegroundWindow();
+            let mut fg_pid = 0u32;
+            let _ = GetWindowThreadProcessId(fg, Some(&mut fg_pid));
+            DBG_FG.store(fg.0 as isize, Ordering::Relaxed);
+            let fg_match = fg_pid == std::process::id();
             let nav_on = HOOK_CAPTURE_NAV.load(Ordering::Relaxed);
             DBG_LAST_MATCH.store(
                 (fg_match as u32) | ((nav_on as u32) << 1),
                 Ordering::Relaxed,
             );
-            // 自アプリが前面のときだけ反応する
             if fg_match && (is_close || nav_on) {
                 if let Some(app) = HOOK_APP.get() {
                     let _ = app.emit("preview:key", vk);
@@ -383,14 +388,6 @@ unsafe fn hook_start_on_this_thread() {
     });
 }
 
-unsafe fn hook_stop_on_this_thread() {
-    KB_HOOK.with(|h| {
-        if let Some(hook) = h.borrow_mut().take() {
-            let _ = UnhookWindowsHookEx(hook);
-        }
-    });
-}
-
 /// プレビュー用キーフックを開始する (capture_nav=true でナビキーも奪う)。世代番号を返す
 #[tauri::command]
 pub async fn preview_keys_start(
@@ -405,22 +402,23 @@ pub async fn preview_keys_start(
     HOOK_MAIN_HWND.store(hwnd, Ordering::Relaxed);
     HOOK_CAPTURE_NAV.store(capture_nav, Ordering::Relaxed);
     let gen = HOOK_GEN.fetch_add(1, Ordering::Relaxed) + 1;
+    HOOK_ACTIVE.store(true, Ordering::Relaxed);
+    // フックは一度張ったら常駐 (張り外しの非同期競合を避ける)。反応はHOOK_ACTIVEで制御
     run_main(&window, || unsafe {
         hook_start_on_this_thread();
     })?;
     Ok(gen)
 }
 
-/// 世代が一致するときだけフックを外す (古いstopが新しいフックを壊さないように)
+/// 世代が一致するときだけ無効化する (古いstopが新しいプレビューのフックを止めないように)
 #[tauri::command]
-pub async fn preview_keys_stop(window: tauri::WebviewWindow, gen: u32) -> Result<(), AppError> {
+pub async fn preview_keys_stop(_window: tauri::WebviewWindow, gen: u32) -> Result<(), AppError> {
     if HOOK_GEN.load(Ordering::Relaxed) != gen {
         return Ok(());
     }
+    HOOK_ACTIVE.store(false, Ordering::Relaxed);
     HOOK_CAPTURE_NAV.store(false, Ordering::Relaxed);
-    run_main(&window, || unsafe {
-        hook_stop_on_this_thread();
-    })
+    Ok(())
 }
 
 
@@ -493,6 +491,43 @@ pub async fn preview_host_slide_delta(
     run_main(&window, move || unsafe {
         slide_delta_on_this_thread(delta);
     })
+}
+
+/// 指定スライドのテキストを抽出する (pptx/ppsx。ハンドラは選択非対応のためコピー用)
+#[tauri::command]
+pub async fn pptx_slide_text(path: String, slide: u32) -> Result<String, AppError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use std::io::Read;
+        let file = std::fs::File::open(&path)?;
+        let mut ar = zip::ZipArchive::new(std::io::BufReader::new(file))
+            .map_err(|e| AppError::msg(e.to_string()))?;
+        let mut xml = String::new();
+        ar.by_name(&format!("ppt/slides/slide{slide}.xml"))
+            .map_err(|_| AppError::msg("スライドが見つかりません"))?
+            .read_to_string(&mut xml)?;
+        // 段落 (</a:p>) を改行に、テキストラン (<a:t>...</a:t>) を拾う
+        let run_re = regex::Regex::new(r"(?s)<a:t>(.*?)</a:t>").unwrap();
+        let unescape = |s: &str| {
+            s.replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replace("&apos;", "'")
+                .replace("&amp;", "&")
+        };
+        let mut lines: Vec<String> = Vec::new();
+        for para in xml.split("</a:p>") {
+            let text: String = run_re
+                .captures_iter(para)
+                .map(|c| unescape(&c[1]))
+                .collect();
+            if !text.trim().is_empty() {
+                lines.push(text);
+            }
+        }
+        Ok(lines.join("\n"))
+    })
+    .await
+    .map_err(|e| AppError::msg(e.to_string()))?
 }
 
 /// pptx (zip) 内のスライド数を数える。旧形式ppt等、数えられない場合は 0

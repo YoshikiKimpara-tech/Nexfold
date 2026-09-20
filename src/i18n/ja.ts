@@ -201,6 +201,8 @@ export const ja = {
     restore: "元のサイズに戻す",
     close: "閉じる (Esc)",
     slideOf: (current: number, total: number) => `スライド ${current} / ${total} (↑↓で移動)`,
+    copySlideText: "このスライドのテキストをコピー (Ctrl+C)",
+    slideTextCopied: (n: number) => `スライド ${n} のテキストをコピーしました`,
   },
   workspace: {
     title: "ワークスペース",

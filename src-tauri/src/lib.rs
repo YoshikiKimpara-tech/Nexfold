@@ -90,6 +90,7 @@ pub fn run() {
             preview_host::preview_host_slide,
             preview_host::preview_host_slide_delta,
             preview_host::pptx_slide_count,
+            preview_host::pptx_slide_text,
             preview_host::preview_keys_start,
             preview_host::preview_keys_stop,
             preview_host::preview_keys_debug,

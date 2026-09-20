@@ -145,6 +145,10 @@ export const previewHostSlideDelta = (delta: number) =>
 /** pptx内のスライド数 (数えられない形式は0) */
 export const pptxSlideCount = (path: string) => invoke<number>("pptx_slide_count", { path });
 
+/** 指定スライドのテキストを抽出 (コピー用) */
+export const pptxSlideText = (path: string, slide: number) =>
+  invoke<string>("pptx_slide_text", { path, slide });
+
 /** プレビュー用キーフック開始 (Space/Escを常時、captureNav=trueで↑↓等も拾い "preview:key" を発火)。
  *  戻り値は世代番号 (stopに渡す) */
 export const previewKeysStart = (captureNav: boolean) =>

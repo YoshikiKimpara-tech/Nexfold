@@ -1492,23 +1492,42 @@ input:focus {
   inset: 0;
 }
 
-/* pdf.js テキストレイヤー (透明文字で選択・コピーを可能にする) */
+/* pdf.js テキストレイヤー (透明文字で選択・コピーを可能にする)。pdf.js公式CSS準拠 */
 .pdf-text-layer {
   position: absolute;
   inset: 0;
   overflow: hidden;
   line-height: 1;
+  text-align: initial;
+  -webkit-text-size-adjust: none;
   forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
   user-select: text;
 }
 
-.pdf-text-layer span {
+.pdf-text-layer span,
+.pdf-text-layer br {
   position: absolute;
   white-space: pre;
-  transform-origin: 0 0;
+  transform-origin: 0% 0%;
   color: transparent;
   cursor: text;
   user-select: text;
+}
+
+/* 選択のドラッグが下方向へ暴れないようにする番人 (pdf.js公式のendOfContent) */
+.pdf-text-layer .pdf-end-of-content {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+
+.preview-pdf-view.pdf-selecting .pdf-text-layer .pdf-end-of-content {
+  top: 0;
 }
 
 .pdf-text-layer ::selection,

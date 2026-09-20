@@ -1,13 +1,14 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import DOMPurify from "dompurify";
-import { Code, Eye, Maximize2, Minimize2, Search, X } from "lucide-react";
+import { Code, Copy, Eye, Maximize2, Minimize2, Search, X } from "lucide-react";
 import { marked } from "marked";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
 import {
   openPathShell,
   pptxSlideCount,
+  pptxSlideText,
   previewKeysStart,
   previewKeysStop,
   previewHostResize,
@@ -16,8 +17,10 @@ import {
   previewHostStart,
   previewHostStop,
   readTextPreview,
+  setClipboardText,
   type TextPreview,
 } from "../../ipc/commands";
+import { useFileOpsStore } from "../../stores/fileOpsStore";
 import { useUiStore } from "../../stores/uiStore";
 import { formatBytes } from "../../utils/format";
 
@@ -102,6 +105,10 @@ function PdfView({ src }: { src: string }) {
                 viewport: cssVp,
               });
               await textLayer.render();
+              // 選択ドラッグの暴れ防止 (pdf.js公式のendOfContentパターン)
+              const eoc = document.createElement("div");
+              eoc.className = "pdf-end-of-content";
+              textDiv.appendChild(eoc);
             })();
           }
         },
@@ -111,10 +118,18 @@ function PdfView({ src }: { src: string }) {
     })().catch(() => {
       if (!cancelled) setError(true);
     });
+    // 選択中フラグ (endOfContentの当たり判定を広げ、ドラッグ選択を安定させる)
+    const el = containerRef.current;
+    const onDown = () => el?.classList.add("pdf-selecting");
+    const onUp = () => el?.classList.remove("pdf-selecting");
+    el?.addEventListener("mousedown", onDown);
+    window.addEventListener("mouseup", onUp);
     return () => {
       cancelled = true;
       io?.disconnect();
       void doc?.destroy();
+      el?.removeEventListener("mousedown", onDown);
+      window.removeEventListener("mouseup", onUp);
     };
   }, [src]);
 
@@ -160,6 +175,8 @@ export function PreviewOverlay() {
   // スライド番号表示 (pptx/ppsx のみ。総数はzipから、現在位置はスクロール率から推定)
   const [slideTotal, setSlideTotal] = useState<number | null>(null);
   const [slideCurrent, setSlideCurrent] = useState(1);
+  // keydownハンドラから最新のスライド番号を読むためのref (stateはクロージャで古くなる)
+  const slideCurrentRef = useRef(1);
   const [find, setFind] = useState("");
   const [matchIdx, setMatchIdx] = useState(0);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -222,6 +239,17 @@ export function PreviewOverlay() {
     const dir = path.slice(0, path.lastIndexOf("\\") + 1);
     return `<base href="${convertFileSrc(dir)}/">` + text.text;
   }, [showHtml, text, path]);
+
+  // パワポ: 現在のスライドのテキストを抽出してコピー (ハンドラは選択非対応のため)
+  const copySlideText = () => {
+    const slide = slideCurrentRef.current;
+    void pptxSlideText(path, slide)
+      .then(async (text) => {
+        await setClipboardText(text);
+        useFileOpsStore.getState().finishOp("", ja.preview.slideTextCopied(slide));
+      })
+      .catch((e) => useFileOpsStore.getState().finishOp("", ja.fileOp.error(String(e))));
+  };
 
   // パワポ表示中はフォーカスがWebView外へ移ることがあり、Space/Escが届かなくなる。
   // ネイティブ側の低レベルキーフックで拾って閉じる (クリック後の↑↓移動も担う)
@@ -322,6 +350,7 @@ export function PreviewOverlay() {
     setNativeError(false);
     setSlideTotal(null);
     setSlideCurrent(1);
+    slideCurrentRef.current = 1;
     // スライド総数 (pptx/ppsx はzipなので数えられる。旧形式は0が返り非表示)
     void pptxSlideCount(path)
       .then((n) => setSlideTotal(n > 0 ? n : null))
@@ -374,6 +403,7 @@ export function PreviewOverlay() {
       previewHostSlide()
         .then(([current, total]) => {
           if (total >= 1) {
+            slideCurrentRef.current = Math.round(current);
             setSlideCurrent(Math.round(current));
             setSlideTotal(Math.round(total));
           }
@@ -436,6 +466,13 @@ export function PreviewOverlay() {
         } else {
           closeDialog();
         }
+        return;
+      }
+      // パワポ: Ctrl+C で現在スライドのテキストをコピー
+      if (isNative && e.ctrlKey && (e.key === "c" || e.key === "C")) {
+        e.preventDefault();
+        e.stopPropagation();
+        copySlideText();
         return;
       }
       // ネイティブプレビュー (パワポ等): ↑↓/PgUp/PgDn でスライド移動
@@ -612,6 +649,15 @@ export function PreviewOverlay() {
             <span className="sub preview-slide-count">
               {ja.preview.slideOf(slideCurrent, slideTotal)}
             </span>
+          )}
+          {isNative && slideTotal != null && (
+            <button
+              className="icon-button"
+              title={ja.preview.copySlideText}
+              onClick={copySlideText}
+            >
+              <Copy size={14} />
+            </button>
           )}
           <button
             className="icon-button"
