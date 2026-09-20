@@ -163,7 +163,9 @@
       "PowerShell(Copy-Item *)",
       "PowerShell(Get-Clipboard *)",
       "Bash(awk '/^.textLayer\\\\{/,/^\\\\}/' node_modules/pdfjs-dist/web/pdf_viewer.css)",
-      "Bash(break)"
+      "Bash(break)",
+      "PowerShell(Set-Content *)",
+      "PowerShell(cargo check *)"
     ]
   }
 }

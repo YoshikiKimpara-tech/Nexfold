@@ -7,19 +7,20 @@ Tauri 2 の標準構成。1つのRustプロセス(コア)と1つのWebView2ウ�
 ```
 ┌─────────────────────────────────────────────────────────┐
 │ Rust コア (tauri-app.exe)                                │
-│  ├─ Tauriコマンド ×36 (invoke で呼ばれる)                  │
+│  ├─ Tauriコマンド ×55 (invoke で呼ばれる)                  │
 │  ├─ managed state: WatchRegistry / ScanRegistry /        │
 │  │                 OpRegistry / IconCache                │
 │  ├─ バックグラウンドスレッド: jwalkスキャン / notify監視 /   │
-│  │                 ファイル操作 (進捗をイベントemit)        │
-│  └─ Win32直接呼び出し: シェルメニュー / クリップボード /     │
-│                  アイコン / ごみ箱                        │
-│            ▲ invoke (camelCase JSON)    │ emit (7イベント) │
+│  │                 ファイル操作・ZIP (進捗をイベントemit)   │
+│  ├─ Win32直接呼び出し: シェルメニュー / クリップボード /     │
+│  │                  アイコン / ごみ箱 / IPreviewHandler    │
+│  └─ 常駐LLキーフック (プレビュー中のキー捕捉 → preview:key) │
+│            ▲ invoke (camelCase JSON)    │ emit (イベント)  │
 │            │                            ▼                │
 │ WebView2 (React SPA)                                     │
 │  ├─ ipc/commands.ts・events.ts (型付きラッパー)           │
-│  ├─ stores/ (Zustand ×9、うち4つ plugin-store 永続化)     │
-│  ├─ actions/fileActions.ts (ユースケース層)               │
+│  ├─ stores/ (Zustand ×10、うち5つ plugin-store 永続化)    │
+│  ├─ actions/ (fileActions / favPortActions)              │
 │  └─ components/ (仮想化リスト、DnD、ダイアログ)            │
 └─────────────────────────────────────────────────────────┘
 ```
@@ -37,7 +38,7 @@ Tauri 2 の標準構成。1つのRustプロセス(コア)と1つのWebView2ウ�
 | パターン | 対象 | 仕組み |
 |---|---|---|
 | 単発 async | list_dir, delete_to_trash など | `spawn_blocking` で実行し結果を返す |
-| ストリーミング | フォルダサイズ / 検索 / コピー・移動 | 呼び出しは即return、専用スレッドが `*:progress` / `*:result` をemit、`*:done` で終了通知。`{scan\|op}_id` + `DashMap<id, AtomicBool>` でキャンセル |
+| ストリーミング | フォルダサイズ / 検索 / コピー・移動 / ZIP圧縮・展開 | 呼び出しは即return、専用スレッドが `*:progress` / `*:result` をemit、`*:done` で終了通知。`{scan\|op}_id` + `DashMap<id, AtomicBool>` でキャンセル |
 | 監視 | フォルダ自動更新 | notifyウォッチャーをWatchRegistryに保持(タブごと `watch-{tabId}`)。400msデバウンスで `fs:changed` |
 
 ID発番はフロント側(連番+tabId)。イベント受信側はIDの一致を確認してから状態に反映するため、
@@ -65,7 +66,8 @@ ID発番はフロント側(連番+tabId)。イベント受信側はIDの一致�
 |---|---|---|
 | `settings.json` | 全設定(テーマ/レイアウト/列/フォント/背景 等) | 変更から300msデバウンス |
 | `session.json` | ペイン×タブ構成(パスとアクティブindex) | タブ操作のたび |
-| `favorites.json` | お気に入り/グループ/折りたたみ | 変更のたび |
+| `favorites.json` | お気に入り/グループ(2階層)/折りたたみ | 変更のたび |
+| `recent.json` | 最近開いたフォルダ(コマンドパレット用) | フォルダ移動のたび |
 | `workspaces.json` | 名前付きタブレイアウト | 保存/削除時 |
 | (window-state plugin) | ウィンドウ位置・サイズ | プラグイン任せ |
 
@@ -99,3 +101,6 @@ ID発番はフロント側(連番+tabId)。イベント受信側はIDの一致�
 | ソート・フィルタはフロント側 | 数万件でも1回のinvokeで返してJSでソートする方が単純で十分速い |
 | エラーは文字列でフロントへ | 表示文言(日本語)の組み立てをフロントに一元化 |
 | zustand/persist不使用、LazyStore手書き | 読み込み完了ガードとリトライを自前制御するため |
+| PDFはpdf.jsで自前レンダリング(iframe不使用) | キー操作・テキスト選択・ズームを完全に制御するため(WebView2内蔵ビューアはフォーカスを奪いキーが届かない) |
+| パワポはIPreviewHandlerを子ウィンドウで埋め込み | 忠実なスライド描画はOffice同梱ハンドラでしか得られない。スライド移動・番号取得はUIオートメーションで補完 |
+| プレビュー中のキーは常駐LLフックで捕捉 | ネイティブ領域クリック後はWebViewにキーが届かないため。フックは張りっぱなしでフラグ制御(脱着の非同期競合を回避) |

@@ -18,12 +18,14 @@ src/
 │   ├── filelist/        # FileList, FileRow, FileRowIcon, ColumnHeader
 │   ├── sidebar/         # Sidebar
 │   ├── menu/            # ContextMenu (アプリ内自前メニュー)
-│   └── dialogs/         # Input/BatchRename/Settings/Cleanup/Search/
-│                        # SearchResultsOverlay/Preview/Workspaces/PaneChoice
+│   └── dialogs/         # Input/Confirm/BatchRename/Settings/Cleanup/Search/
+│                        # SearchResultsOverlay/Preview/Workspaces/PaneChoice/
+│                        # CommandPalette/NewItem/FavPort(エクスポート・インポート)
 ├── dnd/DndProvider.tsx  # DndContext + DragOverlay + OSドラッグ昇格
 ├── hooks/               # useFileIcon, useKeyboardShortcuts, useOsDrop
 ├── ipc/                 # commands.ts (invoke), events.ts (listen) の型付きラッパー
-├── stores/              # Zustandストア 9本
+├── actions/             # fileActions.ts, favPortActions.ts
+├── stores/              # Zustandストア 10本
 ├── styles/              # variables.css (トークン), global.css
 ├── themes/              # applyTheme.ts + 組み込みテーマ *.json ×16
 ├── types/fs.ts          # Rust構造体と1:1の型
@@ -31,7 +33,7 @@ src/
 └── i18n/ja.ts           # 日本語文言定数
 ```
 
-## 2. 状態管理(Zustandストア 9本)
+## 2. 状態管理(Zustandストア 10本)
 
 永続化は zustand/persist ではなく、**plugin-store の `LazyStore` を各ストアが手書きで呼ぶ**方式。
 起動直後のIPCレースで保存データが空で返る事故を防ぐため、共通で次のガードを敷いている:
@@ -45,7 +47,8 @@ src/
 | `tabsStore` | session.json | ペイン×タブ×履歴。`Pane{left,right}` / `Tab{id,path,history,historyIndex}`。navigate/goBack/goUp、タブ移動・分割・ワークスペース適用 |
 | `directoryStore` | — | タブごとの `DirView`(entries/sort/selection/focusIndex/folderSizes/scanId)。load/softReload/dispose、サイズスキャンとフォルダ監視のライフサイクル管理 |
 | `settingsStore` | settings.json | 全設定(下記 §8)。300msデバウンス保存。未知キー除去+不足キー補完のマイグレーション |
-| `favoritesStore` | favorites.json | お気に入り(`{name,path,isDir?,group?}`)・グループ・折りたたみ状態 |
+| `favoritesStore` | favorites.json | お気に入り(`{name,path,isDir?,group?}`)・グループ(2階層ネスト、`FavGroup{name,parent?}`)・折りたたみ状態。`exportJson(includeUngrouped, topGroups)` / `importJson(json, "merge"\|"replace")` でJSON入出力 |
+| `recentDirsStore` | recent.json | 最近開いたフォルダ(コマンドパレットの候補) |
 | `workspacesStore` | workspaces.json | 名前付きタブレイアウト。`apply()` は「single保存×現在dual」のとき false を返し、呼び出し側が PaneChoiceDialog を出す |
 | `fileOpsStore` | — | アプリ内クリップボード状態、進行中操作の進捗、ステータスバーメッセージ |
 | `uiStore` | — | コンテキストメニュー / ダイアログ(判別ユニオン `DialogState`)/ ドラッグ状態 / dropMode(move⇔copy) |
@@ -63,8 +66,8 @@ src/
 
 ## 3. IPC層
 
-- `ipc/commands.ts`: 全36 Rustコマンドの `invoke<T>` ラッパー(camelCase引数、型付き戻り値)
-- `ipc/events.ts`: 8イベントの `listen` ラッパー(`app:open-folder` 含む)
+- `ipc/commands.ts`: 全55 Rustコマンドの `invoke<T>` ラッパー(camelCase引数、型付き戻り値)
+- `ipc/events.ts`: `listen` ラッパー(`app:open-folder`, `preview:key`, `os-drop:*` 含む)
 - App.tsx がマウント時に全イベントを購読し、各ストアへディスパッチする
   (`folder-size:progress`→directoryStore、`file-op:*`→fileOpsStore、`search:*`→searchStore、
   `fs:changed`→softReload)
@@ -88,13 +91,15 @@ src/
 ```
 App
 └── DndProvider (DndContext + DragOverlay)
-    ├── GlobalToolbar     # サイドバー/レイアウト/隠しファイル/検索/クリーンアップ/WS/テーマ/設定
-    ├── Sidebar           # 固定フォルダ + お気に入り(グループ) + ドライブ(容量ゲージ)
+    ├── GlobalToolbar     # サイドバー/レイアウト/隠しファイル/検索/クリーンアップ/WS/
+    │                     # お気に入り入出力(★メニュー)/テーマ/設定
+    ├── Sidebar           # 固定フォルダ + お気に入り(2階層グループ) + ドライブ(容量ゲージ)
     ├── PaneContainer     # single/dual 切替、スプリッター、SplitDropZone
     │   └── Pane ×1〜2    # mousedown captureでアクティブペイン切替
     │       ├── TabBar → TabItem×n  # タブ縮小(最小56px)+ホイール横スクロール+タブ一覧▼
-    │       ├── PathBar   # 戻る/進む/上へ、ブレッドクラム(空き領域クリックで直接入力)、パスコピー
-    │       └── FileList  # useVirtualizer + ColumnHeader + FileRow(memo)×n
+    │       ├── PathBar   # 戻る/進む/上へ、ブレッドクラム(空き領域クリックで直接入力)、
+    │       │             # パスコピー、ピン。ファイルパス入力なら既定アプリで開く
+    │       └── FileList  # useVirtualizer + ColumnHeader + FileRow(memo)×n + フィルタバー
     ├── StatusBar         # 件数/選択数、操作進捗+キャンセル、通知
     ├── ContextMenu       # アプリ内自前メニュー(お気に入り等で使用)
     └── ダイアログ群       # 全てApp直下に常時マウントし、uiStore.dialog.kind で自己表示判定
@@ -146,13 +151,18 @@ HTML5 DnD は Tauri の dragDrop 機構と競合するため、アプリ内DnD�
 
 ## 7. キーバインド (`keymap.ts`)
 
-- `DEFAULT_KEYMAP: Record<ActionId, chord>`(17アクション)。
+- `DEFAULT_KEYMAP: Record<ActionId, chord>`(19アクション。palette=Ctrl+P、
+  newFolder=Ctrl+Shift+N は新規作成ダイアログを開く)。
   `settings.keymapOverrides` で上書き可能な構造(設定UIは未実装)
 - `eventToChord(e)` が `"Ctrl+Shift+K"` 形式に正規化、`resolveKeymap` が chord→ActionId のMapを返す
-- 矢印キーによるフォーカス移動 / Shift範囲選択 / Enter / Backspace(履歴戻る)/
-  Shift+Backspace(常に親へ)は `useKeyboardShortcuts` にハードコード
+- `useKeyboardShortcuts` へのハードコード分: Alt+Enter(ウィンドウ最大化トグル、最優先)/
+  矢印キーによるフォーカス移動 / Shift範囲選択 / Ctrl+↑↓(先頭・末尾ジャンプ)/ Enter /
+  Backspace(履歴戻る)/ Shift+Backspace(常に親へ)/
+  どのショートカットでもない文字キー・IME切替キー → フィルタ入力欄へ自動フォーカス
+  (空のフィルタ入力欄はショートカットを妨げない)
 - PreviewOverlay / SearchResultsOverlay は capture フェーズの独自ハンドラで
-  ↑↓ / Enter / Space / Esc / Ctrl+F を処理
+  ↑↓ / Enter / Space / Esc / Tab / Ctrl+F / Ctrl+C を処理。パワポのネイティブ領域に
+  フォーカスが移った場合は Rust 常駐キーフックの `preview:key` イベント経由で同じ操作を受ける
 
 ## 8. 設定項目 (`settingsStore`)
 
@@ -178,6 +188,10 @@ HTML5 DnD は Tauri の dragDrop 機構と競合するため、アプリ内DnD�
 | `folderSizeEnabled` | `false` | フォルダサイズのバックグラウンド計算(オフなら列は空欄、スキャン自体を起動しない) |
 | `confirmDrop` | `true` | DnD前の確認ダイアログ |
 | `paneDividerVisible` | `true` | ペイン境界線の表示 |
+| `quickOpenHotkey` | `"Ctrl+Shift+Space"` | クイックオープンのグローバルホットキー(空=無効) |
+
+補足: サイズ/種類/更新日時列は `ColumnHeader.tsx` の `FIXED_COL_WIDTHS`(80/70/135px)で固定になり、
+伸縮するのは名前列のみ(`columnWidths` は互換のため残置)。種類列は既定で非表示。
 
 ## 9. テーマシステム
 
@@ -201,7 +215,7 @@ HTML5 DnD は Tauri の dragDrop 機構と競合するため、アプリ内DnD�
 `App.tsx` モジュールトップで `import.meta.env.DEV` のときのみ window に公開
 (プロダクションではViteの定数畳み込みで除去される):
 
-- `window.__stores` — `{dir, tabs, ops, settings, fav}` のZustandフック(`getState/setState/subscribe` 可)
+- `window.__stores` — `{dir, tabs, ops, settings, fav, search}` のZustandフック(`getState/setState/subscribe` 可)
 - `window.__actions` — `fileActions` モジュール名前空間(動的importのため非同期に生える)
 - `window.__ui` — `useUiStore` フック本体
 

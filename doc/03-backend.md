@@ -1,6 +1,6 @@
 # バックエンド設計 (Rust / Tauri)
 
-対象: `src-tauri/src/` 配下。バージョン 1.0.1 時点の実装ベース。
+対象: `src-tauri/src/` 配下。バージョン 1.4.6 時点の実装ベース。
 
 ## 1. モジュール構成
 
@@ -11,27 +11,31 @@ src-tauri/src/
 ├── error.rs         # AppError (thiserror + 手動Serialize)
 ├── state.rs         # ScanRegistry / OpRegistry / IconCache
 └── commands/
-    ├── mod.rs           # 17モジュールの宣言
-    ├── fs_list.rs       # ディレクトリ列挙 + FileEntry 型
+    ├── mod.rs           # 21モジュールの宣言
+    ├── fs_list.rs       # ディレクトリ列挙 (zip仮想パス対応) + path_kind + FileEntry 型
     ├── drives.rs        # ドライブ一覧 (sysinfo)
-    ├── fs_ops.rs        # コピー/移動/削除/新規フォルダ/リネーム/衝突検出
+    ├── fs_ops.rs        # コピー/移動/削除/新規フォルダ/リネーム/衝突検出/テキストIO
     ├── folder_size.rs   # フォルダサイズ非同期スキャン (jwalk)
     ├── rename_batch.rs  # 二段階一括リネーム + 名前バリデーション
     ├── icons.rs         # SHGetFileInfoW → PNG data URL
     ├── themes.rs        # ユーザーテーマ JSON / custom.css 読み込み
-    ├── shell_menu.rs    # Win32 シェルコンテキストメニュー
+    ├── shell_menu.rs    # Win32 シェルコンテキストメニュー (copyaspath自前処理)
     ├── cleanup.rs       # システムクリーンアップ + ジャンク検出
     ├── search.rs        # ファイル名検索 (ストリーミング)
     ├── fonts.rs         # システムフォント列挙 (fontdb)
     ├── clipboard.rs     # Win32 クリップボード (CF_HDROP / テキスト)
     ├── shell_open.rs    # ShellExecuteW 既定verbでファイルを開く
     ├── drag_out.rs      # OSへのドラッグアウト (シェルIDataObject + DoDragDrop)
+    ├── drop_target.rs   # OSからのドロップ受け入れ (自前IDropTarget、仮想ファイル対応)
     ├── default_app.rs   # 既定のフォルダーアプリ登録 (レジストリ) + 起動引数の受け渡し
     ├── undo.rs          # ごみ箱復元 + テキストプレビュー
-    └── watch.rs         # フォルダ監視 (notify) + WatchRegistry
+    ├── watch.rs         # フォルダ監視 (notify) + WatchRegistry
+    ├── archive.rs       # ZIP圧縮/展開 + zip仮想パスの列挙
+    ├── preview_host.rs  # PowerPointネイティブプレビュー (IPreviewHandler) + 常駐キーフック
+    └── shell_new.rs     # レジストリShellNewの列挙・ファイル新規作成
 ```
 
-## 2. Tauriコマンド一覧 (全36個)
+## 2. Tauriコマンド一覧 (全55個)
 
 すべて戻り値は `Result<T, AppError>`(戻り値なしのキャンセル系を除く)。重い処理は `async` +
 `spawn_blocking`、またはスレッド起動 + イベントemitのストリーミング型。
@@ -40,8 +44,10 @@ src-tauri/src/
 
 | コマンド | 引数 | 戻り値 | 説明 |
 |---|---|---|---|
-| `list_dir` | `path, show_hidden` | `Vec<FileEntry>` | `read_dir` 1階層列挙。`symlink_metadata` でリパースポイント解決を回避。hidden/system属性の除外制御 |
+| `list_dir` | `path, show_hidden` | `Vec<FileEntry>` | `read_dir` 1階層列挙。`symlink_metadata` でリパースポイント解決を回避。hidden/system属性の除外制御。**実フォルダでなければ `C:\a\b.zip\inner` 形式のzip仮想パスとして解釈**し、ZIP内エントリを返す |
+| `path_kind` | `path` | `"dir"\|"file"\|"none"` | パスバーのEnter時にフォルダ移動かファイルオープンかを判定 |
 | `list_drives` | — | `Vec<DriveInfo>` | sysinfoでドライブ列挙。mount_pointでソート・重複除去 |
+| `read_text_file` / `write_text_file` | `path` / `path, content` | `String` / — | お気に入りJSONインポート/エクスポート用の素朴なテキストIO |
 | `create_folder` | `parent, name` | `String` (作成パス) | 既存なら `"名前 (2)"` 形式で連番付与 |
 | `rename_item` | `path, new_name` | `String` (新パス) | 同名チェック(大文字小文字のみの変更は許可) |
 | `exists_conflicts` | `sources, dest_dir` | `Vec<String>` | ペースト/ドロップ前の衝突ファイル名検出 |
@@ -53,6 +59,8 @@ src-tauri/src/
 | `copy_items` | `op_id, sources, dest_dir, overwrite, rename_on_conflict` | 1MBチャンクの再帰コピー。100ms間隔で `file-op:progress` をemit。`rename_on_conflict` で「xxx - コピー」名の複製。戻り値は実際に作成されたパス一覧(Undo用) |
 | `move_items` | 同上 | まず `fs::rename`(同一ボリューム)を試行、失敗分のみコピー→削除 |
 | `cancel_file_op` | `op_id` | OpRegistryのキャンセルフラグを立てる |
+| `zip_create` | `op_id, sources, dest_zip` | 選択項目をZIP化(進捗イベント共通、キャンセル可) |
+| `zip_extract` | `op_id, zip_path, dest_dir` | ZIPをフォルダへ展開(同上) |
 | `delete_to_trash` | `paths` | 1件ずつ `trash::delete`。失敗時(ネットワーク共有等)は完全削除にフォールバック |
 | `apply_batch_rename` | `pairs: Vec<RenamePair>` | 二段階リネーム: 全件を `{uuid}.renaming.tmp` に退避→最終名へ。A↔Bスワップ対応。失敗時ロールバック |
 
@@ -70,7 +78,7 @@ src-tauri/src/
 | コマンド | 説明 |
 |---|---|
 | `get_file_icon(path, ext, is_dir)` | SHGetFileInfoW → GDIでRGBA化 → PNG base64 data URL。IconCacheでキャッシュ |
-| `show_shell_context_menu(paths, extra_items, hidden_items)` | 選択アイテムのシェルメニュー表示。アプリ独自項目が選ばれたらその `id` を返す(シェル項目実行/キャンセルは `None`) |
+| `show_shell_context_menu(paths, extra_items, hidden_items)` | 選択アイテムのシェルメニュー表示。アプリ独自項目が選ばれたらその `id` を返す(シェル項目実行/キャンセルは `None`)。**「パスのコピー」(copyaspath) は `GetCommandString` で動詞を検出して自前処理し、ダブルクォートなしでクリップボードへ入れる** |
 | `show_shell_background_menu(dir, extra_items, hidden_items)` | フォルダ背景メニュー(新規作成・プロパティ等) |
 | `set_clipboard_files(paths, cut)` | CF_HDROP + "Preferred DropEffect"(copy=5 / cut=2)。エクスプローラー互換 |
 | `get_clipboard_files()` | `Option<ClipboardFiles>`。DropEffectからcut判定 |
@@ -96,6 +104,26 @@ src-tauri/src/
 | `read_text_preview(path)` | 先頭最大200,000バイトを `from_utf8_lossy` で返す |
 | `start_watch(watch_id, path)` | notify `NonRecursive` 監視。400msデバウンスで `fs:changed` をemit |
 | `stop_watch(watch_id)` | watcherをdropして停止 |
+| `list_shell_new()` | レジストリ(HKCR)の ShellNew を列挙(NullFile/Data/FileName の3形式、FileNameは %WINDIR%\ShellNew → Templates の順で解決)。Win11ストア版メモ帳で欠ける `.txt` は自前でフォールバック追加 |
+| `create_shell_new(dir, ext, name)` | ShellNew定義に従い新規ファイル作成(既存なら連番付与) |
+
+### PowerPointネイティブプレビュー / キーフック (`preview_host.rs`)
+
+| コマンド | 説明 |
+|---|---|
+| `preview_host_start(path, x, y, w, h, scale)` | 拡張子から `AssocQueryStringW(ASSOCSTR_SHELLEXTENSION)` で IPreviewHandler CLSID を解決し `CLSCTX_LOCAL_SERVER` で起動。メインウィンドウ上に STATIC 子ウィンドウ(白背景)をホストとして作り、そこへハンドラを埋め込む。座標は**物理ピクセル**(CSS×devicePixelRatio)。世代番号(gen)を返す |
+| `preview_host_resize(x, y, w, h, scale)` | ホスト子ウィンドウの位置・サイズ変更(最大化・テキスト並列表示の追従) |
+| `preview_host_stop(gen)` | 世代一致時のみ破棄(React StrictMode の古いstopが新セッションを壊さないように) |
+| `preview_host_slide()` | `(current, total)`。UIオートメーションでハンドラ内スクロールバーの RangeValue を読む(値=スライド番号) |
+| `preview_host_slide_delta(delta)` | スライド移動。スクロールバーの「1画面分」ページボタンを InvokePattern で押す(SetValueはバーだけ動いて画面が変わらないため) |
+| `pptx_slide_count(path)` | pptx/ppsx はzipなので `ppt/slides/slideN.xml` を数える(旧形式は0) |
+| `pptx_slide_text(path, slide)` / `pptx_all_text(path)` | スライドXMLから `<a:t>` ランを段落単位で抽出(テキスト並列表示・コピー用) |
+| `preview_keys_start(capture_nav)` → gen | **常駐**低レベルキーフック(WH_KEYBOARD_LL、一度張ったら外さない)を有効化。Space/Escは常に、`capture_nav=true` なら ↑↓/PgUp/PgDn/Tab も奪って `preview:key`(仮想キーコード)をemit。前面ウィンドウのPIDが自プロセスのときだけ反応 |
+| `preview_keys_stop(gen)` | 世代一致時のみ無効化(フラグのみ、アンフックしない) |
+| `preview_keys_debug()` | フックの内部状態(installed/seen/lastVk等)をデバッグ用に返す |
+
+WebView2(wry)の子ウィンドウには `WS_CLIPSIBLINGS` を付与し、ホストは `HWND_TOP` +
+`DPI_HOSTING_BEHAVIOR_MIXED` で重ねる(これがないとハンドラが描画されない/ぼやける)。
 
 **ジャンク判定ルール** (`cleanup.rs`):
 - ディレクトリ名: `node_modules`, `__pycache__`, `.pytest_cache`
@@ -116,6 +144,9 @@ src-tauri/src/
 | `search:result` | `{scanId, entries: FileEntry[]}` | 200件 or 150msごとのバッチ |
 | `search:done` | `{scanId, total, truncated}` | 検索完了(5000件超過で truncated) |
 | `fs:changed` | `{watchId}` | フォルダ変更(400msデバウンス) |
+| `preview:key` | `u32`(仮想キーコード) | プレビュー用キーフックが奪ったキー(Space/Esc/ナビ/Tab) |
+| `app:open-folder` | `string[]` | 2つ目の起動インスタンスから渡されたフォルダ(single-instance) |
+| `os-drop:*` | ドロップ位置・パス等 | OSからのドロップ受け入れ(drop_target.rs) |
 
 キャンセルは `AppError::Message("__canceled__")` を内部センチネルとして伝播し、
 `file-op:done` の `canceled: true` に変換される(コマンド自体は `Ok` を返す)。
@@ -178,14 +209,17 @@ Win32_System_DataExchange, Win32_System_Memory)。
 ## 7. プラグインとパーミッション
 
 lib.rs で登録: `single-instance`(最初に登録。2つ目の起動をブロックし、引数のフォルダを
-`app:open-folder` イベントで既存ウィンドウへ渡してフォーカス)/ `opener` / `store` /
-`dialog` / `window-state`。tauri本体は `protocol-asset` feature(背景画像用)。
+`app:open-folder` イベントで既存ウィンドウへ渡してフォーカス)/ `global-shortcut`(クイックオープン)/
+`opener` / `store` / `dialog` / `window-state`。tauri本体は `protocol-asset` feature(背景画像用)。
 OSドラッグアウトは旧 `drag` プラグインを廃止し `drag_out.rs` の自前実装(ブラウザ対応のため)。
 
 `capabilities/default.json`(mainウィンドウのみ):
 - `core:default`, `store:default`, `dialog:default`, `window-state:default`
 - `opener:default` + `opener:allow-open-path` **scope `{"path": "**"}`**(お気に入りファイルを既定アプリで開くために全パス許可が必要)
 - `opener:allow-reveal-item-in-dir`
+- `global-shortcut:allow-register / unregister / unregister-all`(クイックオープンのホットキー)
+- `core:window:allow-show / unminimize / set-focus`(クイックオープンの前面化)
+- `core:window:allow-toggle-maximize / is-maximized`(Alt+Enterの最大化トグル)
 
 ## 8. フロントとの型契約(主要構造体)
 
