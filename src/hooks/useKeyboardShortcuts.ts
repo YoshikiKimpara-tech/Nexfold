@@ -1,3 +1,4 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect } from "react";
 import {
   activeContext,
@@ -18,6 +19,13 @@ import { useUiStore } from "../stores/uiStore";
 export function useKeyboardShortcuts() {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      // Alt+Enter = ウィンドウの最大化 ⇔ 元のサイズ (ダイアログ表示中や入力中でも効く)
+      if (e.key === "Enter" && e.altKey && !e.ctrlKey && !e.shiftKey) {
+        e.preventDefault();
+        void getCurrentWindow().toggleMaximize().catch(() => {});
+        return;
+      }
+
       const ui = useUiStore.getState();
       if (ui.dialog || ui.confirm) return; // ダイアログ/確認表示中は無効
       if (useSearchStore.getState().open) return; // 検索結果表示中はそちらのキー操作を優先

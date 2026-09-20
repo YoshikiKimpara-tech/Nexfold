@@ -162,7 +162,8 @@
       "PowerShell(Get-Item \"Registry::HKEY_CLASSES_ROOT\\\\.txt\" | Select-Object -ExpandProperty Property; Get-ChildItem \"Registry::HKEY_CLASSES_ROOT\\\\.txt\" | Select-Object PSChildName; Get-Item \"Registry::HKEY_CLASSES_ROOT\\\\.txt\\\\ShellNew\" -ErrorAction SilentlyContinue | ForEach-Object { $_.Property; \"default: \" + \\(Get-ItemProperty $_.PSPath\\).'\\(default\\)' }; \"---\"; \\(Get-ItemProperty \"Registry::HKEY_CLASSES_ROOT\\\\.txt\"\\).\"\\(default\\)\")",
       "PowerShell(Copy-Item *)",
       "PowerShell(Get-Clipboard *)",
-      "Bash(awk '/^.textLayer\\\\{/,/^\\\\}/' node_modules/pdfjs-dist/web/pdf_viewer.css)"
+      "Bash(awk '/^.textLayer\\\\{/,/^\\\\}/' node_modules/pdfjs-dist/web/pdf_viewer.css)",
+      "Bash(break)"
     ]
   }
 }
