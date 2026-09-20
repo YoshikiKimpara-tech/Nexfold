@@ -1574,10 +1574,19 @@ input:focus {
 
 /* pdf.js テキストレイヤー (透明文字で選択・コピーを可能にする)。pdf.js公式CSS準拠 */
 .pdf-text-layer {
+  /* pdf.js 6.x は span に --font-height / --scale-x を置き、CSS側のこの計算で
+     文字箱を実際の描画サイズに合わせる (無いとUIフォントサイズ固定になり選択がズレる) */
+  --min-font-size: 1;
+  --user-unit: 1;
+  --total-scale-factor: calc(var(--scale-factor) * var(--user-unit));
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
   position: absolute;
   inset: 0;
   overflow: hidden;
   line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
   text-align: initial;
   -webkit-text-size-adjust: none;
   forced-color-adjust: none;
@@ -1594,6 +1603,11 @@ input:focus {
   color: transparent;
   cursor: text;
   user-select: text;
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
   /* endOfContent (z=0) より手前に置き、選択の起点が必ずテキストに当たるようにする */
   z-index: 1;
 }
