@@ -3,6 +3,7 @@ import { BatchRenameDialog } from "./components/dialogs/BatchRenameDialog";
 import { CleanupDialog } from "./components/dialogs/CleanupDialog";
 import { CommandPalette } from "./components/dialogs/CommandPalette";
 import { NewItemDialog } from "./components/dialogs/NewItemDialog";
+import { FavExportDialog, FavImportDialog } from "./components/dialogs/FavPortDialogs";
 import { ConfirmDialog } from "./components/dialogs/ConfirmDialog";
 import { InputDialog } from "./components/dialogs/InputDialog";
 import { PaneChoiceDialog } from "./components/dialogs/PaneChoiceDialog";
@@ -191,6 +192,8 @@ export default function App() {
       <CleanupDialog />
       <CommandPalette />
       <NewItemDialog />
+      <FavExportDialog />
+      <FavImportDialog />
       <SearchDialog />
       <SearchResultsOverlay />
       <PreviewOverlay />

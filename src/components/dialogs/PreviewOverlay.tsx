@@ -1,12 +1,13 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import DOMPurify from "dompurify";
-import { Code, Copy, Eye, Maximize2, Minimize2, Search, X } from "lucide-react";
+import { Code, Copy, Eye, FileText, Maximize2, Minimize2, Presentation, Search, X } from "lucide-react";
 import { marked } from "marked";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
 import {
   openPathShell,
+  pptxAllText,
   pptxSlideCount,
   pptxSlideText,
   previewKeysStart,
@@ -177,6 +178,9 @@ export function PreviewOverlay() {
   const [slideCurrent, setSlideCurrent] = useState(1);
   // keydownハンドラから最新のスライド番号を読むためのref (stateはクロージャで古くなる)
   const slideCurrentRef = useRef(1);
+  // パワポ: スライド表示 ⇔ テキスト表示 (選択コピー用) の切替
+  const [pptxTextMode, setPptxTextMode] = useState(false);
+  const [pptxText, setPptxText] = useState("");
   const [find, setFind] = useState("");
   const [matchIdx, setMatchIdx] = useState(0);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -262,16 +266,17 @@ export function PreviewOverlay() {
       const vk = e.payload;
       if (vk === 0x20 || vk === 0x1b) {
         closeDialog();
-      } else if (isNative && (vk === 0x26 || vk === 0x21)) {
+      } else if (isNative && !pptxTextMode && (vk === 0x26 || vk === 0x21)) {
         void previewHostSlideDelta(-1).catch(() => {});
-      } else if (isNative && (vk === 0x28 || vk === 0x22)) {
+      } else if (isNative && !pptxTextMode && (vk === 0x28 || vk === 0x22)) {
         void previewHostSlideDelta(1).catch(() => {});
       }
     }).then((f) => {
       unlisten = f;
       if (disposed) f();
     });
-    previewKeysStart(isNative)
+    // テキスト表示中はナビキーを奪わない (テキストエリアのスクロールに使う)
+    previewKeysStart(isNative && !pptxTextMode)
       .then((gen) => {
         keysGen = gen;
         if (disposed) void previewKeysStop(gen).catch(() => {});
@@ -282,7 +287,7 @@ export function PreviewOverlay() {
       unlisten?.();
       if (keysGen != null) void previewKeysStop(keysGen).catch(() => {});
     };
-  }, [isOpen, isNative, ext, closeDialog]);
+  }, [isOpen, isNative, ext, closeDialog, pptxTextMode]);
   const markdownHtml = useMemo(
     () => (showMarkdown && text ? renderMarkdown(text.text, path) : ""),
     [showMarkdown, text, path],
@@ -346,10 +351,8 @@ export function PreviewOverlay() {
 
   // ネイティブプレビュー (PowerPoint等): 表示位置の子ウィンドウにハンドラを埋め込む
   useEffect(() => {
-    if (!isOpen || !isNative) return;
+    if (!isOpen || !isNative || pptxTextMode) return;
     setNativeError(false);
-    setSlideTotal(null);
-    setSlideCurrent(1);
     slideCurrentRef.current = 1;
     // スライド総数 (pptx/ppsx はzipなので数えられる。旧形式は0が返り非表示)
     void pptxSlideCount(path)
@@ -394,11 +397,11 @@ export function PreviewOverlay() {
       // 世代付きstop: StrictModeの二重実行でも新しいセッションを壊さない
       if (hostGen != null) void previewHostStop(hostGen).catch(() => {});
     };
-  }, [isOpen, isNative, path]);
+  }, [isOpen, isNative, path, pptxTextMode]);
 
   // 現在のスライド番号 (ハンドラ内スクロールバーの値 = スライド番号。ホイールにも追従)
   useEffect(() => {
-    if (!isOpen || !isNative) return;
+    if (!isOpen || !isNative || pptxTextMode) return;
     const timer = setInterval(() => {
       previewHostSlide()
         .then(([current, total]) => {
@@ -411,7 +414,7 @@ export function PreviewOverlay() {
         .catch(() => {});
     }, 400);
     return () => clearInterval(timer);
-  }, [isOpen, isNative]);
+  }, [isOpen, isNative, pptxTextMode]);
 
   // 最大化切替でネイティブ領域を追従させる
   useEffect(() => {
@@ -438,6 +441,10 @@ export function PreviewOverlay() {
     setMatchIdx(0);
     setMdRaw(false);
     setMaximized(false);
+    setSlideTotal(null);
+    setSlideCurrent(1);
+    setPptxTextMode(false);
+    setPptxText("");
     if (!isOpen || !isText) return;
     void readTextPreview(path)
       .then(setText)
@@ -475,8 +482,8 @@ export function PreviewOverlay() {
         copySlideText();
         return;
       }
-      // ネイティブプレビュー (パワポ等): ↑↓/PgUp/PgDn でスライド移動
-      if (isNative && ["ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(e.key)) {
+      // ネイティブプレビュー (パワポ等): ↑↓/PgUp/PgDn でスライド移動 (テキスト表示中は除く)
+      if (isNative && !pptxTextMode && ["ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(e.key)) {
         e.preventDefault();
         e.stopPropagation();
         const delta = e.key === "ArrowDown" || e.key === "PageDown" ? 1 : -1;
@@ -527,13 +534,24 @@ export function PreviewOverlay() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [isOpen, closeDialog, isNative, ext]);
+  }, [isOpen, closeDialog, isNative, ext, pptxTextMode]);
 
   if (!isOpen) return null;
 
   const src = convertFileSrc(path);
   let body;
-  if (isNative) {
+  if (isNative && pptxTextMode) {
+    // 全スライドのテキスト表示 (選択してコピーできる)
+    body = (
+      <textarea
+        readOnly
+        autoFocus
+        className="pptx-text"
+        value={pptxText}
+        spellCheck={false}
+      />
+    );
+  } else if (isNative) {
     body = nativeError ? (
       <div className="preview-unsupported">{ja.preview.unsupported}</div>
     ) : (
@@ -650,13 +668,29 @@ export function PreviewOverlay() {
               {ja.preview.slideOf(slideCurrent, slideTotal)}
             </span>
           )}
-          {isNative && slideTotal != null && (
+          {isNative && slideTotal != null && !pptxTextMode && (
             <button
               className="icon-button"
               title={ja.preview.copySlideText}
               onClick={copySlideText}
             >
               <Copy size={14} />
+            </button>
+          )}
+          {isNative && slideTotal != null && (
+            <button
+              className="icon-button"
+              title={pptxTextMode ? ja.preview.pptxShowSlides : ja.preview.pptxShowText}
+              onClick={() => {
+                if (!pptxTextMode) {
+                  void pptxAllText(path)
+                    .then(setPptxText)
+                    .catch(() => setPptxText(ja.preview.unsupported));
+                }
+                setPptxTextMode((v) => !v);
+              }}
+            >
+              {pptxTextMode ? <Presentation size={14} /> : <FileText size={14} />}
             </button>
           )}
           <button

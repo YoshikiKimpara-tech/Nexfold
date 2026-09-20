@@ -255,6 +255,21 @@ fn run_op(
     if canceled { Ok(Vec::new()) } else { result }
 }
 
+/// テキストファイルの読み書き (お気に入りのインポート/エクスポート等)
+#[tauri::command]
+pub async fn read_text_file(path: String) -> Result<String, AppError> {
+    tauri::async_runtime::spawn_blocking(move || Ok(std::fs::read_to_string(&path)?))
+        .await
+        .map_err(|e| AppError::msg(e.to_string()))?
+}
+
+#[tauri::command]
+pub async fn write_text_file(path: String, content: String) -> Result<(), AppError> {
+    tauri::async_runtime::spawn_blocking(move || Ok(std::fs::write(&path, content)?))
+        .await
+        .map_err(|e| AppError::msg(e.to_string()))?
+}
+
 #[tauri::command]
 pub async fn copy_items(
     app: AppHandle,

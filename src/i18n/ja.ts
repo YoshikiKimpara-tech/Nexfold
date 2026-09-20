@@ -22,6 +22,8 @@ export const ja = {
     drives: "ドライブ",
     moveToGroup: (g: string) => `「${g}」へ移動`,
     createGroup: "新しいグループを作成...",
+    exportFavorites: "お気に入りをエクスポート...",
+    importFavorites: "お気に入りをインポート...",
     newGroupTitle: "新しいグループ",
     newGroupPlaceholder: "グループ名",
     newSubGroup: "サブグループを作成...",
@@ -203,6 +205,8 @@ export const ja = {
     slideOf: (current: number, total: number) => `スライド ${current} / ${total} (↑↓で移動)`,
     copySlideText: "このスライドのテキストをコピー (Ctrl+C)",
     slideTextCopied: (n: number) => `スライド ${n} のテキストをコピーしました`,
+    pptxShowText: "全スライドのテキストを表示 (選択コピー可)",
+    pptxShowSlides: "スライド表示に戻る",
   },
   workspace: {
     title: "ワークスペース",
@@ -218,6 +222,19 @@ export const ja = {
     paneChoiceBody: (name: string) => `ワークスペース「${name}」を開くペインを選んでください。`,
     leftPane: "左ペイン",
     rightPane: "右ペイン",
+  },
+  favPort: {
+    exportTitle: "お気に入りのエクスポート",
+    exportButton: "エクスポート",
+    ungrouped: "グループなし (未分類)",
+    exported: (n: number) => `${n} 件のお気に入りをエクスポートしました`,
+    importTitle: "お気に入りのインポート",
+    importSummary: (f: number, g: number) =>
+      `ファイルには お気に入り ${f} 件 / グループ ${g} 個 が含まれています。取り込み方法を選んでください。「完全上書き」は現在のお気に入りをすべて置き換えます。`,
+    merge: "追加 (マージ)",
+    replace: "完全上書き",
+    imported: (f: number, g: number) => `お気に入り ${f} 件 / グループ ${g} 個を取り込みました`,
+    invalid: "お気に入りのエクスポートファイルではありません",
   },
   palette: {
     placeholder: "パス・お気に入り・履歴を検索...",

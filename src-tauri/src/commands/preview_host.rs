@@ -530,6 +530,53 @@ pub async fn pptx_slide_text(path: String, slide: u32) -> Result<String, AppErro
     .map_err(|e| AppError::msg(e.to_string()))?
 }
 
+/// 全スライドのテキストを抽出する (選択コピー用のテキスト表示モード)
+#[tauri::command]
+pub async fn pptx_all_text(path: String) -> Result<String, AppError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use std::io::Read;
+        let file = std::fs::File::open(&path)?;
+        let mut ar = zip::ZipArchive::new(std::io::BufReader::new(file))
+            .map_err(|e| AppError::msg(e.to_string()))?;
+        let re = regex::Regex::new(r"^ppt/slides/slide(\d+)\.xml$").unwrap();
+        let run_re = regex::Regex::new(r"(?s)<a:t>(.*?)</a:t>").unwrap();
+        let mut slides: Vec<(u32, String)> = Vec::new();
+        let names: Vec<String> = ar.file_names().map(str::to_string).collect();
+        for name in names {
+            let Some(cap) = re.captures(&name) else { continue };
+            let num: u32 = cap[1].parse().unwrap_or(0);
+            let mut xml = String::new();
+            if ar.by_name(&name).map(|mut f| f.read_to_string(&mut xml)).is_err() {
+                continue;
+            }
+            let unescape = |s: &str| {
+                s.replace("&lt;", "<")
+                    .replace("&gt;", ">")
+                    .replace("&quot;", "\"")
+                    .replace("&apos;", "'")
+                    .replace("&amp;", "&")
+            };
+            let mut lines: Vec<String> = Vec::new();
+            for para in xml.split("</a:p>") {
+                let text: String = run_re.captures_iter(para).map(|c| unescape(&c[1])).collect();
+                if !text.trim().is_empty() {
+                    lines.push(text);
+                }
+            }
+            slides.push((num, lines.join("\n")));
+        }
+        slides.sort_by_key(|(n, _)| *n);
+        let out = slides
+            .into_iter()
+            .map(|(n, t)| format!("――― スライド {n} ―――\n{t}"))
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        Ok(out)
+    })
+    .await
+    .map_err(|e| AppError::msg(e.to_string()))?
+}
+
 /// pptx (zip) 内のスライド数を数える。旧形式ppt等、数えられない場合は 0
 #[tauri::command]
 pub async fn pptx_slide_count(path: String) -> Result<u32, AppError> {

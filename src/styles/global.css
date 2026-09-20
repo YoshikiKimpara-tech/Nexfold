@@ -1473,6 +1473,24 @@ input:focus {
   height: 78vh;
 }
 
+/* パワポの全スライドテキスト表示 (選択コピー用) */
+.pptx-text {
+  width: 80vw;
+  max-width: 1000px;
+  height: 78vh;
+  padding: 16px 22px;
+  line-height: 1.8;
+  resize: none;
+  border: none;
+  background: var(--color-bg);
+}
+
+.preview-frame.maximized .pptx-text {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+}
+
 /* pdf.js ビューア */
 .preview-pdf-view {
   width: 80vw;
@@ -1514,6 +1532,8 @@ input:focus {
   color: transparent;
   cursor: text;
   user-select: text;
+  /* endOfContent (z=0) より手前に置き、選択の起点が必ずテキストに当たるようにする */
+  z-index: 1;
 }
 
 /* 選択のドラッグが下方向へ暴れないようにする番人 (pdf.js公式のendOfContent) */

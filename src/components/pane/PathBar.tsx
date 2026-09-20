@@ -1,7 +1,8 @@
 import { ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, Copy, Pin } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
-import { setClipboardText } from "../../ipc/commands";
+import { pathKind, setClipboardText } from "../../ipc/commands";
+import { openFileDefault } from "../../actions/fileActions";
 import { useFavoritesStore } from "../../stores/favoritesStore";
 import { useTabsStore, type PaneId } from "../../stores/tabsStore";
 
@@ -120,7 +121,12 @@ export function PathBar({ paneId }: Props) {
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && input.trim()) {
-              navigate(paneId, input.trim());
+              const target = input.trim();
+              // ファイルのフルパスなら既定アプリで開く。それ以外は従来どおり移動
+              void pathKind(target).then((kind) => {
+                if (kind === "file") void openFileDefault(target);
+                else navigate(paneId, target);
+              });
               setEditing(false);
             }
             if (e.key === "Escape") {

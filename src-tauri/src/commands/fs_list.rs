@@ -51,6 +51,23 @@ pub(crate) fn to_entry(path: &Path, meta: &std::fs::Metadata) -> FileEntry {
     }
 }
 
+/// パスの種類を返す ("dir" / "file" / "none")。パスバーでファイルパス直打ちを開くために使う
+#[tauri::command]
+pub async fn path_kind(path: String) -> Result<String, AppError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = std::path::Path::new(&path);
+        Ok(if p.is_dir() {
+            "dir".to_string()
+        } else if p.is_file() {
+            "file".to_string()
+        } else {
+            "none".to_string()
+        })
+    })
+    .await
+    .map_err(|e| AppError::msg(e.to_string()))?
+}
+
 #[tauri::command]
 pub async fn list_dir(path: String, show_hidden: bool) -> Result<Vec<FileEntry>, AppError> {
     tauri::async_runtime::spawn_blocking(move || {

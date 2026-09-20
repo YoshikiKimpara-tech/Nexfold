@@ -26,6 +26,8 @@ export type DialogState =
   | { kind: "preview"; path: string; name: string; ext: string; size: number }
   | { kind: "palette" }
   | { kind: "newItem" }
+  | { kind: "favExport" }
+  | { kind: "favImport"; json: string }
   | { kind: "workspaces" }
   | { kind: "paneChoice"; workspaceName: string }
   | null;

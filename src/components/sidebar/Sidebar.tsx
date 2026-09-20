@@ -416,6 +416,27 @@ export function Sidebar() {
                   onSubmit: (name) => useFavoritesStore.getState().addGroup(name),
                 }),
             },
+            { separator: true, label: "" },
+            {
+              label: ja.sidebar.exportFavorites,
+              onClick: () => useUiStore.getState().openDialog({ kind: "favExport" }),
+            },
+            {
+              label: ja.sidebar.importFavorites,
+              onClick: () => {
+                void (async () => {
+                  const { open } = await import("@tauri-apps/plugin-dialog");
+                  const picked = await open({
+                    multiple: false,
+                    filters: [{ name: "JSON", extensions: ["json"] }],
+                  });
+                  if (typeof picked !== "string") return;
+                  const { readTextFile } = await import("../../ipc/commands");
+                  const json = await readTextFile(picked);
+                  useUiStore.getState().openDialog({ kind: "favImport", json });
+                })();
+              },
+            },
           ]);
         }}
       >

@@ -46,6 +46,7 @@ pub fn run() {
         .manage(default_app::StartupDirs(std::sync::Mutex::new(startup_dirs)))
         .invoke_handler(tauri::generate_handler![
             fs_list::list_dir,
+            fs_list::path_kind,
             drives::list_drives,
             folder_size::start_folder_size_scan,
             folder_size::cancel_folder_size_scan,
@@ -56,6 +57,8 @@ pub fn run() {
             fs_ops::create_folder,
             fs_ops::rename_item,
             fs_ops::exists_conflicts,
+            fs_ops::read_text_file,
+            fs_ops::write_text_file,
             rename_batch::apply_batch_rename,
             icons::get_file_icon,
             themes::read_user_themes,
@@ -91,6 +94,7 @@ pub fn run() {
             preview_host::preview_host_slide_delta,
             preview_host::pptx_slide_count,
             preview_host::pptx_slide_text,
+            preview_host::pptx_all_text,
             preview_host::preview_keys_start,
             preview_host::preview_keys_stop,
             preview_host::preview_keys_debug,

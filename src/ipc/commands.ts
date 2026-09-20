@@ -6,6 +6,9 @@ export const listDir = (path: string, showHidden: boolean) =>
 
 export const listDrives = () => invoke<DriveInfo[]>("list_drives");
 
+/** パスの種類 ("dir" / "file" / "none") */
+export const pathKind = (path: string) => invoke<string>("path_kind", { path });
+
 export const startFolderSizeScan = (scanId: string, paths: string[]) =>
   invoke<void>("start_folder_size_scan", { scanId, paths });
 
@@ -149,12 +152,20 @@ export const pptxSlideCount = (path: string) => invoke<number>("pptx_slide_count
 export const pptxSlideText = (path: string, slide: number) =>
   invoke<string>("pptx_slide_text", { path, slide });
 
+/** 全スライドのテキストを抽出 (テキスト表示モード用) */
+export const pptxAllText = (path: string) => invoke<string>("pptx_all_text", { path });
+
 /** プレビュー用キーフック開始 (Space/Escを常時、captureNav=trueで↑↓等も拾い "preview:key" を発火)。
  *  戻り値は世代番号 (stopに渡す) */
 export const previewKeysStart = (captureNav: boolean) =>
   invoke<number>("preview_keys_start", { captureNav });
 
 export const previewKeysStop = (gen: number) => invoke<void>("preview_keys_stop", { gen });
+
+/** テキストファイルの読み書き (お気に入りのインポート/エクスポート等) */
+export const readTextFile = (path: string) => invoke<string>("read_text_file", { path });
+export const writeTextFile = (path: string, content: string) =>
+  invoke<void>("write_text_file", { path, content });
 
 export interface ShellNewType {
   ext: string;

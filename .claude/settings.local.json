@@ -139,7 +139,29 @@
       "Bash(mkdir -p C:/Users/Rocks/AppData/Local/Temp/claude/C--workspace-custom-explorer/08d7d21b-ae8f-495b-935a-bfbff255d3f3/scratchpad/ow-src C:/Users/Rocks/AppData/Local/Temp/claude/C--workspace-custom-explorer/08d7d21b-ae8f-495b-935a-bfbff255d3f3/scratchpad/ow-dest)",
       "Bash(echo \"new version\")",
       "Bash(echo \"old version\")",
-      "Bash(echo \"fresh\")"
+      "Bash(echo \"fresh\")",
+      "PowerShell(\\(Get-Item C:\\\\workspace\\\\custom-explorer\\\\src-tauri\\\\src\\\\lib.rs\\).LastWriteTime = Get-Date; \"touched for rebuild\")",
+      "PowerShell(Out-Null *)",
+      "PowerShell(cd C:\\\\workspace\\\\custom-explorer\\\\src-tauri; $out = cargo check 2>&1; $errs = $out | Select-String -Pattern \"error\\(\\\\[|:\\)\"; if \\($errs\\) { $errs | Select-Object -First 8 } else { \"cargo check OK\"; \\(Get-Item src\\\\lib.rs\\).LastWriteTime = Get-Date; \"touched\" })",
+      "PowerShell(Get-Date *)",
+      "PowerShell(cd C:\\\\workspace\\\\custom-explorer\\\\src-tauri; $out = cargo check 2>&1; $errs = $out | Select-String -Pattern \"error\\(\\\\[|:\\)\" -Context 0,3; if \\($errs\\) { $errs | Select-Object -First 6 } else { \"cargo check OK\"; \\(Get-Item src\\\\lib.rs\\).LastWriteTime = Get-Date; \"touched\" })",
+      "PowerShell(cd C:\\\\workspace\\\\custom-explorer\\\\src-tauri; $out = cargo check 2>&1; $errs = $out | Select-String -Pattern \"error\\(\\\\[|:\\)\"; if \\($errs\\) { $errs | Select-Object -First 6 } else { \"cargo check OK\"; \\(Get-Item src\\\\lib.rs\\).LastWriteTime = Get-Date; \"touched\" })",
+      "Bash(powershell -NoProfile -Command \"Get-Process tauri-app -ErrorAction SilentlyContinue | Select-Object Id,StartTime | Format-Table -AutoSize\")",
+      "Bash(powershell -NoProfile -Command \"\\(Get-Process tauri-app -ErrorAction SilentlyContinue\\).Count\")",
+      "Bash(powershell -NoProfile -Command ' *)",
+      "Bash(cargo doc *)",
+      "Bash(xargs grep -ln \"CreatePropertyCondition\")",
+      "PowerShell(Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes; $static = [IntPtr]0x1B0708; $el = [System.Windows.Automation.AutomationElement]::FromHandle\\($static\\); $cond = New-Object System.Windows.Automation.PropertyCondition\\([System.Windows.Automation.AutomationElement]::IsScrollPatternAvailableProperty, $true\\); $found = $el.FindFirst\\([System.Windows.Automation.TreeScope]::Subtree, $cond\\); if \\($found\\) { $sp = $found.GetCurrentPattern\\([System.Windows.Automation.ScrollPattern]::Pattern\\); \"FOUND: cls=$\\($found.Current.ClassName\\) vpct=$\\($sp.Current.VerticalScrollPercent\\) vsize=$\\($sp.Current.VerticalViewSize\\)\" } else { \"no scrollpattern\"; $all = $el.FindAll\\([System.Windows.Automation.TreeScope]::Subtree, [System.Windows.Automation.Condition]::TrueCondition\\); \"count=$\\($all.Count\\)\"; $all | ForEach-Object { \"  \" + $_.Current.ClassName + \" | \" + $_.Current.ControlType.ProgrammaticName + \" | \" + $_.Current.Name } | Select-Object -First 20 })",
+      "PowerShell(cd C:\\\\workspace\\\\custom-explorer\\\\src-tauri; $out = cargo check 2>&1; $errs = $out | Select-String -Pattern \"error\\(\\\\[|:\\)\" -Context 0,4; if \\($errs\\) { $errs | Select-Object -First 8 } else { \"cargo check OK\"; \\(Get-Item src\\\\lib.rs\\).LastWriteTime = Get-Date; \"touched\" })",
+      "Bash(sed -i 's/    captureNav: bool,/    capture_nav: bool,/; s/HOOK_CAPTURE_NAV.store\\(captureNav, Ordering::Relaxed\\);/HOOK_CAPTURE_NAV.store\\(capture_nav, Ordering::Relaxed\\);/' src-tauri/src/commands/preview_host.rs)",
+      "Bash(sed -i 's/use tauri::Emitter;/use tauri::{Emitter, Manager};/' src-tauri/src/commands/preview_host.rs)",
+      "Bash(powershell -NoProfile -Command 'Add-Type @'\\\\'' *)",
+      "Bash(grep -n \"stop_on_this_thread\\(\\)\\\\|start_on_this_thread\\(\\\\|-> Result<\\(\\), AppError> {\" src-tauri/src/commands/preview_host.rs)",
+      "Bash(echo \"tsc=$?\")",
+      "Bash(git checkout *)",
+      "PowerShell(Get-Item \"Registry::HKEY_CLASSES_ROOT\\\\.txt\" | Select-Object -ExpandProperty Property; Get-ChildItem \"Registry::HKEY_CLASSES_ROOT\\\\.txt\" | Select-Object PSChildName; Get-Item \"Registry::HKEY_CLASSES_ROOT\\\\.txt\\\\ShellNew\" -ErrorAction SilentlyContinue | ForEach-Object { $_.Property; \"default: \" + \\(Get-ItemProperty $_.PSPath\\).'\\(default\\)' }; \"---\"; \\(Get-ItemProperty \"Registry::HKEY_CLASSES_ROOT\\\\.txt\"\\).\"\\(default\\)\")",
+      "PowerShell(Copy-Item *)",
+      "PowerShell(Get-Clipboard *)"
     ]
   }
 }

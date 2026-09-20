@@ -39,6 +39,17 @@ interface FavoritesState {
   /** グループの並び順を入れ替える (target=null で先頭へ) */
   reorderGroup: (name: string, target: string | null, after?: boolean) => void;
   toggleCollapsed: (group: string) => void;
+  /** 選択したグループ (null=グループなし) をJSON文字列にエクスポートする */
+  exportJson: (includeUngrouped: boolean, topGroups: string[]) => string;
+  /** JSONを取り込む。mode=replace は全置き換え。追加/取込件数を返す */
+  importJson: (json: string, mode: "merge" | "replace") => { favorites: number; groups: number };
+}
+
+/** エクスポートファイルの形式 */
+interface FavExport {
+  version: number;
+  groups: FavGroup[];
+  favorites: Favorite[];
 }
 
 function persist(s: { favorites: Favorite[]; groups: FavGroup[]; collapsed: string[] }) {
@@ -170,6 +181,66 @@ export const useFavoritesStore = create<FavoritesState>((set, get) => {
         ? get().collapsed.filter((g) => g !== group)
         : [...get().collapsed, group];
       commit({ collapsed });
+    },
+
+    exportJson: (includeUngrouped, topGroups) => {
+      const s = get();
+      const tops = new Set(topGroups);
+      // 選択した最上位グループとそのサブグループを含める
+      const groups = s.groups.filter(
+        (g) => tops.has(g.name) || (g.parent != null && tops.has(g.parent)),
+      );
+      const names = new Set(groups.map((g) => g.name));
+      const favorites = s.favorites.filter((f) =>
+        f.group ? names.has(f.group) : includeUngrouped,
+      );
+      const data: FavExport = { version: 1, groups, favorites };
+      return JSON.stringify(data, null, 2);
+    },
+
+    importJson: (json, mode) => {
+      const data = JSON.parse(json) as Partial<FavExport>;
+      if (!Array.isArray(data.favorites) || !Array.isArray(data.groups)) {
+        throw new Error("お気に入りのエクスポートファイルではありません");
+      }
+      const inFavs = data.favorites.filter(
+        (f): f is Favorite => typeof f?.path === "string" && typeof f?.name === "string",
+      );
+      const inGroups = data.groups.filter(
+        (g): g is FavGroup => typeof g?.name === "string",
+      );
+      let groups: FavGroup[];
+      let favorites: Favorite[];
+      if (mode === "replace") {
+        groups = inGroups;
+        favorites = inFavs;
+      } else {
+        const haveGroup = new Set(get().groups.map((g) => g.name));
+        groups = [...get().groups, ...inGroups.filter((g) => !haveGroup.has(g.name))];
+        const havePath = new Set(get().favorites.map((f) => f.path.toLowerCase()));
+        favorites = [
+          ...get().favorites,
+          ...inFavs.filter((f) => !havePath.has(f.path.toLowerCase())),
+        ];
+      }
+      // 整合性: 親が存在しないサブグループは最上位へ、存在しないグループ所属は解除
+      const names = new Set(groups.map((g) => g.name));
+      groups = groups.map((g) =>
+        g.parent != null && !names.has(g.parent) ? { name: g.name } : g,
+      );
+      favorites = favorites.map((f) =>
+        f.group != null && !names.has(f.group) ? { ...f, group: undefined } : f,
+      );
+      const addedFavs =
+        mode === "replace" ? favorites.length : favorites.length - get().favorites.length;
+      const addedGroups =
+        mode === "replace" ? groups.length : groups.length - get().groups.length;
+      commit({
+        favorites,
+        groups,
+        collapsed: get().collapsed.filter((c) => names.has(c)),
+      });
+      return { favorites: addedFavs, groups: addedGroups };
     },
   };
 });
