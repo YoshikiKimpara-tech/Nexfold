@@ -204,7 +204,29 @@ function PdfView({ src }: { src: string }) {
     });
     // 選択中フラグ (endOfContentの当たり判定を広げ、ドラッグ選択を安定させる)
     const el = containerRef.current;
-    const onDown = () => el?.classList.add("pdf-selecting");
+    const onDown = (e: MouseEvent) => {
+      if (e.button === 0) el?.classList.add("pdf-selecting");
+      // ホイールクリックのドラッグでパン (拡大時の移動用)
+      if (e.button === 1 && el) {
+        e.preventDefault(); // 既定のオートスクロールを止める
+        const sx = e.clientX;
+        const sy = e.clientY;
+        const sl = el.scrollLeft;
+        const st = el.scrollTop;
+        el.classList.add("pdf-panning");
+        const move = (me: MouseEvent) => {
+          el.scrollLeft = sl - (me.clientX - sx);
+          el.scrollTop = st - (me.clientY - sy);
+        };
+        const up = () => {
+          el.classList.remove("pdf-panning");
+          window.removeEventListener("mousemove", move);
+          window.removeEventListener("mouseup", up);
+        };
+        window.addEventListener("mousemove", move);
+        window.addEventListener("mouseup", up);
+      }
+    };
     const onUp = () => el?.classList.remove("pdf-selecting");
     el?.addEventListener("mousedown", onDown);
     window.addEventListener("mouseup", onUp);
@@ -257,7 +279,8 @@ export function PreviewOverlay() {
   const isOpen = dialog?.kind === "preview";
   const [text, setText] = useState<TextPreview | null>(null);
   const [mdRaw, setMdRaw] = useState(false); // md: 整形表示(false) / ソース表示(true)
-  const [maximized, setMaximized] = useState(false);
+  // どうせ背後は見ないので既定でウィンドウいっぱいに表示 (ボタンでコンパクトへ切替可)
+  const [maximized, setMaximized] = useState(true);
   const [nativeError, setNativeError] = useState(false);
   const nativeRef = useRef<HTMLDivElement>(null);
   const htmlRef = useRef<HTMLIFrameElement>(null);
@@ -354,6 +377,9 @@ export function PreviewOverlay() {
       const vk = e.payload;
       if (vk === 0x20 || vk === 0x1b) {
         closeDialog();
+      } else if (isNative && vk === 0x09) {
+        // Tab: テキスト並列表示の切替 (スライドクリック後でも効くようフック経由でも拾う)
+        setPptxTextMode((v) => !v);
       } else if (isNative && (vk === 0x26 || vk === 0x21)) {
         void previewHostSlideDelta(-1).catch(() => {});
       } else if (isNative && (vk === 0x28 || vk === 0x22)) {
@@ -536,7 +562,7 @@ export function PreviewOverlay() {
     setFind("");
     setMatchIdx(0);
     setMdRaw(false);
-    setMaximized(false);
+    setMaximized(true);
     setSlideTotal(null);
     setSlideCurrent(1);
     setPptxTextMode(false);
@@ -569,6 +595,13 @@ export function PreviewOverlay() {
         } else {
           closeDialog();
         }
+        return;
+      }
+      // パワポ: Tab でテキスト並列表示を切替
+      if (isNative && e.key === "Tab") {
+        e.preventDefault();
+        e.stopPropagation();
+        setPptxTextMode((v) => !v);
         return;
       }
       // パワポ: Ctrl+C で現在スライドのテキストをコピー

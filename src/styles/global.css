@@ -1549,6 +1549,12 @@ input:focus {
   background: var(--color-bg);
 }
 
+/* ホイールクリックのドラッグでパン中 */
+.preview-pdf-view.pdf-panning {
+  cursor: grabbing;
+  user-select: none;
+}
+
 /* ズーム時に横幅がはみ出ても中央基準を保つ内側ラッパー */
 .preview-pdf-view .pdf-inner {
   width: max-content;

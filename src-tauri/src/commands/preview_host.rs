@@ -354,7 +354,7 @@ unsafe extern "system" fn kb_hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM
         let vk = kb.vkCode;
         DBG_LAST_VK.store(vk, Ordering::Relaxed);
         let is_close = vk == 0x20 || vk == 0x1B; // Space / Esc
-        let is_nav = matches!(vk, 0x21 | 0x22 | 0x26 | 0x28); // PgUp/PgDn/↑/↓
+        let is_nav = matches!(vk, 0x21 | 0x22 | 0x26 | 0x28 | 0x09); // PgUp/PgDn/↑/↓/Tab(テキスト表示切替)
         if (is_close || is_nav) && HOOK_ACTIVE.load(Ordering::Relaxed) {
             // 前面ウィンドウが自プロセスのものかで判定 (hwnd比較より頑健)
             let fg = GetForegroundWindow();
