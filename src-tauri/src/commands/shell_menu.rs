@@ -2,7 +2,7 @@ use crate::error::AppError;
 use serde::Deserialize;
 use std::cell::Cell;
 use std::sync::mpsc;
-use windows::core::{Interface, PCWSTR};
+use windows::core::{Interface, PCWSTR, PSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -10,7 +10,7 @@ use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
     ILFindLastID, ILFree, IContextMenu, IContextMenu2, IContextMenu3, IShellFolder,
     SHBindToParent, SHParseDisplayName, CMF_EXPLORE, CMIC_MASK_PTINVOKE, CMINVOKECOMMANDINFO,
-    CMINVOKECOMMANDINFOEX,
+    CMINVOKECOMMANDINFOEX, GCS_VERBW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DeleteMenu, DestroyMenu,
@@ -167,11 +167,13 @@ unsafe fn remove_hidden_items(hmenu: HMENU, hidden: &[String]) {
 }
 
 /// IContextMenu からメニューを組み立てて表示・実行する共通処理
+/// copy_paths: 「パスのコピー」を自前処理するための対象パス (クォートなしで入れる)
 unsafe fn track_menu(
     hwnd: HWND,
     cm: &IContextMenu,
     extra: &[ExtraMenuItem],
     hidden: &[String],
+    copy_paths: &[String],
 ) -> Result<Option<String>, AppError> {
     let hmenu = CreatePopupMenu().map_err(|e| AppError::msg(e.to_string()))?;
 
@@ -237,6 +239,31 @@ unsafe fn track_menu(
             return Ok(extra.get(idx).map(|x| x.id.clone()));
         }
 
+        // 「パスのコピー」(copyaspath) はシェルに任せるとダブルクォートが付くため、
+        // クォートなしのパスを自前でクリップボードへ入れる
+        if !copy_paths.is_empty() {
+            let mut buf = [0u16; 128];
+            if cm
+                .GetCommandString(
+                    (cmd - SHELL_ID_FIRST) as usize,
+                    GCS_VERBW,
+                    None,
+                    PSTR(buf.as_mut_ptr() as *mut u8),
+                    buf.len() as u32,
+                )
+                .is_ok()
+            {
+                let len = buf.iter().position(|&c| c == 0).unwrap_or(0);
+                let verb = String::from_utf16_lossy(&buf[..len]).to_ascii_lowercase();
+                if verb == "copyaspath" {
+                    let _ = crate::commands::clipboard::set_clipboard_text(
+                        copy_paths.join("\r\n"),
+                    );
+                    return Ok(None);
+                }
+            }
+        }
+
         let verb = (cmd - SHELL_ID_FIRST) as usize as *const i8;
         let info = CMINVOKECOMMANDINFOEX {
             cbSize: std::mem::size_of::<CMINVOKECOMMANDINFOEX>() as u32,
@@ -283,7 +310,7 @@ unsafe fn show_item_menu(
         let cm: IContextMenu = psf
             .GetUIObjectOf(hwnd, &children, None)
             .map_err(|e| AppError::msg(format!("GetUIObjectOf: {e}")))?;
-        track_menu(hwnd, &cm, extra, hidden)
+        track_menu(hwnd, &cm, extra, hidden, paths)
     })();
 
     for p in pidls {
@@ -316,7 +343,7 @@ unsafe fn show_background_menu(
         let cm: IContextMenu = folder
             .CreateViewObject(hwnd)
             .map_err(|e| AppError::msg(format!("CreateViewObject: {e}")))?;
-        track_menu(hwnd, &cm, extra, hidden)
+        track_menu(hwnd, &cm, extra, hidden, &[])
     })();
 
     ILFree(Some(pidl));

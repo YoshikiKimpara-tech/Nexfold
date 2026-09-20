@@ -1,6 +1,7 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { desktopDir, downloadDir, pictureDir } from "@tauri-apps/api/path";
 import { openFileDefault } from "../../actions/fileActions";
+import { openFavExport, pickFavImport } from "../../actions/favPortActions";
 import clsx from "clsx";
 import {
   ChevronDown,
@@ -419,23 +420,11 @@ export function Sidebar() {
             { separator: true, label: "" },
             {
               label: ja.sidebar.exportFavorites,
-              onClick: () => useUiStore.getState().openDialog({ kind: "favExport" }),
+              onClick: openFavExport,
             },
             {
               label: ja.sidebar.importFavorites,
-              onClick: () => {
-                void (async () => {
-                  const { open } = await import("@tauri-apps/plugin-dialog");
-                  const picked = await open({
-                    multiple: false,
-                    filters: [{ name: "JSON", extensions: ["json"] }],
-                  });
-                  if (typeof picked !== "string") return;
-                  const { readTextFile } = await import("../../ipc/commands");
-                  const json = await readTextFile(picked);
-                  useUiStore.getState().openDialog({ kind: "favImport", json });
-                })();
-              },
+              onClick: () => void pickFavImport(),
             },
           ]);
         }}

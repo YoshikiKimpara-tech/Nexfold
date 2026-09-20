@@ -122,10 +122,17 @@ export function PathBar({ paneId }: Props) {
           onKeyDown={(e) => {
             if (e.key === "Enter" && input.trim()) {
               const target = input.trim();
+              const tabId = tab.id;
+              const wasBlank = !tab.path;
               // ファイルのフルパスなら既定アプリで開く。それ以外は従来どおり移動
               void pathKind(target).then((kind) => {
-                if (kind === "file") void openFileDefault(target);
-                else navigate(paneId, target);
+                if (kind === "file") {
+                  void openFileDefault(target);
+                  // クイックオープン等の空タブから開いた場合はタブを残さない
+                  if (wasBlank) useTabsStore.getState().closeTab(paneId, tabId);
+                } else {
+                  navigate(paneId, target);
+                }
               });
               setEditing(false);
             }

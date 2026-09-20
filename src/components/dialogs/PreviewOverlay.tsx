@@ -7,7 +7,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
 import {
   openPathShell,
-  pptxAllText,
   pptxSlideCount,
   pptxSlideText,
   previewKeysStart,
@@ -39,7 +38,35 @@ const TEXT_EXTS = new Set([
 /** pdf.js による自前PDFビューア。DOMなのでキー操作・スクロールが素直に効く */
 function PdfView({ src }: { src: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState(false);
+  const [zoom, setZoom] = useState(1); // 実レンダリング済みの倍率
+  const zoomRef = useRef(1); // ホイール操作中の目標倍率
+  const renderedZoomRef = useRef(1);
+
+  // Ctrl+ホイールで拡大縮小。即時はCSS zoomで反映し、操作が止まったら実解像度で再描画
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const next = Math.min(
+        4,
+        Math.max(0.4, zoomRef.current * (e.deltaY < 0 ? 1.1 : 1 / 1.1)),
+      );
+      zoomRef.current = next;
+      innerRef.current?.style.setProperty("zoom", String(next / renderedZoomRef.current));
+      clearTimeout(timer);
+      timer = setTimeout(() => setZoom(zoomRef.current), 250);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      clearTimeout(timer);
+      el.removeEventListener("wheel", onWheel);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -52,10 +79,15 @@ function PdfView({ src }: { src: string }) {
       const task = pdfjs.getDocument({ url: src });
       doc = task;
       const loaded = await task.promise;
-      const container = containerRef.current;
-      if (cancelled || !container) return;
+      const outer = containerRef.current;
+      const container = innerRef.current;
+      if (cancelled || !outer || !container) return;
+      // ズーム再描画時はスクロール位置(割合)を維持する
+      const scrollRatio = outer.scrollTop / Math.max(1, outer.scrollHeight);
       container.innerHTML = "";
-      const pageWidth = Math.min(container.clientWidth - 28, 1200);
+      container.style.setProperty("zoom", "1");
+      renderedZoomRef.current = zoom;
+      const pageWidth = Math.min(outer.clientWidth - 28, 1200) * zoom;
       // ページのプレースホルダを並べ、見えたものだけレンダリングする
       const first = await loaded.getPage(1);
       const vp1 = first.getViewport({ scale: 1 });
@@ -65,8 +97,10 @@ function PdfView({ src }: { src: string }) {
         holder.className = "pdf-page";
         holder.dataset.page = String(i);
         holder.style.minHeight = `${estHeight}px`;
+        holder.style.width = `${pageWidth}px`;
         container.appendChild(holder);
       }
+      outer.scrollTop = scrollRatio * outer.scrollHeight;
       io = new IntersectionObserver(
         (entries) => {
           for (const en of entries) {
@@ -113,7 +147,7 @@ function PdfView({ src }: { src: string }) {
             })();
           }
         },
-        { root: container, rootMargin: "800px" },
+        { root: outer, rootMargin: "800px" },
       );
       for (const el of container.children) io.observe(el);
     })().catch(() => {
@@ -132,10 +166,14 @@ function PdfView({ src }: { src: string }) {
       el?.removeEventListener("mousedown", onDown);
       window.removeEventListener("mouseup", onUp);
     };
-  }, [src]);
+  }, [src, zoom]);
 
   if (error) return <div className="preview-unsupported">{ja.preview.unsupported}</div>;
-  return <div className="preview-pdf-view" ref={containerRef} />;
+  return (
+    <div className="preview-pdf-view" ref={containerRef}>
+      <div className="pdf-inner" ref={innerRef} />
+    </div>
+  );
 }
 
 /** テーマの背景色が暗いか (mermaidの配色切替用) */
@@ -266,9 +304,9 @@ export function PreviewOverlay() {
       const vk = e.payload;
       if (vk === 0x20 || vk === 0x1b) {
         closeDialog();
-      } else if (isNative && !pptxTextMode && (vk === 0x26 || vk === 0x21)) {
+      } else if (isNative && (vk === 0x26 || vk === 0x21)) {
         void previewHostSlideDelta(-1).catch(() => {});
-      } else if (isNative && !pptxTextMode && (vk === 0x28 || vk === 0x22)) {
+      } else if (isNative && (vk === 0x28 || vk === 0x22)) {
         void previewHostSlideDelta(1).catch(() => {});
       }
     }).then((f) => {
@@ -350,8 +388,9 @@ export function PreviewOverlay() {
   }, [isOpen, isText, showMarkdown, showHtml, text != null]);
 
   // ネイティブプレビュー (PowerPoint等): 表示位置の子ウィンドウにハンドラを埋め込む
+  // (テキスト表示中もホストは生かしたまま画面外に寄せ、スライド位置を保つ)
   useEffect(() => {
-    if (!isOpen || !isNative || pptxTextMode) return;
+    if (!isOpen || !isNative) return;
     setNativeError(false);
     slideCurrentRef.current = 1;
     // スライド総数 (pptx/ppsx はzipなので数えられる。旧形式は0が返り非表示)
@@ -397,11 +436,11 @@ export function PreviewOverlay() {
       // 世代付きstop: StrictModeの二重実行でも新しいセッションを壊さない
       if (hostGen != null) void previewHostStop(hostGen).catch(() => {});
     };
-  }, [isOpen, isNative, path, pptxTextMode]);
+  }, [isOpen, isNative, path]);
 
   // 現在のスライド番号 (ハンドラ内スクロールバーの値 = スライド番号。ホイールにも追従)
   useEffect(() => {
-    if (!isOpen || !isNative || pptxTextMode) return;
+    if (!isOpen || !isNative) return;
     const timer = setInterval(() => {
       previewHostSlide()
         .then(([current, total]) => {
@@ -414,9 +453,17 @@ export function PreviewOverlay() {
         .catch(() => {});
     }, 400);
     return () => clearInterval(timer);
-  }, [isOpen, isNative, pptxTextMode]);
+  }, [isOpen, isNative]);
 
-  // 最大化切替でネイティブ領域を追従させる
+  // テキスト表示: 現在のスライドのテキストを取得 (↑↓での移動にも追従)
+  useEffect(() => {
+    if (!isOpen || !isNative || !pptxTextMode) return;
+    void pptxSlideText(path, slideCurrent)
+      .then(setPptxText)
+      .catch(() => setPptxText(ja.preview.unsupported));
+  }, [isOpen, isNative, pptxTextMode, slideCurrent, path]);
+
+  // 最大化・テキスト表示切替でネイティブ領域を追従させる
   useEffect(() => {
     if (!isOpen || !isNative) return;
     const timer = setTimeout(() => {
@@ -433,7 +480,7 @@ export function PreviewOverlay() {
       ).catch(() => {});
     }, 60);
     return () => clearTimeout(timer);
-  }, [maximized, isOpen, isNative]);
+  }, [maximized, pptxTextMode, isOpen, isNative]);
 
   useEffect(() => {
     setText(null);
@@ -482,8 +529,8 @@ export function PreviewOverlay() {
         copySlideText();
         return;
       }
-      // ネイティブプレビュー (パワポ等): ↑↓/PgUp/PgDn でスライド移動 (テキスト表示中は除く)
-      if (isNative && !pptxTextMode && ["ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(e.key)) {
+      // ネイティブプレビュー (パワポ等): ↑↓/PgUp/PgDn でスライド移動 (テキスト表示も追従)
+      if (isNative && ["ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(e.key)) {
         e.preventDefault();
         e.stopPropagation();
         const delta = e.key === "ArrowDown" || e.key === "PageDown" ? 1 : -1;
@@ -540,23 +587,33 @@ export function PreviewOverlay() {
 
   const src = convertFileSrc(path);
   let body;
-  if (isNative && pptxTextMode) {
-    // 全スライドのテキスト表示 (選択してコピーできる)
-    body = (
-      <textarea
-        readOnly
-        autoFocus
-        className="pptx-text"
-        value={pptxText}
-        spellCheck={false}
-      />
-    );
-  } else if (isNative) {
+  if (isNative) {
+    // テキスト表示: 現在のスライドの文章をカードで表示 (選択してコピーできる)
+    const lines = pptxText.split("\n");
+    const titleIdx = lines.findIndex((l) => l.trim());
+    const ptTitle = titleIdx >= 0 ? lines[titleIdx].trim() : "";
+    const ptBody = titleIdx >= 0 ? lines.slice(titleIdx + 1).join("\n").trim() : "";
     body = nativeError ? (
       <div className="preview-unsupported">{ja.preview.unsupported}</div>
     ) : (
-      // 実体はこの位置に重ねたネイティブ子ウィンドウ (プレビューハンドラ) が描画する
-      <div className="preview-native" ref={nativeRef} />
+      <>
+        {/* 実体はこの位置に重ねたネイティブ子ウィンドウ (プレビューハンドラ) が描画する。
+            テキスト表示中は破棄せず画面外へ寄せてスライド位置を保つ */}
+        <div
+          className={pptxTextMode ? "preview-native offscreen" : "preview-native"}
+          ref={nativeRef}
+        />
+        {pptxTextMode && (
+          <div className="pptx-text-panel">
+            <div className="pptx-text-slideno">
+              {ja.preview.pptxTextSlide(slideCurrent)}
+              {slideTotal != null && <span className="total"> / {slideTotal}</span>}
+            </div>
+            {ptTitle && <h2 className="pptx-text-title">{ptTitle}</h2>}
+            <div className="pptx-text-body">{ptBody}</div>
+          </div>
+        )}
+      </>
     );
   } else if (IMAGE_EXTS.has(ext)) {
     body = <img className="preview-media" src={src} alt={dialog.name} />;
@@ -668,7 +725,7 @@ export function PreviewOverlay() {
               {ja.preview.slideOf(slideCurrent, slideTotal)}
             </span>
           )}
-          {isNative && slideTotal != null && !pptxTextMode && (
+          {isNative && slideTotal != null && (
             <button
               className="icon-button"
               title={ja.preview.copySlideText}
@@ -681,14 +738,7 @@ export function PreviewOverlay() {
             <button
               className="icon-button"
               title={pptxTextMode ? ja.preview.pptxShowSlides : ja.preview.pptxShowText}
-              onClick={() => {
-                if (!pptxTextMode) {
-                  void pptxAllText(path)
-                    .then(setPptxText)
-                    .catch(() => setPptxText(ja.preview.unsupported));
-                }
-                setPptxTextMode((v) => !v);
-              }}
+              onClick={() => setPptxTextMode((v) => !v)}
             >
               {pptxTextMode ? <Presentation size={14} /> : <FileText size={14} />}
             </button>

@@ -13,6 +13,7 @@ export const ja = {
     layoutSingle: "シングルペイン",
     layoutDual: "デュアルペイン",
     toggleSidebar: "サイドバー表示切替",
+    favPort: "お気に入りのエクスポート/インポート",
   },
   sidebar: {
     desktop: "デスクトップ",
@@ -205,8 +206,9 @@ export const ja = {
     slideOf: (current: number, total: number) => `スライド ${current} / ${total} (↑↓で移動)`,
     copySlideText: "このスライドのテキストをコピー (Ctrl+C)",
     slideTextCopied: (n: number) => `スライド ${n} のテキストをコピーしました`,
-    pptxShowText: "全スライドのテキストを表示 (選択コピー可)",
+    pptxShowText: "このスライドのテキストを表示 (選択コピー可)",
     pptxShowSlides: "スライド表示に戻る",
+    pptxTextSlide: (n: number) => `スライド ${n}`,
   },
   workspace: {
     title: "ワークスペース",

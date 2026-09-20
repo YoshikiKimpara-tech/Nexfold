@@ -10,8 +10,10 @@ import {
   Search,
   Settings,
   Square,
+  Star,
   Sun,
 } from "lucide-react";
+import { openFavExport, pickFavImport } from "../../actions/favPortActions";
 import { ja } from "../../i18n/ja";
 import { useDirectoryStore } from "../../stores/directoryStore";
 import { useSettingsStore } from "../../stores/settingsStore";
@@ -83,6 +85,19 @@ export function GlobalToolbar() {
         onClick={() => useUiStore.getState().openDialog({ kind: "workspaces" })}
       >
         <Layers size={16} />
+      </button>
+      <button
+        className="icon-button"
+        title={ja.toolbar.favPort}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          useUiStore.getState().openMenu(r.left, r.bottom + 4, [
+            { label: ja.sidebar.exportFavorites, onClick: openFavExport },
+            { label: ja.sidebar.importFavorites, onClick: () => void pickFavImport() },
+          ]);
+        }}
+      >
+        <Star size={16} />
       </button>
       <span className="spacer" />
       <button
