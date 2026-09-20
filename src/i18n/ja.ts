@@ -206,8 +206,8 @@ export const ja = {
     slideOf: (current: number, total: number) => `スライド ${current} / ${total} (↑↓で移動)`,
     copySlideText: "このスライドのテキストをコピー (Ctrl+C)",
     slideTextCopied: (n: number) => `スライド ${n} のテキストをコピーしました`,
-    pptxShowText: "このスライドのテキストを表示 (選択コピー可)",
-    pptxShowSlides: "スライド表示に戻る",
+    pptxShowText: "テキストを並べて表示 (選択コピー可)",
+    pptxShowSlides: "テキスト表示を閉じる",
     pptxTextSlide: (n: number) => `スライド ${n}`,
   },
   workspace: {

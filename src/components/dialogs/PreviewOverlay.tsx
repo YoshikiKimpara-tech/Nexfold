@@ -40,11 +40,12 @@ function PdfView({ src }: { src: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState(false);
-  const [zoom, setZoom] = useState(1); // 実レンダリング済みの倍率
   const zoomRef = useRef(1); // ホイール操作中の目標倍率
-  const renderedZoomRef = useRef(1);
+  const renderedZoomRef = useRef(1); // 実描画済みの倍率
+  // ズーム確定時の再レイアウト処理 (ロード完了後にセットされる)
+  const relayoutRef = useRef<(() => void) | null>(null);
 
-  // Ctrl+ホイールで拡大縮小。即時はCSS zoomで反映し、操作が止まったら実解像度で再描画
+  // Ctrl+ホイールで拡大縮小。即時はCSS zoomで反映し、操作が止まったら実解像度で描き直す
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -59,7 +60,7 @@ function PdfView({ src }: { src: string }) {
       zoomRef.current = next;
       innerRef.current?.style.setProperty("zoom", String(next / renderedZoomRef.current));
       clearTimeout(timer);
-      timer = setTimeout(() => setZoom(zoomRef.current), 250);
+      timer = setTimeout(() => relayoutRef.current?.(), 250);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => {
@@ -72,6 +73,8 @@ function PdfView({ src }: { src: string }) {
     let cancelled = false;
     let doc: { destroy: () => unknown } | null = null;
     let io: IntersectionObserver | null = null;
+    zoomRef.current = 1;
+    renderedZoomRef.current = 1;
     void (async () => {
       const pdfjs = await import("pdfjs-dist");
       const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
@@ -82,74 +85,120 @@ function PdfView({ src }: { src: string }) {
       const outer = containerRef.current;
       const container = innerRef.current;
       if (cancelled || !outer || !container) return;
-      // ズーム再描画時はスクロール位置(割合)を維持する
-      const scrollRatio = outer.scrollTop / Math.max(1, outer.scrollHeight);
       container.innerHTML = "";
       container.style.setProperty("zoom", "1");
-      renderedZoomRef.current = zoom;
-      const pageWidth = Math.min(outer.clientWidth - 28, 1200) * zoom;
+      const baseWidth = Math.min(outer.clientWidth - 28, 1200); // 倍率1のページ幅
+      const pageWidthOf = (z: number) => baseWidth * z;
+
       // ページのプレースホルダを並べ、見えたものだけレンダリングする
       const first = await loaded.getPage(1);
       const vp1 = first.getViewport({ scale: 1 });
-      const estHeight = (pageWidth / vp1.width) * vp1.height;
+      const defaultAspect = vp1.height / vp1.width;
       for (let i = 1; i <= loaded.numPages; i++) {
         const holder = document.createElement("div");
         holder.className = "pdf-page";
         holder.dataset.page = String(i);
-        holder.style.minHeight = `${estHeight}px`;
-        holder.style.width = `${pageWidth}px`;
+        holder.dataset.aspect = String(defaultAspect);
+        holder.style.minHeight = `${pageWidthOf(1) * defaultAspect}px`;
+        holder.style.width = `${pageWidthOf(1)}px`;
         container.appendChild(holder);
       }
-      outer.scrollTop = scrollRatio * outer.scrollHeight;
+
+      // 1ページを現在の倍率で描画し、完成してから中身を差し替える (点滅させない)
+      const renderPage = async (el: HTMLElement) => {
+        const want = renderedZoomRef.current;
+        if (el.dataset.renderedZoom === String(want) || el.dataset.renderingZoom === String(want))
+          return;
+        el.dataset.renderingZoom = String(want);
+        try {
+          const pageWidth = pageWidthOf(want);
+          const page = await loaded.getPage(Number(el.dataset.page));
+          if (cancelled) return;
+          const base = page.getViewport({ scale: 1 });
+          const cssScale = pageWidth / base.width;
+          const cssVp = page.getViewport({ scale: cssScale });
+          const vp = page.getViewport({ scale: cssScale * window.devicePixelRatio });
+          const canvas = document.createElement("canvas");
+          canvas.width = vp.width;
+          canvas.height = vp.height;
+          canvas.style.width = `${pageWidth}px`;
+          canvas.style.height = `${cssVp.height}px`;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          await page.render({ canvas, canvasContext: ctx, viewport: vp }).promise;
+          // テキストレイヤー: 透明な文字を重ねて選択・コピーできるようにする
+          const textDiv = document.createElement("div");
+          textDiv.className = "pdf-text-layer";
+          textDiv.style.setProperty("--scale-factor", String(cssScale));
+          const textLayer = new pdfjs.TextLayer({
+            textContentSource: page.streamTextContent(),
+            container: textDiv,
+            viewport: cssVp,
+          });
+          await textLayer.render();
+          // 選択ドラッグの暴れ防止 (pdf.js公式のendOfContentパターン)
+          const eoc = document.createElement("div");
+          eoc.className = "pdf-end-of-content";
+          textDiv.appendChild(eoc);
+          // ズームがさらに変わっていたら破棄 (次の描画に任せる)
+          if (cancelled || renderedZoomRef.current !== want) return;
+          el.dataset.aspect = String(base.height / base.width);
+          el.style.minHeight = "";
+          el.style.width = `${pageWidth}px`;
+          el.style.height = `${cssVp.height}px`;
+          el.replaceChildren(canvas, textDiv);
+          el.dataset.renderedZoom = String(want);
+        } finally {
+          delete el.dataset.renderingZoom;
+        }
+      };
+
       io = new IntersectionObserver(
         (entries) => {
           for (const en of entries) {
             if (!en.isIntersecting) continue;
-            const el = en.target as HTMLElement;
-            if (el.dataset.rendered) continue;
-            el.dataset.rendered = "1";
-            io?.unobserve(el);
-            void (async () => {
-              const page = await loaded.getPage(Number(el.dataset.page));
-              if (cancelled) return;
-              const base = page.getViewport({ scale: 1 });
-              const cssScale = pageWidth / base.width;
-              const cssVp = page.getViewport({ scale: cssScale });
-              const vp = page.getViewport({ scale: cssScale * window.devicePixelRatio });
-              const canvas = document.createElement("canvas");
-              canvas.width = vp.width;
-              canvas.height = vp.height;
-              canvas.style.width = `${pageWidth}px`;
-              canvas.style.height = `${cssVp.height}px`;
-              const ctx = canvas.getContext("2d");
-              if (!ctx) return;
-              await page.render({ canvas, canvasContext: ctx, viewport: vp }).promise;
-              if (cancelled) return;
-              el.style.minHeight = "";
-              el.style.width = `${pageWidth}px`;
-              el.style.height = `${cssVp.height}px`;
-              el.appendChild(canvas);
-              // テキストレイヤー: 透明な文字を重ねて選択・コピーできるようにする
-              const textDiv = document.createElement("div");
-              textDiv.className = "pdf-text-layer";
-              textDiv.style.setProperty("--scale-factor", String(cssScale));
-              el.appendChild(textDiv);
-              const textLayer = new pdfjs.TextLayer({
-                textContentSource: page.streamTextContent(),
-                container: textDiv,
-                viewport: cssVp,
-              });
-              await textLayer.render();
-              // 選択ドラッグの暴れ防止 (pdf.js公式のendOfContentパターン)
-              const eoc = document.createElement("div");
-              eoc.className = "pdf-end-of-content";
-              textDiv.appendChild(eoc);
-            })();
+            void renderPage(en.target as HTMLElement).catch(() => {});
           }
         },
         { root: outer, rootMargin: "800px" },
       );
       for (const el of container.children) io.observe(el);
+
+      // ズーム確定: 旧描画をCSSで新寸法に引き伸ばしたままレイアウトし直し、
+      // 見えているページから順に実解像度で描き替える (中身は完成後に差し替え)
+      relayoutRef.current = () => {
+        if (cancelled) return;
+        const z = zoomRef.current;
+        const prev = renderedZoomRef.current;
+        renderedZoomRef.current = z;
+        const ratio = outer.scrollTop / Math.max(1, outer.scrollHeight);
+        for (const el of container.children as HTMLCollectionOf<HTMLElement>) {
+          const pw = pageWidthOf(z);
+          const ph = pw * Number(el.dataset.aspect ?? defaultAspect);
+          el.style.width = `${pw}px`;
+          if (el.dataset.renderedZoom) {
+            el.style.height = `${ph}px`;
+            // 旧倍率のcanvas/テキストレイヤーをCSSで新寸法へ (差し替えまでのつなぎ)
+            const canvas = el.querySelector("canvas");
+            if (canvas) {
+              canvas.style.width = `${pw}px`;
+              canvas.style.height = `${ph}px`;
+            }
+            const tl = el.querySelector<HTMLElement>(".pdf-text-layer");
+            const tlZoom = Number(el.dataset.renderedZoom) || prev;
+            tl?.style.setProperty("zoom", String(z / tlZoom));
+          } else {
+            el.style.minHeight = `${ph}px`;
+          }
+        }
+        container.style.setProperty("zoom", "1");
+        outer.scrollTop = ratio * outer.scrollHeight;
+        // 監視し直して、見えているページの再描画を発火させる
+        for (const el of container.children) {
+          io?.unobserve(el);
+          io?.observe(el);
+        }
+      };
     })().catch(() => {
       if (!cancelled) setError(true);
     });
@@ -161,12 +210,13 @@ function PdfView({ src }: { src: string }) {
     window.addEventListener("mouseup", onUp);
     return () => {
       cancelled = true;
+      relayoutRef.current = null;
       io?.disconnect();
       void doc?.destroy();
       el?.removeEventListener("mousedown", onDown);
       window.removeEventListener("mouseup", onUp);
     };
-  }, [src, zoom]);
+  }, [src]);
 
   if (error) return <div className="preview-unsupported">{ja.preview.unsupported}</div>;
   return (
@@ -313,8 +363,7 @@ export function PreviewOverlay() {
       unlisten = f;
       if (disposed) f();
     });
-    // テキスト表示中はナビキーを奪わない (テキストエリアのスクロールに使う)
-    previewKeysStart(isNative && !pptxTextMode)
+    previewKeysStart(isNative)
       .then((gen) => {
         keysGen = gen;
         if (disposed) void previewKeysStop(gen).catch(() => {});
@@ -325,7 +374,7 @@ export function PreviewOverlay() {
       unlisten?.();
       if (keysGen != null) void previewKeysStop(keysGen).catch(() => {});
     };
-  }, [isOpen, isNative, ext, closeDialog, pptxTextMode]);
+  }, [isOpen, isNative, ext, closeDialog]);
   const markdownHtml = useMemo(
     () => (showMarkdown && text ? renderMarkdown(text.text, path) : ""),
     [showMarkdown, text, path],
@@ -596,13 +645,10 @@ export function PreviewOverlay() {
     body = nativeError ? (
       <div className="preview-unsupported">{ja.preview.unsupported}</div>
     ) : (
-      <>
-        {/* 実体はこの位置に重ねたネイティブ子ウィンドウ (プレビューハンドラ) が描画する。
-            テキスト表示中は破棄せず画面外へ寄せてスライド位置を保つ */}
-        <div
-          className={pptxTextMode ? "preview-native offscreen" : "preview-native"}
-          ref={nativeRef}
-        />
+      // テキスト表示ON: スライド(ネイティブ子ウィンドウ)を左に縮め、右にテキストを並べる
+      <div className={pptxTextMode ? "pptx-wrap split" : "pptx-wrap"}>
+        {/* 実体はこの位置に重ねたネイティブ子ウィンドウ (プレビューハンドラ) が描画する */}
+        <div className="preview-native" ref={nativeRef} />
         {pptxTextMode && (
           <div className="pptx-text-panel">
             <div className="pptx-text-slideno">
@@ -613,7 +659,7 @@ export function PreviewOverlay() {
             <div className="pptx-text-body">{ptBody}</div>
           </div>
         )}
-      </>
+      </div>
     );
   } else if (IMAGE_EXTS.has(ext)) {
     body = <img className="preview-media" src={src} alt={dialog.name} />;
