@@ -59,6 +59,8 @@ export interface Settings {
   themeVividness: number;
   /** クイックオープンのグローバルホットキー (Win+R相当。空=無効) */
   quickOpenHotkey: string;
+  /** 文字色: auto=テーマの明暗から白/黒を自動選択、black/white=固定 */
+  textColorMode: "auto" | "black" | "white";
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -93,6 +95,7 @@ const DEFAULT_SETTINGS: Settings = {
   paneDividerVisible: true,
   themeVividness: 1,
   quickOpenHotkey: "Ctrl+Shift+Space",
+  textColorMode: "auto",
 };
 
 const store = new LazyStore("settings.json");
@@ -173,6 +176,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       paneDividerVisible: s.paneDividerVisible,
       themeVividness: s.themeVividness,
       quickOpenHotkey: s.quickOpenHotkey,
+      textColorMode: s.textColorMode,
     });
   },
 }));

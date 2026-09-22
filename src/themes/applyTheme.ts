@@ -274,13 +274,16 @@ function crispTextColor(color: string): string {
 
 export function applyTheme(name: string, vividness?: number) {
   const theme = available.find((t) => t.name === name) ?? BUILTIN_THEMES[0];
-  const factor =
-    vividness ?? (useSettingsStore.getState().themeVividness || 1);
+  const settings = useSettingsStore.getState();
+  const factor = vividness ?? (settings.themeVividness || 1);
+  const mode = settings.textColorMode ?? "auto";
   const root = document.documentElement;
   for (const [key, value] of Object.entries(theme.colors)) {
     let applied = value;
     if (key === "text") {
-      applied = crispTextColor(value);
+      // 設定で黒/白を固定できる。autoはテーマの明暗から自動選択
+      applied =
+        mode === "black" ? "#000000" : mode === "white" ? "#ffffff" : crispTextColor(value);
     } else if (!(factor === 1 || VIVIDNESS_EXCLUDED.has(key))) {
       applied = adjustColor(value, factor);
     }

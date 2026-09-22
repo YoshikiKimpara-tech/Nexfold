@@ -805,6 +805,9 @@ input[type="range"].slider {
   appearance: none;
   height: 14px;
   background: transparent;
+  border: none; /* input共通の枠線を打ち消す */
+  border-radius: 0;
+  outline: none;
   cursor: pointer;
   padding: 0;
   margin: 0;

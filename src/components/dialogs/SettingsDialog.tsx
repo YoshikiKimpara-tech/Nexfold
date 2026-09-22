@@ -206,6 +206,22 @@ export function SettingsDialog() {
               </div>
 
               <div className="settings-row">
+                <span>{ja.settings.textColor}</span>
+                <select
+                  value={settings.textColorMode}
+                  onChange={(e) => {
+                    const textColorMode = e.target.value as Settings["textColorMode"];
+                    settings.update({ textColorMode });
+                    applyTheme(settings.theme);
+                  }}
+                >
+                  <option value="auto">{ja.settings.textColorAuto}</option>
+                  <option value="black">{ja.settings.textColorBlack}</option>
+                  <option value="white">{ja.settings.textColorWhite}</option>
+                </select>
+              </div>
+
+              <div className="settings-row">
                 <span>{ja.settings.userThemes}</span>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button
