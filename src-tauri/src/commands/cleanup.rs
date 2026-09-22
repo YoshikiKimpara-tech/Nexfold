@@ -70,6 +70,41 @@ fn entry_size(path: &Path) -> u64 {
     }
 }
 
+/// クリーンアップで消さない保護対象 (copilot系の一時ファイル/キャッシュ)
+fn is_protected_temp(name_lower: &str) -> bool {
+    name_lower.contains("copilot")
+}
+
+/// Tempカテゴリのサイズ集計 (保護対象はスキップし、削除対象と表示を一致させる)
+fn temp_stats(dir: &Path) -> (u64, u64) {
+    let mut bytes = 0u64;
+    let mut count = 0u64;
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return (0, 0);
+    };
+    for e in rd.flatten() {
+        let name_lower = e.file_name().to_string_lossy().to_lowercase();
+        if is_protected_temp(&name_lower) {
+            continue;
+        }
+        let Ok(meta) = e.path().symlink_metadata() else {
+            continue;
+        };
+        if meta.file_attributes() & ATTR_REPARSE_POINT != 0 {
+            continue;
+        }
+        if meta.is_dir() {
+            let (b, c) = dir_stats(&e.path());
+            bytes += b;
+            count += c;
+        } else {
+            bytes += meta.len();
+            count += 1;
+        }
+    }
+    (bytes, count)
+}
+
 fn windows_temp() -> PathBuf {
     let windir = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
     Path::new(&windir).join("Temp")
@@ -96,7 +131,7 @@ pub async fn scan_cleanup() -> Result<Vec<CleanupCategory>, AppError> {
         let mut result = Vec::new();
 
         let user_temp = std::env::temp_dir();
-        let (bytes, count) = dir_stats(&user_temp);
+        let (bytes, count) = temp_stats(&user_temp);
         result.push(CleanupCategory {
             id: "user_temp".into(),
             path: Some(user_temp.to_string_lossy().into_owned()),
@@ -105,7 +140,7 @@ pub async fn scan_cleanup() -> Result<Vec<CleanupCategory>, AppError> {
         });
 
         let win_temp = windows_temp();
-        let (bytes, count) = dir_stats(&win_temp);
+        let (bytes, count) = temp_stats(&win_temp);
         result.push(CleanupCategory {
             id: "windows_temp".into(),
             path: Some(win_temp.to_string_lossy().into_owned()),
@@ -134,6 +169,11 @@ fn clean_temp_dir(dir: &Path, report: &mut DeleteReport) {
     };
     for e in rd.flatten() {
         let path = e.path();
+        // copilot系の一時ファイルは消さない (ユーザー指定の保護対象)
+        let name_lower = e.file_name().to_string_lossy().to_lowercase();
+        if is_protected_temp(&name_lower) {
+            continue;
+        }
         let size = entry_size(&path);
         let ok = match path.symlink_metadata() {
             Ok(m) if m.is_dir() && m.file_attributes() & ATTR_REPARSE_POINT == 0 => {

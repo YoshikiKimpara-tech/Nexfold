@@ -258,8 +258,19 @@ function adjustColor(color: string, factor: number): string {
 }
 
 // 文字色は彩度係数の対象外。彩度の乗った色付き文字はClearTypeのサブピクセル描画で
-// 輪郭が滲んで見えるため、テーマ定義の色をそのまま使う (背景・アクセント等のみ鮮やかに)
+// 輪郭が滲んで見えるため、テーマ色の影響を受けさせない (背景・アクセント等のみ鮮やかに)
 const VIVIDNESS_EXCLUDED = new Set(["text", "text-muted"]);
+
+/** 本文の文字色を最大コントラストへ寄せる:
+ *  明るい文字(ダーク系テーマ)は純白、暗い文字(ライト系テーマ)は純黒にしてくっきりさせる */
+function crispTextColor(color: string): string {
+  const hex = color.trim().match(/^#([0-9a-f]{6})$/i);
+  if (!hex) return color;
+  const v = parseInt(hex[1], 16);
+  const lum =
+    (0.299 * ((v >> 16) & 255) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255;
+  return lum >= 0.5 ? "#ffffff" : "#000000";
+}
 
 export function applyTheme(name: string, vividness?: number) {
   const theme = available.find((t) => t.name === name) ?? BUILTIN_THEMES[0];
@@ -267,10 +278,13 @@ export function applyTheme(name: string, vividness?: number) {
     vividness ?? (useSettingsStore.getState().themeVividness || 1);
   const root = document.documentElement;
   for (const [key, value] of Object.entries(theme.colors)) {
-    root.style.setProperty(
-      `--color-${key}`,
-      factor === 1 || VIVIDNESS_EXCLUDED.has(key) ? value : adjustColor(value, factor),
-    );
+    let applied = value;
+    if (key === "text") {
+      applied = crispTextColor(value);
+    } else if (!(factor === 1 || VIVIDNESS_EXCLUDED.has(key))) {
+      applied = adjustColor(value, factor);
+    }
+    root.style.setProperty(`--color-${key}`, applied);
   }
   root.style.setProperty("color-scheme", theme.type);
 }
