@@ -42,7 +42,7 @@ export interface Settings {
   paneDirection: "row" | "column";
   /** ファイルリストの背景画像 (ローカルパス、空 = なし) */
   backgroundImage: string;
-  /** 背景画像の濃さ (0.05-0.6) */
+  /** 背景画像の濃さ (0.05-1.0) */
   backgroundOpacity: number;
   /** 背景画像の表示位置 (0-100%、50=中央) */
   backgroundPosX: number;

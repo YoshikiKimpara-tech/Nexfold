@@ -799,6 +799,42 @@ input:focus {
   color: var(--color-text-muted);
 }
 
+/* 自前スタイルのスライダー: フィル(--fill)が右端まで届く (標準はつまみ分の余白が残る) */
+input[type="range"].slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 14px;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  margin: 0;
+}
+
+input[type="range"].slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--color-accent) var(--fill, 0%),
+    var(--color-bg-tertiary) var(--fill, 0%)
+  );
+}
+
+input[type="range"].slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: none;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+input[type="range"].slider:hover::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
 /* 設定内のショートカット一覧 */
 .shortcut-list {
   display: grid;

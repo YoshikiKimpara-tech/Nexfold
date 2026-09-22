@@ -177,7 +177,7 @@ export function applyBackground(
   const clampedScale = Math.min(300, Math.max(50, scale));
   bgState = { posX: clampPos(posX), posY: clampPos(posY), scale: clampedScale };
   root.setProperty("--bg-image", `url("${convertFileSrc(imagePath)}")`);
-  root.setProperty("--bg-image-opacity", String(Math.min(0.6, Math.max(0.05, opacity))));
+  root.setProperty("--bg-image-opacity", String(Math.min(1, Math.max(0.05, opacity))));
   if (bgImgPath !== imagePath) {
     bgImgPath = imagePath;
     bgImgSize = null;

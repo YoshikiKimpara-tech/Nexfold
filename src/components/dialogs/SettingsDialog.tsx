@@ -1,6 +1,6 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { openPath } from "@tauri-apps/plugin-opener";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type InputHTMLAttributes } from "react";
 import clsx from "clsx";
 import { ja } from "../../i18n/ja";
 import { isDefaultFolderApp, listFonts, setDefaultFolderApp } from "../../ipc/commands";
@@ -18,6 +18,22 @@ import {
 } from "../../themes/applyTheme";
 
 let fontCache: string[] | null = null;
+
+/** フィルが右端まで届く自前スタイルのスライダー
+ *  (Chromium標準はつまみの半径分トラック端に余白が残って最大値でも塗り切れない) */
+function RangeSlider(props: InputHTMLAttributes<HTMLInputElement>) {
+  const min = Number(props.min ?? 0);
+  const max = Number(props.max ?? 100);
+  const pct = Math.max(0, Math.min(100, ((Number(props.value) - min) / (max - min || 1)) * 100));
+  return (
+    <input
+      {...props}
+      type="range"
+      className="slider"
+      style={{ ...props.style, "--fill": `${pct}%` } as CSSProperties}
+    />
+  );
+}
 
 /** ショートカット一覧の表示順 */
 const SHORTCUT_ORDER = Object.keys(ja.shortcutActions) as (keyof typeof ja.shortcutActions)[];
@@ -167,8 +183,7 @@ export function SettingsDialog() {
               <div className="settings-row">
                 <span>{ja.settings.vividness}</span>
                 <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                  <input
-                    type="range"
+                  <RangeSlider
                     min={0}
                     max={200}
                     step={5}
@@ -287,10 +302,9 @@ export function SettingsDialog() {
                   <div className="settings-row">
                     <span>{ja.settings.backgroundOpacity}</span>
                     <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                      <input
-                        type="range"
+                      <RangeSlider
                         min={5}
-                        max={60}
+                        max={100}
                         style={{ width: 200 }}
                         value={Math.round(settings.backgroundOpacity * 100)}
                         onChange={(e) =>
@@ -309,8 +323,7 @@ export function SettingsDialog() {
                       <div className="settings-hint">{ja.settings.backgroundScaleHint}</div>
                     </span>
                     <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                      <input
-                        type="range"
+                      <RangeSlider
                         min={50}
                         max={300}
                         step={5}
@@ -345,8 +358,7 @@ export function SettingsDialog() {
                           style={{ display: "flex", alignItems: "center", gap: 6 }}
                         >
                           {label}
-                          <input
-                            type="range"
+                          <RangeSlider
                             min={0}
                             max={100}
                             style={{ width: 110 }}
