@@ -617,6 +617,8 @@ input:focus {
   flex: 1;
   min-height: 0;
   background: transparent;
+  /* ペイン内の文字色は設定 (自動/黒/白) で切り替えられる */
+  color: var(--color-text-pane, var(--color-text));
 }
 
 /* ヘッダーを一覧の横スクロールへ追従させるためのクリップ枠 (scrollLeftはJSで同期) */

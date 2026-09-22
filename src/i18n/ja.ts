@@ -275,7 +275,7 @@ export const ja = {
     sectionShortcuts: "ショートカット",
     theme: "テーマ",
     vividness: "鮮やかさ",
-    textColor: "文字色",
+    textColor: "ペイン内の文字色",
     textColorAuto: "自動 (テーマの明暗に合わせて白/黒)",
     textColorBlack: "黒",
     textColorWhite: "白",

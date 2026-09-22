@@ -281,9 +281,13 @@ export function applyTheme(name: string, vividness?: number) {
   for (const [key, value] of Object.entries(theme.colors)) {
     let applied = value;
     if (key === "text") {
-      // 設定で黒/白を固定できる。autoはテーマの明暗から自動選択
-      applied =
-        mode === "black" ? "#000000" : mode === "white" ? "#ffffff" : crispTextColor(value);
+      // 全体の文字色はテーマの明暗から白/黒を自動選択 (くっきり表示)
+      applied = crispTextColor(value);
+      // ペイン(ファイル一覧)内だけは設定で黒/白を固定できる
+      root.style.setProperty(
+        "--color-text-pane",
+        mode === "black" ? "#000000" : mode === "white" ? "#ffffff" : applied,
+      );
     } else if (!(factor === 1 || VIVIDNESS_EXCLUDED.has(key))) {
       applied = adjustColor(value, factor);
     }
