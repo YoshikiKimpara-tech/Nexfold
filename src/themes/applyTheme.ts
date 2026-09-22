@@ -257,6 +257,10 @@ function adjustColor(color: string, factor: number): string {
   return color;
 }
 
+// 文字色は彩度係数の対象外。彩度の乗った色付き文字はClearTypeのサブピクセル描画で
+// 輪郭が滲んで見えるため、テーマ定義の色をそのまま使う (背景・アクセント等のみ鮮やかに)
+const VIVIDNESS_EXCLUDED = new Set(["text", "text-muted"]);
+
 export function applyTheme(name: string, vividness?: number) {
   const theme = available.find((t) => t.name === name) ?? BUILTIN_THEMES[0];
   const factor =
@@ -265,7 +269,7 @@ export function applyTheme(name: string, vividness?: number) {
   for (const [key, value] of Object.entries(theme.colors)) {
     root.style.setProperty(
       `--color-${key}`,
-      factor === 1 ? value : adjustColor(value, factor),
+      factor === 1 || VIVIDNESS_EXCLUDED.has(key) ? value : adjustColor(value, factor),
     );
   }
   root.style.setProperty("color-scheme", theme.type);
