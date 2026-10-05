@@ -26,6 +26,10 @@ interface TabsState {
   setActivePane: (paneId: PaneId) => void;
   openTab: (paneId: PaneId, path: string) => void;
   closeTab: (paneId: PaneId, tabId: string) => void;
+  /** 指定タブ以外をすべて閉じる */
+  closeOtherTabs: (paneId: PaneId, tabId: string) => void;
+  /** ペインのタブをすべて閉じ、まっさらなタブ1枚にする */
+  closeAllTabs: (paneId: PaneId) => void;
   activateTab: (paneId: PaneId, tabId: string) => void;
   moveTab: (fromPane: PaneId, tabId: string, toPane: PaneId, toIndex: number) => void;
   applyWorkspace: (ws: {
@@ -190,6 +194,27 @@ export const useTabsStore = create<TabsState>((set, get) => {
         pane.activeTabId === tabId ? tabs[Math.min(idx, tabs.length - 1)].id : pane.activeTabId;
       set({ panes: { ...s.panes, [paneId]: { ...pane, tabs, activeTabId } } });
       useDirectoryStore.getState().dispose(tabId);
+      persist(get());
+    },
+
+    closeOtherTabs: (paneId, tabId) => {
+      const s = get();
+      const pane = s.panes[paneId];
+      const keep = pane.tabs.find((t) => t.id === tabId);
+      if (!keep || pane.tabs.length <= 1) return;
+      for (const t of pane.tabs) {
+        if (t.id !== tabId) useDirectoryStore.getState().dispose(t.id);
+      }
+      set({ panes: { ...s.panes, [paneId]: { ...pane, tabs: [keep], activeTabId: keep.id } } });
+      persist(get());
+    },
+
+    closeAllTabs: (paneId) => {
+      const s = get();
+      const pane = s.panes[paneId];
+      for (const t of pane.tabs) useDirectoryStore.getState().dispose(t.id);
+      const fresh = makeTab("");
+      set({ panes: { ...s.panes, [paneId]: { ...pane, tabs: [fresh], activeTabId: fresh.id } } });
       persist(get());
     },
 

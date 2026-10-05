@@ -1,10 +1,12 @@
-import { ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, Copy, Pin } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, Copy, History, Pin } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
 import { pathKind, setClipboardText } from "../../ipc/commands";
 import { openFileDefault } from "../../actions/fileActions";
 import { useFavoritesStore } from "../../stores/favoritesStore";
+import { useRecentDirsStore } from "../../stores/recentDirsStore";
 import { useTabsStore, type PaneId } from "../../stores/tabsStore";
+import { useUiStore } from "../../stores/uiStore";
 
 /** お気に入り登録用にパスを正規化(末尾セパレータ除去。ドライブルートは "C:\" を維持) */
 function normalizeForPin(path: string): string {
@@ -111,6 +113,23 @@ export function PathBar({ paneId }: Props) {
       </button>
       <button className="icon-button" title={ja.toolbar.up} onClick={() => goUp(paneId)}>
         <ArrowUp size={16} />
+      </button>
+      <button
+        className="icon-button"
+        title={ja.toolbar.history}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          const dirs = useRecentDirsStore.getState().dirs.slice(0, 20);
+          useUiStore.getState().openMenu(
+            r.left,
+            r.bottom + 4,
+            dirs.length
+              ? dirs.map((d) => ({ label: d, onClick: () => navigate(paneId, d) }))
+              : [{ label: ja.toolbar.historyEmpty, disabled: true }],
+          );
+        }}
+      >
+        <History size={15} />
       </button>
       {editing || isBlank ? (
         <input

@@ -1860,6 +1860,29 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   color: #fff;
 }
 
+/* md整形表示のCtrl+F ハイライト */
+.preview-markdown mark.md-hit {
+  background: rgba(255, 200, 60, 0.45);
+  color: inherit;
+  border-radius: 2px;
+}
+
+.preview-markdown mark.md-hit.current {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+/* PDFテキストレイヤーのCtrl+F ハイライト (文字自体は透明のまま背景だけ着色) */
+.pdf-text-layer mark.pdf-hit {
+  background: rgba(255, 200, 60, 0.45);
+  color: transparent;
+  border-radius: 2px;
+}
+
+.pdf-text-layer mark.pdf-hit.current {
+  background: rgba(246, 120, 40, 0.75);
+}
+
 .preview-text {
   width: 100%;
   height: 100%;

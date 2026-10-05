@@ -6,6 +6,7 @@ export type ActionId =
   | "delete"
   | "rename"
   | "newFolder"
+  | "newItem"
   | "selectAll"
   | "refresh"
   | "back"
@@ -26,6 +27,7 @@ export const DEFAULT_KEYMAP: Record<ActionId, string> = {
   delete: "Delete",
   rename: "F2",
   newFolder: "Ctrl+Shift+N",
+  newItem: "Ctrl+Alt+N",
   selectAll: "Ctrl+A",
   refresh: "F5",
   back: "Alt+ArrowLeft",

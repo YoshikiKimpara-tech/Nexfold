@@ -65,6 +65,7 @@ pub fn run() {
             shell_menu::show_shell_context_menu,
             shell_menu::show_shell_background_menu,
             shell_open::open_path_shell,
+            shell_open::lnk_dir_target,
             drag_out::start_os_drag,
             drop_target::install_os_drop_target,
             default_app::set_default_folder_app,

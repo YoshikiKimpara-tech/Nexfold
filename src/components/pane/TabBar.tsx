@@ -59,6 +59,27 @@ function TabItem({
       onAuxClick={(e) => {
         if (e.button === 1) closeTab(paneId, tab.id);
       }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        const tabs = useTabsStore.getState();
+        const count = tabs.panes[paneId].tabs.length;
+        useUiStore.getState().openMenu(e.clientX, e.clientY, [
+          {
+            label: ja.tabs.close,
+            disabled: !closable,
+            onClick: () => tabs.closeTab(paneId, tab.id),
+          },
+          {
+            label: ja.tabs.closeOthers,
+            disabled: count <= 1,
+            onClick: () => tabs.closeOtherTabs(paneId, tab.id),
+          },
+          {
+            label: ja.tabs.closeAll,
+            onClick: () => tabs.closeAllTabs(paneId),
+          },
+        ]);
+      }}
       title={tab.path}
     >
       <span className="tab-title">{tabTitle(tab.path)}</span>

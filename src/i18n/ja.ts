@@ -9,6 +9,8 @@ export const ja = {
     pathPlaceholder: "パスを入力して Enter",
     editPath: "空き領域クリックでパスを直接入力",
     copyPath: "パスをコピー",
+    history: "履歴 (最近開いたフォルダ)",
+    historyEmpty: "履歴はまだありません",
     showHidden: "隠しファイルを表示",
     layoutSingle: "シングルペイン",
     layoutDual: "デュアルペイン",
@@ -138,6 +140,8 @@ export const ja = {
   tabs: {
     newTab: "新しいタブ",
     close: "タブを閉じる",
+    closeOthers: "他のタブをすべて閉じる",
+    closeAll: "すべてのタブを閉じる",
     listAll: "タブの一覧を表示",
   },
   search: {
@@ -335,7 +339,8 @@ export const ja = {
     ["Ctrl+ドロップ", "ドラッグ&ドロップをコピーではなく移動に"],
     ["Ctrl+クリック", "サイドバーのフォルダを今開いているタブに上書きで表示"],
     ["Ctrl+↑ / Ctrl+↓", "一番上 / 一番下の項目へジャンプ"],
-    ["Ctrl+Shift+N", "新規作成 (フォルダー / ファイル種別を選択)"],
+    ["Ctrl+Shift+N", "新しいフォルダーを作成"],
+    ["Ctrl+Alt+N", "新規作成 (ファイル種別を選択)"],
     ["文字キー", "表示中の一覧を名前で絞り込み (Escで解除)"],
   ],
 } as const;

@@ -165,7 +165,8 @@
       "Bash(awk '/^.textLayer\\\\{/,/^\\\\}/' node_modules/pdfjs-dist/web/pdf_viewer.css)",
       "Bash(break)",
       "PowerShell(Set-Content *)",
-      "PowerShell(cargo check *)"
+      "PowerShell(cargo check *)",
+      "PowerShell($ws = New-Object -ComObject WScript.Shell; $sc = \"C:\\\\Users\\\\Rocks\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--workspace-custom-explorer\\\\08d7d21b-ae8f-495b-935a-bfbff255d3f3\\\\scratchpad\"; $lnk = $ws.CreateShortcut\\(\"$sc\\\\to-workspace.lnk\"\\); $lnk.TargetPath = \"C:\\\\workspace\"; $lnk.Save\\(\\); $lnk2 = $ws.CreateShortcut\\(\"$sc\\\\to-file.lnk\"\\); $lnk2.TargetPath = \"$sc\\\\pathbar-test.txt\"; $lnk2.Save\\(\\); \"created\")"
     ]
   }
 }

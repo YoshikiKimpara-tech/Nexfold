@@ -1,7 +1,10 @@
 use crate::error::AppError;
-use windows::core::PCWSTR;
-use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
-use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::core::{Interface, PCWSTR};
+use windows::Win32::System::Com::{
+    CoCreateInstance, CoInitializeEx, IPersistFile, CLSCTX_INPROC_SERVER,
+    COINIT_APARTMENTTHREADED, STGM_READ,
+};
+use windows::Win32::UI::Shell::{IShellLinkW, ShellLink, ShellExecuteW};
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 fn to_wide(s: &str) -> Vec<u16> {
@@ -43,6 +46,37 @@ pub async fn open_path_shell(path: String) -> Result<(), AppError> {
             )));
         }
         Ok(())
+    })
+    .await
+    .map_err(|e| AppError::msg(e.to_string()))?
+}
+
+/// ショートカット (.lnk) のリンク先が「存在するフォルダ」ならそのパスを返す。
+/// ファイルや解決失敗は None (呼び出し側が .lnk 自体をShellExecuteで開く)
+#[tauri::command]
+pub async fn lnk_dir_target(path: String) -> Result<Option<String>, AppError> {
+    tauri::async_runtime::spawn_blocking(move || unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)
+            .map_err(|e| AppError::msg(e.to_string()))?;
+        let pf: IPersistFile = link.cast().map_err(|e| AppError::msg(e.to_string()))?;
+        let wide = to_wide(&path);
+        pf.Load(PCWSTR::from_raw(wide.as_ptr()), STGM_READ)
+            .map_err(|e| AppError::msg(e.to_string()))?;
+        let mut buf = [0u16; 1024];
+        if link.GetPath(&mut buf, std::ptr::null_mut(), 0).is_err() {
+            return Ok(None);
+        }
+        let len = buf.iter().position(|&c| c == 0).unwrap_or(0);
+        if len == 0 {
+            return Ok(None);
+        }
+        let target = String::from_utf16_lossy(&buf[..len]);
+        if std::path::Path::new(&target).is_dir() {
+            Ok(Some(target))
+        } else {
+            Ok(None)
+        }
     })
     .await
     .map_err(|e| AppError::msg(e.to_string()))?

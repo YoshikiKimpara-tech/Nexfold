@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import DOMPurify from "dompurify";
 import { Code, Copy, Eye, FileText, Maximize2, Minimize2, Presentation, Search, X } from "lucide-react";
 import { marked } from "marked";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
 import {
   openPathShell,
@@ -35,8 +35,62 @@ const TEXT_EXTS = new Set([
   "csv", "tsv", "bat", "cmd", "ps1", "sh", "sql", "gitignore", "env", "conf", "properties",
 ]);
 
+/** ハイライト用: root配下の cls の<mark>を外してテキストに戻す */
+function unwrapMarks(root: HTMLElement, cls: string) {
+  for (const m of [...root.querySelectorAll(`mark.${cls}`)]) {
+    const p = m.parentNode;
+    if (!p) continue;
+    p.replaceChild(document.createTextNode(m.textContent ?? ""), m);
+    p.normalize();
+  }
+}
+
+/** テキストノード内の一致箇所を<mark>で包む。マッチ数を返す */
+function wrapMatchesInTextNode(node: Text, q: string, cls: string): number {
+  const text = node.textContent ?? "";
+  const lower = text.toLowerCase();
+  let i = lower.indexOf(q);
+  if (i === -1) return 0;
+  const frag = document.createDocumentFragment();
+  let last = 0;
+  let count = 0;
+  while (i !== -1) {
+    frag.appendChild(document.createTextNode(text.slice(last, i)));
+    const mark = document.createElement("mark");
+    mark.className = cls;
+    mark.textContent = text.slice(i, i + q.length);
+    frag.appendChild(mark);
+    count++;
+    last = i + q.length;
+    i = lower.indexOf(q, last);
+  }
+  frag.appendChild(document.createTextNode(text.slice(last)));
+  node.parentNode?.replaceChild(frag, node);
+  return count;
+}
+
+/** pdf.jsテキストレイヤーのspan内の一致を<mark>で包む */
+function markPdfLayer(layer: HTMLElement, q: string) {
+  unwrapMarks(layer, "pdf-hit");
+  if (!q) return;
+  for (const span of layer.querySelectorAll("span")) {
+    const node = span.firstChild;
+    if (node?.nodeType === Node.TEXT_NODE) wrapMatchesInTextNode(node as Text, q, "pdf-hit");
+  }
+}
+
 /** pdf.js による自前PDFビューア。DOMなのでキー操作・スクロールが素直に効く */
-function PdfView({ src }: { src: string }) {
+function PdfView({
+  src,
+  find,
+  onFindCount,
+  jumpRef,
+}: {
+  src: string;
+  find: string;
+  onFindCount: (count: number, current: number) => void;
+  jumpRef: React.MutableRefObject<((dir: 1 | -1) => void) | null>;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState(false);
@@ -44,6 +98,14 @@ function PdfView({ src }: { src: string }) {
   const renderedZoomRef = useRef(1); // 実描画済みの倍率
   // ズーム確定時の再レイアウト処理 (ロード完了後にセットされる)
   const relayoutRef = useRef<(() => void) | null>(null);
+  // 検索: ページ×テキスト断片ごとの一致 ({page, ord} = そのページ内で何番目のmarkか)
+  const docRef = useRef<{ numPages: number; getPage: (n: number) => Promise<unknown> } | null>(
+    null,
+  );
+  const findRef = useRef("");
+  const pageItemTextsRef = useRef<string[][] | null>(null);
+  const findMatchesRef = useRef<{ page: number; ord: number }[]>([]);
+  const findCurRef = useRef(-1);
 
   // Ctrl+ホイールで拡大縮小。即時はCSS zoomで反映し、操作が止まったら実解像度で描き直す
   useEffect(() => {
@@ -82,6 +144,8 @@ function PdfView({ src }: { src: string }) {
       const task = pdfjs.getDocument({ url: src });
       doc = task;
       const loaded = await task.promise;
+      docRef.current = loaded as unknown as typeof docRef.current;
+      pageItemTextsRef.current = null;
       const outer = containerRef.current;
       const container = innerRef.current;
       if (cancelled || !outer || !container) return;
@@ -140,6 +204,8 @@ function PdfView({ src }: { src: string }) {
           const eoc = document.createElement("div");
           eoc.className = "pdf-end-of-content";
           textDiv.appendChild(eoc);
+          // 遅延レンダリングされたページにも検索ハイライトを適用
+          if (findRef.current) markPdfLayer(textDiv, findRef.current);
           // ズームがさらに変わっていたら破棄 (次の描画に任せる)
           if (cancelled || renderedZoomRef.current !== want) return;
           el.dataset.aspect = String(base.height / base.width);
@@ -240,6 +306,93 @@ function PdfView({ src }: { src: string }) {
     };
   }, [src]);
 
+  // Ctrl+F検索: 全ページのテキストから一致を数え、描画済みレイヤーへハイライト
+  useEffect(() => {
+    const q = find.trim().toLowerCase();
+    findRef.current = q;
+    let canceled = false;
+    void (async () => {
+      const container = innerRef.current;
+      if (!q) {
+        findMatchesRef.current = [];
+        findCurRef.current = -1;
+        if (container)
+          for (const l of container.querySelectorAll<HTMLElement>(".pdf-text-layer"))
+            unwrapMarks(l, "pdf-hit");
+        onFindCount(0, 0);
+        return;
+      }
+      // ページ×テキスト断片を一度だけ収集 (spanと同じ分割なのでmarkの順序と一致する)
+      if (!pageItemTextsRef.current) {
+        const doc = docRef.current;
+        if (!doc) return;
+        const pages: string[][] = [];
+        for (let i = 1; i <= doc.numPages; i++) {
+          if (canceled) return;
+          const page = (await doc.getPage(i)) as {
+            getTextContent: () => Promise<{ items: { str?: string }[] }>;
+          };
+          const tc = await page.getTextContent();
+          pages.push(tc.items.map((it) => String(it.str ?? "").toLowerCase()));
+        }
+        pageItemTextsRef.current = pages;
+      }
+      if (canceled) return;
+      const matches: { page: number; ord: number }[] = [];
+      pageItemTextsRef.current.forEach((items, pi) => {
+        let ord = 0;
+        for (const s of items) {
+          let i = s.indexOf(q);
+          while (i !== -1 && matches.length < 2000) {
+            matches.push({ page: pi + 1, ord: ord++ });
+            i = s.indexOf(q, i + q.length);
+          }
+        }
+      });
+      findMatchesRef.current = matches;
+      findCurRef.current = -1;
+      if (container)
+        for (const l of container.querySelectorAll<HTMLElement>(".pdf-text-layer"))
+          markPdfLayer(l, q);
+      onFindCount(matches.length, 0);
+    })();
+    return () => {
+      canceled = true;
+    };
+  }, [find, src, onFindCount]);
+
+  // Enterでの次/前ジャンプ (親の検索欄から呼ばれる)
+  useEffect(() => {
+    jumpRef.current = (dir) => {
+      const ms = findMatchesRef.current;
+      if (!ms.length) return;
+      findCurRef.current = (((findCurRef.current + dir) % ms.length) + ms.length) % ms.length;
+      onFindCount(ms.length, findCurRef.current + 1);
+      const m = ms[findCurRef.current];
+      const container = innerRef.current;
+      const pageEl = container?.querySelector<HTMLElement>(`.pdf-page[data-page="${m.page}"]`);
+      if (!container || !pageEl) return;
+      const centerMark = () => {
+        const marks = pageEl.querySelectorAll<HTMLElement>("mark.pdf-hit");
+        const el = marks[m.ord];
+        if (!el) return false;
+        for (const o of container.querySelectorAll("mark.pdf-hit.current"))
+          o.classList.remove("current");
+        el.classList.add("current");
+        el.scrollIntoView({ block: "center" });
+        return true;
+      };
+      if (!centerMark()) {
+        // 未レンダリングのページ: まずページへスクロールし、描画後にマークへ寄せる
+        pageEl.scrollIntoView({ block: "start" });
+        setTimeout(centerMark, 700);
+      }
+    };
+    return () => {
+      jumpRef.current = null;
+    };
+  }, [jumpRef, onFindCount]);
+
   if (error) return <div className="preview-unsupported">{ja.preview.unsupported}</div>;
   return (
     <div className="preview-pdf-view" ref={containerRef}>
@@ -294,6 +447,15 @@ export function PreviewOverlay() {
   const [pptxText, setPptxText] = useState("");
   const [find, setFind] = useState("");
   const [matchIdx, setMatchIdx] = useState(0);
+  // md整形表示 / PDF の検索状態
+  const [mdMatchIdx, setMdMatchIdx] = useState(-1);
+  const [pdfCount, setPdfCount] = useState(0);
+  const [pdfIdx, setPdfIdx] = useState(0);
+  const pdfJumpRef = useRef<((dir: 1 | -1) => void) | null>(null);
+  const onPdfCount = useCallback((count: number, current: number) => {
+    setPdfCount(count);
+    setPdfIdx(current);
+  }, []);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const mdRef = useRef<HTMLDivElement>(null);
@@ -406,6 +568,57 @@ export function PreviewOverlay() {
     [showMarkdown, text, path],
   );
 
+  // md整形表示のCtrl+F: HTML文字列の段階で<mark>を埋め込む
+  // (レンダリング後のDOMを直接書き換えてもReactのinnerHTML再適用で消されるため)
+  const mdFindResult = useMemo(() => {
+    const q = find.trim().toLowerCase();
+    if (!showMarkdown || !markdownHtml || !q) return { html: markdownHtml, count: 0 };
+    const doc = new DOMParser().parseFromString(markdownHtml, "text/html");
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    let n: Node | null;
+    while ((n = walker.nextNode())) nodes.push(n as Text);
+    let count = 0;
+    for (const node of nodes) {
+      // mermaidソースを汚すと図のレンダリングが壊れるためスキップ
+      if (node.parentElement?.closest("code.language-mermaid")) continue;
+      const text = node.textContent ?? "";
+      const lower = text.toLowerCase();
+      let i = lower.indexOf(q);
+      if (i === -1) continue;
+      const frag = doc.createDocumentFragment();
+      let last = 0;
+      while (i !== -1 && count < 2000) {
+        frag.appendChild(doc.createTextNode(text.slice(last, i)));
+        const mark = doc.createElement("mark");
+        mark.className = count === mdMatchIdx ? "md-hit current" : "md-hit";
+        mark.textContent = text.slice(i, i + q.length);
+        frag.appendChild(mark);
+        count++;
+        last = i + q.length;
+        i = lower.indexOf(q, last);
+      }
+      frag.appendChild(doc.createTextNode(text.slice(last)));
+      node.parentNode?.replaceChild(frag, node);
+    }
+    return { html: doc.body.innerHTML, count };
+  }, [markdownHtml, find, mdMatchIdx, showMarkdown]);
+
+  const gotoMdMatch = (dir: 1 | -1) => {
+    const count = mdFindResult.count;
+    if (count === 0) return;
+    const base = mdMatchIdx < 0 ? (dir > 0 ? -1 : 0) : mdMatchIdx;
+    setMdMatchIdx((((base + dir) % count) + count) % count);
+  };
+
+  // ジャンプ後、再レンダリングされたcurrentマークへスクロール
+  useEffect(() => {
+    if (mdMatchIdx < 0) return;
+    mdRef.current
+      ?.querySelector("mark.md-hit.current")
+      ?.scrollIntoView({ block: "center" });
+  }, [mdMatchIdx, mdFindResult.html]);
+
   // ```mermaid ブロックを図としてレンダリングする (mermaid本体は必要時のみ遅延読込)
   useEffect(() => {
     const el = mdRef.current;
@@ -439,7 +652,7 @@ export function PreviewOverlay() {
     return () => {
       canceled = true;
     };
-  }, [markdownHtml, showMarkdown]);
+  }, [mdFindResult.html, showMarkdown]);
 
   // クリック不要で最初から↑↓キーが効くようフォーカスを移す(描画後にリトライ)
   useEffect(() => {
@@ -561,6 +774,9 @@ export function PreviewOverlay() {
     setText(null);
     setFind("");
     setMatchIdx(0);
+    setMdMatchIdx(-1);
+    setPdfCount(0);
+    setPdfIdx(0);
     setMdRaw(false);
     setMaximized(true);
     setSlideTotal(null);
@@ -591,7 +807,7 @@ export function PreviewOverlay() {
         e.stopPropagation();
         if (inFindInput) {
           // 検索欄では本文へ戻るだけ(プレビューは閉じない)
-          textRef.current?.focus();
+          (textRef.current ?? bodyRef.current)?.focus();
         } else {
           closeDialog();
         }
@@ -701,7 +917,7 @@ export function PreviewOverlay() {
   } else if (AUDIO_EXTS.has(ext)) {
     body = <audio src={src} controls style={{ width: 480, maxWidth: "80vw" }} />;
   } else if (ext === "pdf") {
-    body = <PdfView src={src} />;
+    body = <PdfView src={src} find={find} onFindCount={onPdfCount} jumpRef={pdfJumpRef} />;
   } else if (isText && text?.binary) {
     body = <div className="preview-unsupported">{ja.preview.unsupported}</div>;
   } else if (showHtml) {
@@ -730,7 +946,7 @@ export function PreviewOverlay() {
         ref={mdRef}
         className="preview-markdown"
         // marked + DOMPurify でサニタイズ済み。リンクは既定ブラウザで開く
-        dangerouslySetInnerHTML={{ __html: markdownHtml }}
+        dangerouslySetInnerHTML={{ __html: mdFindResult.html }}
         onClick={(e) => {
           const a = (e.target as HTMLElement).closest("a");
           if (a?.href) {
@@ -841,7 +1057,7 @@ export function PreviewOverlay() {
               {mdRaw ? <Eye size={14} /> : <Code size={14} />}
             </button>
           )}
-          {isText && !showMarkdown && !showHtml && (
+          {((isText && !showHtml) || ext === "pdf") && (
             <span className="preview-find">
               <Search size={13} />
               <input
@@ -852,23 +1068,47 @@ export function PreviewOverlay() {
                 onChange={(e) => {
                   setFind(e.target.value);
                   setMatchIdx(0);
+                  setMdMatchIdx(-1);
                   jumpedRef.current = false;
                 }}
                 onKeyDown={(e) => {
-                  if (e.key !== "Enter" || matches.length === 0) return;
+                  if (e.key !== "Enter") return;
                   e.preventDefault();
-                  if (e.shiftKey) {
-                    gotoMatch(matchIdx - 1);
-                  } else if (!jumpedRef.current) {
-                    gotoMatch(0);
-                    jumpedRef.current = true;
-                  } else {
-                    gotoMatch(matchIdx + 1);
+                  const dir: 1 | -1 = e.shiftKey ? -1 : 1;
+                  if (ext === "pdf") {
+                    pdfJumpRef.current?.(dir);
+                  } else if (showMarkdown) {
+                    gotoMdMatch(dir);
+                  } else if (matches.length > 0) {
+                    if (e.shiftKey) {
+                      gotoMatch(matchIdx - 1);
+                    } else if (!jumpedRef.current) {
+                      gotoMatch(0);
+                      jumpedRef.current = true;
+                    } else {
+                      gotoMatch(matchIdx + 1);
+                    }
                   }
                 }}
               />
               <span className="sub">
-                {matches.length > 0 ? `${matchIdx + 1}/${matches.length}` : find ? "0/0" : ""}
+                {ext === "pdf"
+                  ? pdfCount > 0
+                    ? `${pdfIdx}/${pdfCount}`
+                    : find
+                      ? "0/0"
+                      : ""
+                  : showMarkdown
+                    ? mdFindResult.count > 0
+                      ? `${mdMatchIdx + 1}/${mdFindResult.count}`
+                      : find
+                        ? "0/0"
+                        : ""
+                    : matches.length > 0
+                      ? `${matchIdx + 1}/${matches.length}`
+                      : find
+                        ? "0/0"
+                        : ""}
               </span>
             </span>
           )}

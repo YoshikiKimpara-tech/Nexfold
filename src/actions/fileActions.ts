@@ -10,6 +10,7 @@ import {
   deleteToTrash,
   existsConflicts,
   getClipboardFiles,
+  lnkDirTarget,
   moveItems,
   openPathShell,
   renameItem,
@@ -309,9 +310,22 @@ export const isZipVirtualPath = (p: string) => /\.zip\\/i.test(p);
 
 export function openEntry(paneId: PaneId, entry: FileEntry) {
   // zipはフォルダのようにタブ内で中身を閲覧する (外部アプリで開くのは右クリックから)
-  if (entry.isDir || entry.ext === "zip") useTabsStore.getState().navigate(paneId, entry.path);
+  if (entry.isDir || entry.ext === "zip") {
+    useTabsStore.getState().navigate(paneId, entry.path);
+    return;
+  }
+  // ショートカットのリンク先がフォルダなら既定エクスプローラーではなくアプリ内で遷移
+  if (entry.ext === "lnk") {
+    void lnkDirTarget(entry.path)
+      .then((target) => {
+        if (target) useTabsStore.getState().navigate(paneId, target);
+        else void openFileDefault(entry.path);
+      })
+      .catch(() => void openFileDefault(entry.path));
+    return;
+  }
   // plugin-opener は一部の関連付け(Office等)で失敗するため ShellExecuteW 直呼びで開く
-  else void openFileDefault(entry.path);
+  void openFileDefault(entry.path);
 }
 
 /** 関連付けの既定アプリでファイルを開く。失敗はステータスバーに表示 */

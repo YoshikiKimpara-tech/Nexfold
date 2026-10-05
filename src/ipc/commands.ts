@@ -48,6 +48,9 @@ export const getFileIcon = (path: string, ext: string, isDir: boolean) =>
 
 /** 関連付けの既定動作でファイル/フォルダを開く (ShellExecuteW 直呼び) */
 export const openPathShell = (path: string) => invoke<void>("open_path_shell", { path });
+/** .lnk のリンク先が存在するフォルダならそのパス、それ以外は null */
+export const lnkDirTarget = (path: string) =>
+  invoke<string | null>("lnk_dir_target", { path });
 
 /** OSへのドラッグアウト (シェルネイティブ DoDragDrop)。ドロップ完了まで解決しない */
 export const startOsDrag = (paths: string[]) => invoke<void>("start_os_drag", { paths });
