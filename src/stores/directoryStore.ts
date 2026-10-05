@@ -110,6 +110,8 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
           ...emptyView(path),
           sortKey: toDownloads ? "modified" : fromDownloads ? "name" : (prev?.sortKey ?? "name"),
           sortAsc: toDownloads ? false : fromDownloads ? true : (prev?.sortAsc ?? true),
+          // 同一パスの再読込 (ファイル操作後・F5等) ではフィルタを維持する (解除はEscのみ)
+          filter: samePath ? (prev?.filter ?? "") : "",
         },
       },
     }));
