@@ -35,7 +35,7 @@ src-tauri/src/
     └── shell_new.rs     # レジストリShellNewの列挙・ファイル新規作成
 ```
 
-## 2. Tauriコマンド一覧 (全55個)
+## 2. Tauriコマンド一覧 (全56個)
 
 すべて戻り値は `Result<T, AppError>`(戻り値なしのキャンセル系を除く)。重い処理は `async` +
 `spawn_blocking`、またはスレッド起動 + イベントemitのストリーミング型。
@@ -95,6 +95,7 @@ src-tauri/src/
 | `scan_junk(dir)` | ジャンク検出(下記ルール)。サイズ降順、最大1000件 |
 | `delete_junk(paths, permanent)` | 物理削除 or ごみ箱 |
 | `open_path_shell(path)` | `ShellExecuteW` の既定verbで開く(エクスプローラーのダブルクリック相当。plugin-openerがOffice等で失敗するため) |
+| `lnk_dir_target(path)` | .lnk を IShellLinkW + IPersistFile で解決し、リンク先が存在するフォルダならそのパスを返す (ファイル/解決失敗は None)。フォルダへのショートカットをアプリ内遷移にするために使う |
 | `start_os_drag(paths)` | OSへのドラッグアウト。シェルの `IDataObject`(`SHCreateShellItemArrayFromIDLists`→`BHID_DataObject`)+ 自前 `IDropSource` で `DoDragDrop`(COPY/LINKのみ許可)。`IDragSourceHelper` でアイコンのドラッグイメージ付き。**必ずメインスレッドで実行**(ワーカースレッドだとキャプチャを取れず実マウスでもハングする)し、asyncコマンド側で完了を待つ |
 | `install_os_drop_target()` | OSからのドロップ受け入れを自前IDropTargetに差し替え(wry/Chromiumが登録した子ウィンドウ群をRevoke→Register)。CF_HDROPに加えOutlook等の仮想ファイル(FileGroupDescriptorW+FileContents: ISTREAM/**ISTORAGE(.msg)**/HGLOBAL、tymedは単独指定で順に試行)をTEMPへ取り出し `os-drop:*` イベントで通知。フロントのマウント後に呼ぶ(Chromium子ウィンドウ生成後である必要) |
 | `set_default_folder_app(enable)` | `HKCU\Software\Classes\{Folder,Directory,Drive}\shell\open\command` を自exeに向ける(HKLM側 DelegateExecute は空文字で打ち消し)/削除して解除 |

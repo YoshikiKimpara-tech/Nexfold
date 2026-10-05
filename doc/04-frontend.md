@@ -66,7 +66,7 @@ src/
 
 ## 3. IPC層
 
-- `ipc/commands.ts`: 全55 Rustコマンドの `invoke<T>` ラッパー(camelCase引数、型付き戻り値)
+- `ipc/commands.ts`: 全56 Rustコマンドの `invoke<T>` ラッパー(camelCase引数、型付き戻り値)
 - `ipc/events.ts`: `listen` ラッパー(`app:open-folder`, `preview:key`, `os-drop:*` 含む)
 - App.tsx がマウント時に全イベントを購読し、各ストアへディスパッチする
   (`folder-size:progress`→directoryStore、`file-op:*`→fileOpsStore、`search:*`→searchStore、
@@ -151,8 +151,8 @@ HTML5 DnD は Tauri の dragDrop 機構と競合するため、アプリ内DnD�
 
 ## 7. キーバインド (`keymap.ts`)
 
-- `DEFAULT_KEYMAP: Record<ActionId, chord>`(19アクション。palette=Ctrl+P、
-  newFolder=Ctrl+Shift+N は新規作成ダイアログを開く)。
+- `DEFAULT_KEYMAP: Record<ActionId, chord>`(20アクション。palette=Ctrl+P、
+  newFolder=Ctrl+Shift+N は即フォルダー作成、newItem=Ctrl+Alt+N が種別選択ダイアログ)。
   `settings.keymapOverrides` で上書き可能な構造(設定UIは未実装)
 - `eventToChord(e)` が `"Ctrl+Shift+K"` 形式に正規化、`resolveKeymap` が chord→ActionId のMapを返す
 - `useKeyboardShortcuts` へのハードコード分: Alt+Enter(ウィンドウ最大化トグル、最優先)/

@@ -55,7 +55,7 @@ Windows標準エクスプローラーの使いにくさを解消するために�
 |---|---|
 | [01-overview.md](01-overview.md) | 本書。目的・技術スタック・機能サマリ |
 | [02-architecture.md](02-architecture.md) | プロセスモデル、IPC、非同期パターン、永続化、設計判断 |
-| [03-backend.md](03-backend.md) | Rust側: コマンド55個、イベント、state、エラー、Win32詳細 |
+| [03-backend.md](03-backend.md) | Rust側: コマンド56個、イベント、state、エラー、Win32詳細 |
 | [04-frontend.md](04-frontend.md) | React側: ストア、コンポーネント、DnD、キーマップ、テーマ |
 | [05-features.md](05-features.md) | 全機能の仕様 |
 | [06-build-release.md](06-build-release.md) | ビルド、バージョニング、CI/CD、リリース手順 |
