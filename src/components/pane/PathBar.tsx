@@ -114,23 +114,6 @@ export function PathBar({ paneId }: Props) {
       <button className="icon-button" title={ja.toolbar.up} onClick={() => goUp(paneId)}>
         <ArrowUp size={16} />
       </button>
-      <button
-        className="icon-button"
-        title={ja.toolbar.history}
-        onClick={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          const dirs = useRecentDirsStore.getState().dirs.slice(0, 20);
-          useUiStore.getState().openMenu(
-            r.left,
-            r.bottom + 4,
-            dirs.length
-              ? dirs.map((d) => ({ label: d, onClick: () => navigate(paneId, d) }))
-              : [{ label: ja.toolbar.historyEmpty, disabled: true }],
-          );
-        }}
-      >
-        <History size={15} />
-      </button>
       {editing || isBlank ? (
         <input
           value={input}
@@ -203,6 +186,23 @@ export function PathBar({ paneId }: Props) {
       )}
       <button className="icon-button" title={ja.toolbar.copyPath} onClick={copyPath}>
         {copied ? <Check size={14} color="var(--color-accent)" /> : <Copy size={14} />}
+      </button>
+      <button
+        className="icon-button"
+        title={ja.toolbar.history}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          const dirs = useRecentDirsStore.getState().dirs.slice(0, 20);
+          useUiStore.getState().openMenu(
+            r.left,
+            r.bottom + 4,
+            dirs.length
+              ? dirs.map((d) => ({ label: d, onClick: () => navigate(paneId, d) }))
+              : [{ label: ja.toolbar.historyEmpty, disabled: true }],
+          );
+        }}
+      >
+        <History size={15} />
       </button>
       <button
         className={pinned ? "icon-button active" : "icon-button"}
