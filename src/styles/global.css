@@ -1723,6 +1723,9 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   padding: 20px 28px 40px;
   line-height: 1.7;
   word-break: break-word;
+  /* 整形表示でもマウス選択してコピーできるようにする (全体のuser-select:noneを打ち消す) */
+  user-select: text;
+  cursor: text;
 }
 
 .preview-markdown h1,
