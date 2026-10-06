@@ -242,7 +242,8 @@ export function renameSelected() {
             pairs: [{ from: path, to: newPath }],
             desc: ja.undo.renameDesc(1),
           });
-          useDirectoryStore.getState().reloadByPath(view.path);
+          // リネーム後も同じファイルにカーソルを残す (ソートで位置が変わっても追跡)
+          useDirectoryStore.getState().reloadByPath(view.path, newPath);
         })
         .catch((e) => useFileOpsStore.getState().finishOp("", ja.fileOp.error(String(e))));
     },
@@ -265,7 +266,7 @@ export function newFolderInActiveDir() {
             path: created,
             desc: ja.undo.newFolderDesc,
           });
-          useDirectoryStore.getState().reloadByPath(view.path);
+          useDirectoryStore.getState().reloadByPath(view.path, created);
         })
         .catch((e) => useFileOpsStore.getState().finishOp("", ja.fileOp.error(String(e))));
     },
@@ -290,7 +291,7 @@ export function createNewFileInActiveDir(ext: string, label: string) {
             createdPaths: [created],
             desc: ja.undo.newFileDesc,
           });
-          useDirectoryStore.getState().reloadByPath(dir);
+          useDirectoryStore.getState().reloadByPath(dir, created);
           useUiStore.getState().setFlashPaths(new Set([created]));
           setTimeout(() => useUiStore.getState().setFlashPaths(null), 2000);
         })

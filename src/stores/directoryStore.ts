@@ -73,7 +73,8 @@ interface DirectoryState {
   requestScroll: (tabId: string, index: number) => void;
   clearScroll: (tabId: string) => void;
   applySizeProgress: (scanId: string, path: string, bytes: number, done: boolean) => void;
-  reloadByPath: (path: string) => void;
+  /** selectPath を渡すと再読込後にその項目を選択してスクロールする (リネーム後の追跡用) */
+  reloadByPath: (path: string, selectPath?: string) => void;
   /** 選択やフォルダサイズを保ったまま一覧だけ更新(フォルダ監視の自動更新用) */
   softReload: (tabId: string) => Promise<void>;
 }
@@ -112,6 +113,10 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
           sortAsc: toDownloads ? false : fromDownloads ? true : (prev?.sortAsc ?? true),
           // 同一パスの再読込 (ファイル操作後・F5等) ではフィルタを維持する (解除はEscのみ)
           filter: samePath ? (prev?.filter ?? "") : "",
+          // 選択・カーソル位置も維持 (読込後に存在チェックして調整する)
+          selection: samePath ? (prev?.selection ?? new Set<string>()) : new Set<string>(),
+          anchorIndex: samePath ? (prev?.anchorIndex ?? null) : null,
+          focusIndex: samePath ? (prev?.focusIndex ?? null) : null,
         },
       },
     }));
@@ -148,6 +153,23 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
           [tabId]: { ...s.views[tabId], entries, loading: false, scanId },
         },
       }));
+      // 同一パスの再読込: 選択項目が残っていれば維持、消えていれば
+      // 元のカーソル位置 (同じ行に繰り上がった項目) を選択し直す (リネーム/削除後の上下キー操作用)
+      if (samePath) {
+        const v = get().views[tabId];
+        if (v && v.path === path) {
+          const sorted = visibleSorted(v);
+          const alive = new Set(sorted.map((e) => e.path));
+          const kept = [...v.selection].filter((p) => alive.has(p));
+          if (kept.length > 0) {
+            const idx = sorted.findIndex((e) => e.path === kept[0]);
+            get().setSelection(tabId, new Set(kept), idx >= 0 ? idx : undefined, idx >= 0 ? idx : undefined);
+          } else if (v.focusIndex != null && sorted.length > 0) {
+            const idx = Math.min(v.focusIndex, sorted.length - 1);
+            get().setSelection(tabId, new Set([sorted[idx].path]), idx, idx);
+          }
+        }
+      }
       if (scanId) void startFolderSizeScan(scanId, dirs);
       // 外部変更の自動反映用に監視を開始(同idの旧監視は置き換え)
       void startWatch(`watch-${tabId}`, path).catch(() => {});
@@ -273,11 +295,23 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
   },
 
   // ファイル操作後、対象パスを表示中の全タブを再読込
-  reloadByPath: (path) => {
+  reloadByPath: (path, selectPath) => {
     const norm = path.replace(/[\\/]+$/, "").toLowerCase();
     for (const [tabId, view] of Object.entries(get().views)) {
       if (view.path.replace(/[\\/]+$/, "").toLowerCase() === norm) {
-        void get().load(tabId, view.path);
+        void get().load(tabId, view.path).then(() => {
+          if (!selectPath) return;
+          const v = get().views[tabId];
+          if (!v) return;
+          const sorted = visibleSorted(v);
+          const idx = sorted.findIndex(
+            (e) => e.path.toLowerCase() === selectPath.toLowerCase(),
+          );
+          if (idx >= 0) {
+            get().setSelection(tabId, new Set([sorted[idx].path]), idx, idx);
+            get().requestScroll(tabId, idx);
+          }
+        });
       }
     }
   },

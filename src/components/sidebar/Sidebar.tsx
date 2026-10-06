@@ -9,6 +9,7 @@ import {
   Download,
   FileText,
   Folder,
+  Globe,
   HardDrive,
   Image,
   Monitor,
@@ -199,7 +200,9 @@ function FavoriteItem({ favorite, depth = 1 }: { favorite: Favorite; depth?: num
       }}
       onContextMenu={(e) => favoriteContextMenu(e, favorite)}
     >
-      {isFile ? (
+      {/^https?:\/\//i.test(favorite.path) ? (
+        <Globe size={14} color="var(--color-accent)" />
+      ) : isFile ? (
         <FileText size={14} color="var(--color-accent)" />
       ) : (
         <Pin size={14} color="var(--color-accent)" />
@@ -250,6 +253,16 @@ function groupContextMenu(e: React.MouseEvent, group: FavGroup) {
         title: ja.sidebar.renameGroupTitle,
         initial: group.name,
         onSubmit: (name) => useFavoritesStore.getState().renameGroup(group.name, name),
+      }),
+  });
+  items.push({
+    label: ja.sidebar.addUrl,
+    onClick: () =>
+      useUiStore.getState().openDialog({
+        kind: "input",
+        title: ja.sidebar.addUrlTitle,
+        placeholder: ja.sidebar.addUrlPlaceholder,
+        onSubmit: (url) => useFavoritesStore.getState().addUrl(url, group.name),
       }),
   });
   items.push({ separator: true, label: "" });
@@ -415,6 +428,16 @@ export function Sidebar() {
                   title: ja.sidebar.newGroupTitle,
                   placeholder: ja.sidebar.newGroupPlaceholder,
                   onSubmit: (name) => useFavoritesStore.getState().addGroup(name),
+                }),
+            },
+            {
+              label: ja.sidebar.addUrl,
+              onClick: () =>
+                useUiStore.getState().openDialog({
+                  kind: "input",
+                  title: ja.sidebar.addUrlTitle,
+                  placeholder: ja.sidebar.addUrlPlaceholder,
+                  onSubmit: (url) => useFavoritesStore.getState().addUrl(url),
                 }),
             },
             { separator: true, label: "" },

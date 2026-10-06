@@ -166,7 +166,12 @@
       "Bash(break)",
       "PowerShell(Set-Content *)",
       "PowerShell(cargo check *)",
-      "PowerShell($ws = New-Object -ComObject WScript.Shell; $sc = \"C:\\\\Users\\\\Rocks\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--workspace-custom-explorer\\\\08d7d21b-ae8f-495b-935a-bfbff255d3f3\\\\scratchpad\"; $lnk = $ws.CreateShortcut\\(\"$sc\\\\to-workspace.lnk\"\\); $lnk.TargetPath = \"C:\\\\workspace\"; $lnk.Save\\(\\); $lnk2 = $ws.CreateShortcut\\(\"$sc\\\\to-file.lnk\"\\); $lnk2.TargetPath = \"$sc\\\\pathbar-test.txt\"; $lnk2.Save\\(\\); \"created\")"
+      "PowerShell($ws = New-Object -ComObject WScript.Shell; $sc = \"C:\\\\Users\\\\Rocks\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--workspace-custom-explorer\\\\08d7d21b-ae8f-495b-935a-bfbff255d3f3\\\\scratchpad\"; $lnk = $ws.CreateShortcut\\(\"$sc\\\\to-workspace.lnk\"\\); $lnk.TargetPath = \"C:\\\\workspace\"; $lnk.Save\\(\\); $lnk2 = $ws.CreateShortcut\\(\"$sc\\\\to-file.lnk\"\\); $lnk2.TargetPath = \"$sc\\\\pathbar-test.txt\"; $lnk2.Save\\(\\); \"created\")",
+      "Bash(sed -n '/export function renameSelected/,/^}/p' src/actions/fileActions.ts)",
+      "Bash(sed -n '/export async function deleteSelection\\\\|export function deleteSelection/,/^}/p' src/actions/fileActions.ts)",
+      "Bash(sed -n '/export function newFolderInActiveDir/,/^}/p' src/actions/fileActions.ts)",
+      "Bash(sed -n '/export function createNewFileInActiveDir/,/^}/p' src/actions/fileActions.ts)",
+      "Bash(grep -n -A6 \"GroupDropHeader\\\\b.*group={g}\\\\|groupContextMenu\\(e, group\\)\" src/components/sidebar/Sidebar.tsx)"
     ]
   }
 }

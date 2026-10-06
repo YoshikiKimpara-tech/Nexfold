@@ -26,6 +26,8 @@ interface FavoritesState {
   loaded: boolean;
   load: () => Promise<void>;
   pin: (path: string, isDir: boolean) => void;
+  /** ブラウザURLをお気に入りに追加する (スキーム省略時は https:// を補完) */
+  addUrl: (url: string, group?: string) => void;
   unpin: (path: string) => void;
   isPinned: (path: string) => boolean;
   addGroup: (name: string, parent?: string) => void;
@@ -91,6 +93,21 @@ export const useFavoritesStore = create<FavoritesState>((set, get) => {
       if (get().favorites.some((f) => f.path === path)) return;
       const name = path.replace(/[\\/]+$/, "").split("\\").pop() || path;
       commit({ favorites: [...get().favorites, { name, path, isDir }] });
+    },
+    addUrl: (url, group) => {
+      let u = url.trim();
+      if (!u) return;
+      if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = `https://${u}`;
+      if (get().favorites.some((f) => f.path === u)) return;
+      let name = u;
+      try {
+        name = new URL(u).hostname || u;
+      } catch {
+        // パースできなくても入力のまま登録する
+      }
+      commit({
+        favorites: [...get().favorites, { name, path: u, isDir: false, ...(group ? { group } : {}) }],
+      });
     },
     unpin: (path) => {
       commit({ favorites: get().favorites.filter((f) => f.path !== path) });
