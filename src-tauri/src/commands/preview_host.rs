@@ -6,7 +6,7 @@ use windows::core::{Interface, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::System::Com::{
     CLSIDFromString, CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, CLSCTX_LOCAL_SERVER,
-    COINIT_APARTMENTTHREADED, STGM_READ, STGM_SHARE_DENY_NONE,
+    COINIT_APARTMENTTHREADED, COINIT_MULTITHREADED, STGM_READ, STGM_SHARE_DENY_NONE,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, SetFocus};
 use windows::Win32::UI::Shell::PropertiesSystem::{IInitializeWithFile, IInitializeWithStream};
@@ -46,6 +46,11 @@ struct Session {
 
 static SESSION_GEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static HOOK_GEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+// UIA (スライド番号取得/移動) 用のホストHWND。メインスレッドをブロックしないよう
+// UIA呼び出しはワーカースレッドで行う (ハンドラ側プロセスが重いとCOM呼び出しが数百ms固まるため)
+static UIA_HOST: AtomicIsize = AtomicIsize::new(0);
+static UIA_INFO_BUSY: AtomicBool = AtomicBool::new(false);
+static UIA_DELTA_BUSY: AtomicBool = AtomicBool::new(false);
 
 thread_local! {
     // プレビューハンドラはメインスレッド(STA)でのみ扱う
@@ -65,6 +70,7 @@ unsafe fn stop_on_this_thread(gen: Option<u32>) {
         };
         if matches {
             if let Some(session) = s.borrow_mut().take() {
+                UIA_HOST.store(0, Ordering::Relaxed);
                 let _ = session.handler.Unload();
                 let _ = DestroyWindow(session.host);
             }
@@ -203,6 +209,7 @@ unsafe fn start_on_this_thread(
     match result {
         Ok(()) => {
             let gen = SESSION_GEN.fetch_add(1, Ordering::Relaxed) + 1;
+            UIA_HOST.store(host.0 as isize, Ordering::Relaxed);
             SESSION.with(|s| *s.borrow_mut() = Some(Session { handler, host, gen }));
             Ok(gen)
         }
@@ -260,50 +267,59 @@ unsafe fn find_scrollbar(
     root.FindFirst(TreeScope_Subtree, &cond)
 }
 
-/// (現在スライド, 総数)。取得できないときは (0, 0)
-unsafe fn slide_info_on_this_thread() -> (f64, f64) {
-    SESSION.with(|s| {
-        let borrowed = s.borrow();
-        let Some(session) = borrowed.as_ref() else {
-            return (0.0, 0.0);
-        };
-        (|| -> windows::core::Result<(f64, f64)> {
-            let ua: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
-            let el = find_scrollbar(&ua, session.host)?;
-            let p: IUIAutomationRangeValuePattern =
-                el.GetCurrentPattern(UIA_RangeValuePatternId)?.cast()?;
-            Ok((p.CurrentValue()?, p.CurrentMaximum()?))
-        })()
-        .unwrap_or((0.0, 0.0))
-    })
+/// (現在スライド, 総数)。取得できないときは (0, 0)。
+/// ワーカースレッドで実行する (UIスレッドで呼ぶとハンドラ側が重いときアプリ全体が固まる)
+unsafe fn slide_info_bg() -> (f64, f64) {
+    let hwnd = UIA_HOST.load(Ordering::Relaxed);
+    if hwnd == 0 {
+        return (0.0, 0.0);
+    }
+    // 前回の呼び出しがまだ返っていなければスキップ (ハング時のスレッド積み上がり防止)
+    if UIA_INFO_BUSY.swap(true, Ordering::Acquire) {
+        return (0.0, 0.0);
+    }
+    let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+    let r = (|| -> windows::core::Result<(f64, f64)> {
+        let ua: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
+        let el = find_scrollbar(&ua, HWND(hwnd as _))?;
+        let p: IUIAutomationRangeValuePattern =
+            el.GetCurrentPattern(UIA_RangeValuePatternId)?.cast()?;
+        Ok((p.CurrentValue()?, p.CurrentMaximum()?))
+    })()
+    .unwrap_or((0.0, 0.0));
+    UIA_INFO_BUSY.store(false, Ordering::Release);
+    r
 }
 
 /// スライドを1枚移動する。スクロールバー内の「1画面分移動」ボタンをInvokeする
 /// (RangeValueのSetValueはバーだけ動いて表示が追従しないため、実ボタンを押す)
-unsafe fn slide_delta_on_this_thread(delta: i32) {
-    SESSION.with(|s| {
-        let borrowed = s.borrow();
-        let Some(session) = borrowed.as_ref() else {
-            return;
-        };
-        let _ = (|| -> windows::core::Result<()> {
-            let ua: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
-            let bar = find_scrollbar(&ua, session.host)?;
-            // ボタンは文書順に [1行上, 1画面上, 1画面下, 1行下] (Thumbはボタンでない)
-            let cond = control_type_condition(&ua, UIA_ButtonControlTypeId.0)?;
-            let buttons = bar.FindAll(TreeScope_Subtree, &cond)?;
-            if buttons.Length()? >= 4 {
-                let idx = if delta > 0 { 2 } else { 1 };
-                let btn = buttons.GetElement(idx)?;
-                let ip: IUIAutomationInvokePattern =
-                    btn.GetCurrentPattern(UIA_InvokePatternId)?.cast()?;
-                for _ in 0..delta.abs() {
-                    ip.Invoke()?;
-                }
+unsafe fn slide_delta_bg(delta: i32) {
+    let hwnd = UIA_HOST.load(Ordering::Relaxed);
+    if hwnd == 0 {
+        return;
+    }
+    if UIA_DELTA_BUSY.swap(true, Ordering::Acquire) {
+        return;
+    }
+    let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+    let _ = (|| -> windows::core::Result<()> {
+        let ua: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
+        let bar = find_scrollbar(&ua, HWND(hwnd as _))?;
+        // ボタンは文書順に [1行上, 1画面上, 1画面下, 1行下] (Thumbはボタンでない)
+        let cond = control_type_condition(&ua, UIA_ButtonControlTypeId.0)?;
+        let buttons = bar.FindAll(TreeScope_Subtree, &cond)?;
+        if buttons.Length()? >= 4 {
+            let idx = if delta > 0 { 2 } else { 1 };
+            let btn = buttons.GetElement(idx)?;
+            let ip: IUIAutomationInvokePattern =
+                btn.GetCurrentPattern(UIA_InvokePatternId)?.cast()?;
+            for _ in 0..delta.abs() {
+                ip.Invoke()?;
             }
-            Ok(())
-        })();
-    });
+        }
+        Ok(())
+    })();
+    UIA_DELTA_BUSY.store(false, Ordering::Release);
 }
 
 // ---- プレビュー中のキーボードフック ----
@@ -478,19 +494,18 @@ pub async fn preview_host_stop(window: tauri::WebviewWindow, gen: u32) -> Result
 
 /// (現在スライド, 総数) を返す。取得できないときは (0, 0)
 #[tauri::command]
-pub async fn preview_host_slide(window: tauri::WebviewWindow) -> Result<(f64, f64), AppError> {
-    run_main(&window, move || unsafe { slide_info_on_this_thread() })
+pub async fn preview_host_slide() -> Result<(f64, f64), AppError> {
+    tauri::async_runtime::spawn_blocking(|| unsafe { slide_info_bg() })
+        .await
+        .map_err(|e| AppError::msg(e.to_string()))
 }
 
 /// スライドを delta 枚だけ移動する
 #[tauri::command]
-pub async fn preview_host_slide_delta(
-    window: tauri::WebviewWindow,
-    delta: i32,
-) -> Result<(), AppError> {
-    run_main(&window, move || unsafe {
-        slide_delta_on_this_thread(delta);
-    })
+pub async fn preview_host_slide_delta(delta: i32) -> Result<(), AppError> {
+    tauri::async_runtime::spawn_blocking(move || unsafe { slide_delta_bg(delta) })
+        .await
+        .map_err(|e| AppError::msg(e.to_string()))
 }
 
 /// 指定スライドのテキストを抽出する (pptx/ppsx。ハンドラは選択非対応のためコピー用)

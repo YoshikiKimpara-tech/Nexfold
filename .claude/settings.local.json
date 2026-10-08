@@ -171,7 +171,8 @@
       "Bash(sed -n '/export async function deleteSelection\\\\|export function deleteSelection/,/^}/p' src/actions/fileActions.ts)",
       "Bash(sed -n '/export function newFolderInActiveDir/,/^}/p' src/actions/fileActions.ts)",
       "Bash(sed -n '/export function createNewFileInActiveDir/,/^}/p' src/actions/fileActions.ts)",
-      "Bash(grep -n -A6 \"GroupDropHeader\\\\b.*group={g}\\\\|groupContextMenu\\(e, group\\)\" src/components/sidebar/Sidebar.tsx)"
+      "Bash(grep -n -A6 \"GroupDropHeader\\\\b.*group={g}\\\\|groupContextMenu\\(e, group\\)\" src/components/sidebar/Sidebar.tsx)",
+      "Bash(grep -in 'panic\\\\|error\\\\|failed\\\\|E_\\\\|0x8' __TRACKED_VAR__/bndyg2rwz.output)"
     ]
   }
 }
