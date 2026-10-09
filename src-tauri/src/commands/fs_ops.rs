@@ -68,8 +68,21 @@ impl OpCtx {
 }
 
 /// 総ファイル数と総バイト数を数える(進捗の分母)
+/// FILE_ATTRIBUTE_REPARSE_POINT (ジャンクション/シンボリックリンク)
+const ATTR_REPARSE_POINT: u32 = 0x400;
+
+/// symlink_metadata ではジャンクションも is_dir()=false になるため、属性で判定する
+fn is_reparse_point(meta: &std::fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    meta.file_attributes() & ATTR_REPARSE_POINT != 0
+}
+
 pub(crate) fn collect_totals(path: &Path, count: &mut u64, bytes: &mut u64) -> std::io::Result<()> {
     let meta = path.symlink_metadata()?;
+    // リンクはサイズ集計の対象外 (コピー側で明示エラーにする)
+    if is_reparse_point(&meta) {
+        return Ok(());
+    }
     if meta.is_dir() {
         for e in std::fs::read_dir(path)? {
             let e = e?;
@@ -108,6 +121,14 @@ fn copy_recursive(src: &Path, dst: &Path, ctx: &mut OpCtx) -> Result<(), AppErro
         return Err(AppError::msg("__canceled__"));
     }
     let meta = src.symlink_metadata()?;
+    // ジャンクション/シンボリックリンクは対象外にする。ファイルリンクは暗黙に
+    // リンク先の中身を実体として複製してしまい、移動ではリンクが実体コピーに化けるため
+    if is_reparse_point(&meta) {
+        return Err(AppError::msg(format!(
+            "ジャンクション/シンボリックリンクはコピー・移動できません: {}",
+            src.display()
+        )));
+    }
     if meta.is_dir() {
         std::fs::create_dir_all(dst)?;
         for e in std::fs::read_dir(src)? {
@@ -308,12 +329,22 @@ pub fn cancel_file_op(state: State<'_, OpRegistry>, op_id: String) {
     }
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrashOutcome {
+    /// 実際に削除 (ごみ箱行き/完全削除) できたパス。部分失敗でもUndo対象を正しく追跡できるよう返す
+    pub deleted: Vec<String>,
+    pub errors: Vec<String>,
+}
+
 #[tauri::command]
-pub async fn delete_to_trash(paths: Vec<String>) -> Result<(), AppError> {
+pub async fn delete_to_trash(paths: Vec<String>) -> Result<TrashOutcome, AppError> {
     tauri::async_runtime::spawn_blocking(move || {
+        let mut deleted: Vec<String> = Vec::new();
         let mut errors: Vec<String> = Vec::new();
         for p in &paths {
             if trash::delete(p).is_ok() {
+                deleted.push(p.clone());
                 continue;
             }
             // ネットワーク共有 (UNC / ネットワークドライブ) などごみ箱に入れられない
@@ -324,15 +355,12 @@ pub async fn delete_to_trash(paths: Vec<String>) -> Result<(), AppError> {
             } else {
                 std::fs::remove_file(path)
             };
-            if let Err(e) = fallback {
-                errors.push(format!("{}: {}", p, e));
+            match fallback {
+                Ok(()) => deleted.push(p.clone()),
+                Err(e) => errors.push(format!("{}: {}", p, e)),
             }
         }
-        if errors.is_empty() {
-            Ok(())
-        } else {
-            Err(AppError::msg(errors.join("\n")))
-        }
+        Ok(TrashOutcome { deleted, errors })
     })
     .await
     .map_err(|e| AppError::msg(e.to_string()))?

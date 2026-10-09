@@ -285,8 +285,18 @@ export const useDirectoryStore = create<DirectoryState>((set, get) => ({
         if (!v || v.path !== view.path) return s;
         const alive = new Set(entries.map((e) => e.path));
         const selection = new Set([...v.selection].filter((p) => alive.has(p)));
+        // 並び順が変わっている可能性があるのでanchor/focusも取り直す
+        // (古いインデックスのままだとShift範囲選択が別のファイルを巻き込む)
+        const next = { ...v, entries, selection };
+        let anchorIndex: number | null = null;
+        let focusIndex: number | null = null;
+        if (selection.size > 0) {
+          const idx = visibleSorted(next).findIndex((e) => selection.has(e.path));
+          anchorIndex = idx >= 0 ? idx : null;
+          focusIndex = anchorIndex;
+        }
         return {
-          views: { ...s.views, [tabId]: { ...v, entries, selection } },
+          views: { ...s.views, [tabId]: { ...next, anchorIndex, focusIndex } },
         };
       });
     } catch {

@@ -189,22 +189,25 @@ unsafe fn extract_virtual(data: &IDataObject) -> Vec<String> {
     let locked = GlobalLock(hglobal);
     if !locked.is_null() {
         let size = GlobalSize(hglobal);
-        // FILEGROUPDESCRIPTORW は packed のため read_unaligned でコピーして読む
-        let fgd_ptr = locked as *const FILEGROUPDESCRIPTORW;
-        let count = std::ptr::addr_of!((*fgd_ptr).cItems).read_unaligned() as usize;
-        let item_size = std::mem::size_of::<FILEDESCRIPTORW>();
-        let base = std::ptr::addr_of!((*fgd_ptr).fgd) as *const u8;
-        for i in 0..count {
-            let offset = i * item_size;
-            if 4 + offset + item_size > size {
-                break;
+        // 不正なドラッグ元対策: cItems (先頭4バイト) を読む前にサイズを確認する
+        if size >= std::mem::size_of::<u32>() {
+            // FILEGROUPDESCRIPTORW は packed のため read_unaligned でコピーして読む
+            let fgd_ptr = locked as *const FILEGROUPDESCRIPTORW;
+            let count = std::ptr::addr_of!((*fgd_ptr).cItems).read_unaligned() as usize;
+            let item_size = std::mem::size_of::<FILEDESCRIPTORW>();
+            let base = std::ptr::addr_of!((*fgd_ptr).fgd) as *const u8;
+            for i in 0..count {
+                let offset = i * item_size;
+                if 4 + offset + item_size > size {
+                    break;
+                }
+                let fd: FILEDESCRIPTORW =
+                    std::ptr::read_unaligned(base.add(offset) as *const FILEDESCRIPTORW);
+                // packed構造体のフィールド参照はUBなので値でコピーしてから使う
+                let name_buf: [u16; 260] = fd.cFileName;
+                let name_end = name_buf.iter().position(|&c| c == 0).unwrap_or(260);
+                names.push(String::from_utf16_lossy(&name_buf[..name_end]));
             }
-            let fd: FILEDESCRIPTORW =
-                std::ptr::read_unaligned(base.add(offset) as *const FILEDESCRIPTORW);
-            // packed構造体のフィールド参照はUBなので値でコピーしてから使う
-            let name_buf: [u16; 260] = fd.cFileName;
-            let name_end = name_buf.iter().position(|&c| c == 0).unwrap_or(260);
-            names.push(String::from_utf16_lossy(&name_buf[..name_end]));
         }
         let _ = GlobalUnlock(hglobal);
     }

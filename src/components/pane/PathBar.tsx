@@ -86,7 +86,9 @@ export function PathBar({ paneId }: Props) {
 
   // 表示中のフォルダをワンクリックでお気に入り登録/解除できる星ボタン
   const pinPath = normalizeForPin(tab.path);
-  const pinned = useFavoritesStore((s) => s.favorites.some((f) => f.path === pinPath));
+  const pinned = useFavoritesStore((s) =>
+    s.favorites.some((f) => f.path.toLowerCase() === pinPath.toLowerCase()),
+  );
   const togglePinned = () => {
     const fav = useFavoritesStore.getState();
     if (pinned) fav.unpin(pinPath);

@@ -47,7 +47,7 @@ src/
 | `tabsStore` | session.json | ペイン×タブ×履歴。`Pane{left,right}` / `Tab{id,path,history,historyIndex}`。navigate/goBack/goUp、タブ移動・分割・ワークスペース適用 |
 | `directoryStore` | — | タブごとの `DirView`(entries/sort/selection/focusIndex/folderSizes/scanId)。load/softReload/dispose、サイズスキャンとフォルダ監視のライフサイクル管理 |
 | `settingsStore` | settings.json | 全設定(下記 §8)。300msデバウンス保存。未知キー除去+不足キー補完のマイグレーション |
-| `favoritesStore` | favorites.json | お気に入り(`{name,path,isDir?,group?}`)・グループ(2階層ネスト、`FavGroup{name,parent?}`)・折りたたみ状態。`exportJson(includeUngrouped, topGroups)` / `importJson(json, "merge"\|"replace")` でJSON入出力 |
+| `favoritesStore` | favorites.json | お気に入り(`{name,path,isDir?,group?}`)・グループ(2階層ネスト、`FavGroup{name,parent?}`)・折りたたみ状態。`exportJson(includeUngrouped, topGroups)` / `importJson(json, "merge"\|"replace")` でJSON入出力、`addUrl(url, group?)` でブラウザURL登録 |
 | `recentDirsStore` | recent.json | 最近開いたフォルダ(コマンドパレットの候補) |
 | `workspacesStore` | workspaces.json | 名前付きタブレイアウト。`apply()` は「single保存×現在dual」のとき false を返し、呼び出し側が PaneChoiceDialog を出す |
 | `fileOpsStore` | — | アプリ内クリップボード状態、進行中操作の進捗、ステータスバーメッセージ |

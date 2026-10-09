@@ -174,12 +174,22 @@ export function SearchResultsOverlay() {
         }).then(async (ok) => {
           if (!ok) return;
           try {
-            await deleteToTrash(paths);
-            useUndoStore
-              .getState()
-              .push({ kind: "delete", paths, desc: ja.undo.deleteDesc(paths.length) });
-            useSearchStore.getState().removeEntries(paths);
+            const outcome = await deleteToTrash(paths);
+            if (outcome.deleted.length > 0) {
+              useUndoStore.getState().push({
+                kind: "delete",
+                paths: outcome.deleted,
+                desc: ja.undo.deleteDesc(outcome.deleted.length),
+              });
+              useSearchStore.getState().removeEntries(outcome.deleted);
+            }
             setSelected(new Set());
+            if (outcome.errors.length > 0) {
+              void appAlert(
+                `${outcome.errors.join("\n")}\n${ja.dialogs.opFailedHint}`,
+                ja.dialogs.opFailedDelete,
+              );
+            }
           } catch (err) {
             // 使用中ファイルなどで削除に失敗したらポップアップで通知する
             void appAlert(`${String(err)}\n${ja.dialogs.opFailedHint}`, ja.dialogs.opFailedDelete);

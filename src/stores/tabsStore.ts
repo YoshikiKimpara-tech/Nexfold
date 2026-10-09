@@ -215,6 +215,7 @@ export const useTabsStore = create<TabsState>((set, get) => {
       for (const t of pane.tabs) useDirectoryStore.getState().dispose(t.id);
       const fresh = makeTab("");
       set({ panes: { ...s.panes, [paneId]: { ...pane, tabs: [fresh], activeTabId: fresh.id } } });
+      loadDir(fresh.id, fresh.path); // ビューを作らないとFileListが何も描画しない
       persist(get());
     },
 

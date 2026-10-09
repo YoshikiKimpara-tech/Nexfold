@@ -41,13 +41,16 @@ export function useKeyboardShortcuts() {
 
       const target = e.target as HTMLElement;
       if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") {
+        const isFilterInput =
+          target instanceof HTMLInputElement && target.dataset.filterTab != null;
         // 空のフィルタ入力欄はショートカットを妨げない
         // (CapsLock等のIME切替でフォーカスだけ移った状態でも Delete や Ctrl+Shift+N が効くように)
-        const emptyFilterInput =
-          target instanceof HTMLInputElement &&
-          target.dataset.filterTab != null &&
-          target.value === "";
-        if (!emptyFilterInput) return;
+        const emptyFilterInput = isFilterInput && target.value === "";
+        // 絞り込み中でも ↑↓/Enter は一覧の選択移動・オープンとして扱う
+        // (初回の1打が無視されないように、入力中でも素通しする)
+        const listNavKey =
+          isFilterInput && (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "Enter");
+        if (!emptyFilterInput && !listNavKey) return;
       }
 
       // インクリメンタルフィルタ中: Esc=解除 / Backspace=1文字削除

@@ -29,7 +29,13 @@ export const moveItems = (opId: string, sources: string[], destDir: string, over
 
 export const cancelFileOp = (opId: string) => invoke<void>("cancel_file_op", { opId });
 
-export const deleteToTrash = (paths: string[]) => invoke<void>("delete_to_trash", { paths });
+/** 部分失敗でも「実際に削除できたもの」を返す (Undo対象の正確な追跡用) */
+export interface TrashOutcome {
+  deleted: string[];
+  errors: string[];
+}
+export const deleteToTrash = (paths: string[]) =>
+  invoke<TrashOutcome>("delete_to_trash", { paths });
 
 export const createFolder = (parent: string, name: string) =>
   invoke<string>("create_folder", { parent, name });

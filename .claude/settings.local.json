@@ -172,7 +172,14 @@
       "Bash(sed -n '/export function newFolderInActiveDir/,/^}/p' src/actions/fileActions.ts)",
       "Bash(sed -n '/export function createNewFileInActiveDir/,/^}/p' src/actions/fileActions.ts)",
       "Bash(grep -n -A6 \"GroupDropHeader\\\\b.*group={g}\\\\|groupContextMenu\\(e, group\\)\" src/components/sidebar/Sidebar.tsx)",
-      "Bash(grep -in 'panic\\\\|error\\\\|failed\\\\|E_\\\\|0x8' __TRACKED_VAR__/bndyg2rwz.output)"
+      "Bash(grep -in 'panic\\\\|error\\\\|failed\\\\|E_\\\\|0x8' __TRACKED_VAR__/bndyg2rwz.output)",
+      "Bash(xargs wc -l)",
+      "Bash(grep -n \"fn normalize\\\\|fn strip_long_path\\\\|\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\?\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\|fn to_wide\\\\|OsStr::new\\\\|encode_wide\" commands/*.rs)",
+      "Bash(awk '{print $5, $9}')",
+      "Bash(cargo check *)",
+      "PowerShell(New-Item *)",
+      "Bash(cygpath -w C:/Users/Rocks/AppData/Local/Temp/claude/C--workspace-custom-explorer/08d7d21b-ae8f-495b-935a-bfbff255d3f3/scratchpad/junction-test/link)",
+      "Bash(cmd //c 'rmdir __CMDSUB_OUTPUT__')"
     ]
   }
 }

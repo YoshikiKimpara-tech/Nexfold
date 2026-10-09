@@ -79,11 +79,20 @@ export async function transferItems(sources: string[], destDir: string, mode: "c
     if (mode === "move") {
       const created = await moveItems(opId, sources, destDir, overwrite);
       reloadSourceDirs(sources);
-      useUndoStore.getState().push({
-        kind: "move",
-        items: sources.map((s) => ({ from: s, to: `${destDir}\\${basename(s)}` })),
-        desc: ja.undo.moveDesc(sources.length),
+      // Undoは「実際に移動されたもの」だけを対象にする
+      // (同一フォルダへの移動やスキップ・キャンセル分は created に含まれない)
+      const srcByName = new Map(sources.map((s) => [basename(s).toLowerCase(), s]));
+      const moved = created.flatMap((to) => {
+        const from = srcByName.get(basename(to).toLowerCase());
+        return from ? [{ from, to }] : [];
       });
+      if (moved.length > 0) {
+        useUndoStore.getState().push({
+          kind: "move",
+          items: moved,
+          desc: ja.undo.moveDesc(moved.length),
+        });
+      }
       notifyDone(created);
     } else {
       // 実際に作成されたパス (複製時は「- コピー」名) をUndoに積む
@@ -119,13 +128,15 @@ export async function undoLast() {
   }
   try {
     switch (entry.kind) {
-      case "copy":
+      case "copy": {
         // コピーの取り消し = 作成物をごみ箱へ(完全削除はしない)
-        await deleteToTrash(entry.createdPaths);
+        const o = await deleteToTrash(entry.createdPaths);
+        if (o.errors.length > 0) throw new Error(o.errors.join("\n"));
         for (const p of new Set(entry.createdPaths.map(parentOf))) {
           useDirectoryStore.getState().reloadByPath(p);
         }
         break;
+      }
       case "move": {
         // 元の場所へ移動し直す(元親フォルダごとにまとめて)
         const byParent = new Map<string, { from: string; to: string }[]>();
@@ -161,10 +172,12 @@ export async function undoLast() {
         }
         break;
       }
-      case "newFolder":
-        await deleteToTrash([entry.path]);
+      case "newFolder": {
+        const o = await deleteToTrash([entry.path]);
+        if (o.errors.length > 0) throw new Error(o.errors.join("\n"));
         useDirectoryStore.getState().reloadByPath(parentOf(entry.path));
         break;
+      }
     }
     status(ja.undo.done(entry.desc));
   } catch (e) {
@@ -214,10 +227,23 @@ export async function deleteSelection() {
   });
   if (!ok) return;
   try {
-    await deleteToTrash(paths);
-    useUndoStore.getState().push({ kind: "delete", paths, desc: ja.undo.deleteDesc(paths.length) });
+    const outcome = await deleteToTrash(paths);
+    // 部分失敗でも、消せた分はUndoできるようにする
+    if (outcome.deleted.length > 0) {
+      useUndoStore.getState().push({
+        kind: "delete",
+        paths: outcome.deleted,
+        desc: ja.undo.deleteDesc(outcome.deleted.length),
+      });
+    }
+    if (outcome.errors.length > 0) {
+      // 使用中ファイルなどで削除に失敗したらポップアップで通知する
+      void appAlert(
+        `${outcome.errors.join("\n")}\n${ja.dialogs.opFailedHint}`,
+        ja.dialogs.opFailedDelete,
+      );
+    }
   } catch (e) {
-    // 使用中ファイルなどで削除に失敗したらポップアップで通知する
     void appAlert(`${String(e)}\n${ja.dialogs.opFailedHint}`, ja.dialogs.opFailedDelete);
   } finally {
     useDirectoryStore.getState().reloadByPath(view.path);

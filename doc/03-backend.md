@@ -1,6 +1,6 @@
 # バックエンド設計 (Rust / Tauri)
 
-対象: `src-tauri/src/` 配下。バージョン 1.4.6 時点の実装ベース。
+対象: `src-tauri/src/` 配下。バージョン 1.4.10 時点の実装ベース。
 
 ## 1. モジュール構成
 
@@ -115,8 +115,8 @@ src-tauri/src/
 | `preview_host_start(path, x, y, w, h, scale)` | 拡張子から `AssocQueryStringW(ASSOCSTR_SHELLEXTENSION)` で IPreviewHandler CLSID を解決し `CLSCTX_LOCAL_SERVER` で起動。メインウィンドウ上に STATIC 子ウィンドウ(白背景)をホストとして作り、そこへハンドラを埋め込む。座標は**物理ピクセル**(CSS×devicePixelRatio)。世代番号(gen)を返す |
 | `preview_host_resize(x, y, w, h, scale)` | ホスト子ウィンドウの位置・サイズ変更(最大化・テキスト並列表示の追従) |
 | `preview_host_stop(gen)` | 世代一致時のみ破棄(React StrictMode の古いstopが新セッションを壊さないように) |
-| `preview_host_slide()` | `(current, total)`。UIオートメーションでハンドラ内スクロールバーの RangeValue を読む(値=スライド番号) |
-| `preview_host_slide_delta(delta)` | スライド移動。スクロールバーの「1画面分」ページボタンを InvokePattern で押す(SetValueはバーだけ動いて画面が変わらないため) |
+| `preview_host_slide()` | `(current, total)`。UIオートメーションでハンドラ内スクロールバーの RangeValue を読む(値=スライド番号)。**ワーカースレッド(MTA)で実行**(UIスレッドだとハンドラ側が重い瞬間にアプリ全体が固まるため)。前回呼び出しが未完ならスキップ |
+| `preview_host_slide_delta(delta)` | スライド移動。スクロールバーの「1画面分」ページボタンを InvokePattern で押す(SetValueはバーだけ動いて画面が変わらないため)。同じくワーカースレッド実行 + busyガード |
 | `pptx_slide_count(path)` | pptx/ppsx はzipなので `ppt/slides/slideN.xml` を数える(旧形式は0) |
 | `pptx_slide_text(path, slide)` / `pptx_all_text(path)` | スライドXMLから `<a:t>` ランを段落単位で抽出(テキスト並列表示・コピー用) |
 | `preview_keys_start(capture_nav)` → gen | **常駐**低レベルキーフック(WH_KEYBOARD_LL、一度張ったら外さない)を有効化。Space/Escは常に、`capture_nav=true` なら ↑↓/PgUp/PgDn/Tab も奪って `preview:key`(仮想キーコード)をemit。前面ウィンドウのPIDが自プロセスのときだけ反応 |

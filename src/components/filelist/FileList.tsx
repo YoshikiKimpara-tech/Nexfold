@@ -337,10 +337,9 @@ export function FileList({ paneId, tabId }: Props) {
               if (e.key === "Escape") {
                 useDirectoryStore.getState().setFilter(tabId, "");
                 (e.target as HTMLInputElement).blur();
-              } else if (e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp") {
-                // フォーカスを一覧へ戻して矢印キーで選択できるようにする
-                (e.target as HTMLInputElement).blur();
               }
+              // ↑↓/Enter はそのままwindowへバブルさせ、グローバルショートカット側が
+              // 一覧の選択移動・オープンとして処理する (フォーカスは入力欄に残し、続けて絞り込める)
             }}
           />
           <span className="filter-count">{ja.list.filterCount(sorted.length)}</span>

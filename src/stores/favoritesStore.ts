@@ -90,7 +90,7 @@ export const useFavoritesStore = create<FavoritesState>((set, get) => {
       }
     },
     pin: (path, isDir) => {
-      if (get().favorites.some((f) => f.path === path)) return;
+      if (get().isPinned(path)) return;
       const name = path.replace(/[\\/]+$/, "").split("\\").pop() || path;
       commit({ favorites: [...get().favorites, { name, path, isDir }] });
     },
@@ -110,9 +110,14 @@ export const useFavoritesStore = create<FavoritesState>((set, get) => {
       });
     },
     unpin: (path) => {
-      commit({ favorites: get().favorites.filter((f) => f.path !== path) });
+      // Windowsのパスは大文字小文字を区別しない
+      const key = path.toLowerCase();
+      commit({ favorites: get().favorites.filter((f) => f.path.toLowerCase() !== key) });
     },
-    isPinned: (path) => get().favorites.some((f) => f.path === path),
+    isPinned: (path) => {
+      const key = path.toLowerCase();
+      return get().favorites.some((f) => f.path.toLowerCase() === key);
+    },
     addGroup: (name, parent) => {
       const n = name.trim();
       if (!n || get().groups.some((g) => g.name === n)) return;
