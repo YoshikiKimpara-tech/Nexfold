@@ -189,7 +189,10 @@ export function DndProvider({ children }: { children: ReactNode }) {
     if (ui.drag?.kind === "favorite" && ui.drag.favoriteReorderable) {
       after = over?.type === "fav" && !!over.favPath && pointerInLowerHalf(e);
     } else if (ui.drag?.kind === "favGroup") {
-      after = over?.type === "group" && !!over.group && pointerInLowerHalf(e);
+      after =
+        ((over?.type === "group" && !!over.group) ||
+          (over?.type === "fav" && !!over.favPath)) &&
+        pointerInLowerHalf(e);
     } else {
       return;
     }
@@ -257,11 +260,26 @@ export function DndProvider({ children }: { children: ReactNode }) {
     }
 
     // グループヘッダーのドラッグ = グループの並び替え
+    // (お気に入り項目の位置へも挿入でき、お気に入りと混在した順に並べられる)
     if (current.kind === "favGroup") {
-      if (current.groupName && over.type === "group") {
-        useFavoritesStore
-          .getState()
-          .reorderGroup(current.groupName, over.group ?? null, pointerInLowerHalf(e));
+      if (!current.groupName) return;
+      const fav = useFavoritesStore.getState();
+      if (over.type === "group") {
+        if (over.group) {
+          fav.placeChild(
+            { kind: "group", id: current.groupName },
+            { kind: "group", id: over.group },
+            pointerInLowerHalf(e),
+          );
+        } else {
+          fav.placeChild({ kind: "group", id: current.groupName }, { kind: "top" }, false);
+        }
+      } else if (over.type === "fav" && over.favPath) {
+        fav.placeChild(
+          { kind: "group", id: current.groupName },
+          { kind: "fav", id: over.favPath },
+          pointerInLowerHalf(e),
+        );
       }
       return;
     }
@@ -276,7 +294,13 @@ export function DndProvider({ children }: { children: ReactNode }) {
       }
       // 別のお気に入り項目へのドロップ = 並び替え(上半分=前へ / 下半分=後ろへ挿入)
       if (over.type === "fav" && over.favPath && current.favoriteReorderable) {
-        useFavoritesStore.getState().reorder(path, over.favPath, pointerInLowerHalf(e));
+        useFavoritesStore
+          .getState()
+          .placeChild(
+            { kind: "fav", id: path },
+            { kind: "fav", id: over.favPath },
+            pointerInLowerHalf(e),
+          );
         return;
       }
       if (current.favoriteIsDir === false) {

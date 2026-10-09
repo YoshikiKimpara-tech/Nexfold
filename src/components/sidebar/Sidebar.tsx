@@ -20,7 +20,12 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import { listDrives } from "../../ipc/commands";
 import { ja } from "../../i18n/ja";
-import { useFavoritesStore, type FavGroup, type Favorite } from "../../stores/favoritesStore";
+import {
+  orderedChildren,
+  useFavoritesStore,
+  type FavGroup,
+  type Favorite,
+} from "../../stores/favoritesStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useTabsStore } from "../../stores/tabsStore";
 import { appConfirm, useUiStore, type MenuItem } from "../../stores/uiStore";
@@ -171,7 +176,10 @@ function FavoriteItem({ favorite, depth = 1 }: { favorite: Favorite; depth?: num
     data: { kind: "favorite", path: favorite.path, isDir: !isFile, fromFavorites: true },
   });
   const reorderDragging = useUiStore(
-    (s) => s.drag?.kind === "favorite" && !!s.drag.favoriteReorderable,
+    (s) =>
+      (s.drag?.kind === "favorite" && !!s.drag.favoriteReorderable) ||
+      // サブグループのヘッダーもお気に入り項目の位置へ挿入できる
+      s.drag?.kind === "favGroup",
   );
   const fileDragging = useUiStore((s) => s.drag?.kind === "file");
   // 挿入位置インジケータ: 上半分ホバー=上辺の線(前へ)、下半分=下辺の線(後ろへ)
@@ -281,8 +289,13 @@ function GroupBlock({ group, depth }: { group: FavGroup; depth: 1 | 2 }) {
   const collapsed = useFavoritesStore((s) => s.collapsed);
   const toggleCollapsed = useFavoritesStore((s) => s.toggleCollapsed);
 
+  const childOrder = useFavoritesStore((s) => s.childOrder);
   const members = favorites.filter((f) => f.group === group.name);
   const subs = depth === 1 ? groups.filter((g) => g.parent === group.name) : [];
+  // お気に入りとサブグループを childOrder の混在順で描画する (D&Dで自由に並べ替え可能)
+  const children = orderedChildren({ favorites, groups, childOrder }, group.name).filter(
+    (c) => c.kind === "fav" || depth === 1,
+  );
   const total =
     members.length +
     subs.reduce((sum, s) => sum + favorites.filter((f) => f.group === s.name).length, 0);
@@ -303,12 +316,13 @@ function GroupBlock({ group, depth }: { group: FavGroup; depth: 1 | 2 }) {
       </GroupDropHeader>
       {!isCollapsed && (
         <>
-          {members.map((f) => (
-            <FavoriteItem key={f.path} favorite={f} depth={depth} />
-          ))}
-          {subs.map((s) => (
-            <GroupBlock key={s.name} group={s} depth={2} />
-          ))}
+          {children.map((c) =>
+            c.kind === "fav" ? (
+              <FavoriteItem key={c.fav.path} favorite={c.fav} depth={depth} />
+            ) : (
+              <GroupBlock key={c.group.name} group={c.group} depth={2} />
+            ),
+          )}
         </>
       )}
     </div>
@@ -377,6 +391,7 @@ export function Sidebar() {
   const sidebarWidth = useSettingsStore((s) => s.sidebarWidth);
   const favorites = useFavoritesStore((s) => s.favorites);
   const groups = useFavoritesStore((s) => s.groups);
+  const childOrder = useFavoritesStore((s) => s.childOrder);
   const [drives, setDrives] = useState<DriveInfo[]>([]);
   const [systemDirs, setSystemDirs] = useState<{
     desktop: string;
@@ -458,16 +473,13 @@ export function Sidebar() {
         <EmptyFavoritesHint />
       ) : (
         <>
-          {favorites
-            .filter((f) => !f.group || !groups.some((g) => g.name === f.group))
-            .map((f) => (
-              <FavoriteItem key={f.path} favorite={f} />
-            ))}
-          {groups
-            .filter((g) => !g.parent)
-            .map((g) => (
-              <GroupBlock key={g.name} group={g} depth={1} />
-            ))}
+          {orderedChildren({ favorites, groups, childOrder }, "").map((c) =>
+            c.kind === "fav" ? (
+              <FavoriteItem key={c.fav.path} favorite={c.fav} />
+            ) : (
+              <GroupBlock key={c.group.name} group={c.group} depth={1} />
+            ),
+          )}
         </>
       )}
 
