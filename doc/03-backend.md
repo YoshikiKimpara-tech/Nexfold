@@ -102,7 +102,7 @@ src-tauri/src/
 | `is_default_folder_app()` | Folder キーが現在のexeを指しているか |
 | `take_startup_dirs()` | 起動引数で渡されたフォルダを一度だけ取り出す(StartupDirs state) |
 | `restore_from_trash(paths)` | `trash::os_limited::list()` から元パス一致を探し `restore_all`(複数候補は削除時刻が最新を採用) |
-| `read_text_preview(path)` | 先頭最大200,000バイトを `from_utf8_lossy` で返す |
+| `read_text_preview(path, max_bytes?)` | 先頭最大200,000バイト(既定)を返す。HTMLレンダリングは8MB・md整形は2MBを指定(途中で切るとHTMLの描画が壊れるため)。上限16MB |
 | `start_watch(watch_id, path)` | notify `NonRecursive` 監視。400msデバウンスで `fs:changed` をemit |
 | `stop_watch(watch_id)` | watcherをdropして停止 |
 | `list_shell_new()` | レジストリ(HKCR)の ShellNew を列挙(NullFile/Data/FileName の3形式、FileNameは %WINDIR%\ShellNew → Templates の順で解決)。Win11ストア版メモ帳で欠ける `.txt` は自前でフォールバック追加 |
@@ -112,7 +112,7 @@ src-tauri/src/
 
 | コマンド | 説明 |
 |---|---|
-| `preview_host_start(path, x, y, w, h, scale)` | 拡張子から `AssocQueryStringW(ASSOCSTR_SHELLEXTENSION)` で IPreviewHandler CLSID を解決し `CLSCTX_LOCAL_SERVER` で起動。メインウィンドウ上に STATIC 子ウィンドウ(白背景)をホストとして作り、そこへハンドラを埋め込む。座標は**物理ピクセル**(CSS×devicePixelRatio)。世代番号(gen)を返す |
+| `preview_host_start(path, x, y, w, h, scale)` | 拡張子から `AssocQueryStringW(ASSOCSTR_SHELLEXTENSION)` で IPreviewHandler CLSID を解決し `CLSCTX_LOCAL_SERVER` で起動。メインウィンドウ上に STATIC 子ウィンドウ(白背景)をホストとして作り、そこへハンドラを埋め込む。座標は**物理ピクセル**(CSS×devicePixelRatio)。世代番号(gen)を返す。**専用STAスレッド(メッセージポンプ付き)がホスト窓とハンドラを所有**し、start/resize/stop はそこで実行(大きいファイルの DoPreview/Unload が数秒ブロックしてもUIが固まらない) |
 | `preview_host_resize(x, y, w, h, scale)` | ホスト子ウィンドウの位置・サイズ変更(最大化・テキスト並列表示の追従) |
 | `preview_host_stop(gen)` | 世代一致時のみ破棄(React StrictMode の古いstopが新セッションを壊さないように) |
 | `preview_host_slide()` | `(current, total)`。UIオートメーションでハンドラ内スクロールバーの RangeValue を読む(値=スライド番号)。**ワーカースレッド(MTA)で実行**(UIスレッドだとハンドラ側が重い瞬間にアプリ全体が固まるため)。前回呼び出しが未完ならスキップ |

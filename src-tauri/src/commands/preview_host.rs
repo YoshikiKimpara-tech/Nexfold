@@ -25,11 +25,13 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::OnceLock;
 use tauri::{Emitter, Manager};
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, CreateWindowExW, DestroyWindow, FindWindowExW, GetForegroundWindow,
-    GetWindowLongPtrW, GetWindowThreadProcessId, SetWindowLongPtrW, SetWindowPos,
-    SetWindowsHookExW, GWL_STYLE, HHOOK, HWND_TOP, KBDLLHOOKSTRUCT, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOSIZE, SWP_NOZORDER, WH_KEYBOARD_LL, WINDOW_EX_STYLE, WM_KEYDOWN, WS_CHILD,
+    CallNextHookEx, CreateWindowExW, DestroyWindow, DispatchMessageW, FindWindowExW,
+    GetForegroundWindow, GetMessageW, GetWindowLongPtrW, GetWindowThreadProcessId, PeekMessageW,
+    PostThreadMessageW, SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW, TranslateMessage,
+    GWL_STYLE, HHOOK, HWND_TOP, KBDLLHOOKSTRUCT, MSG, PM_NOREMOVE, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SWP_NOZORDER, WH_KEYBOARD_LL, WINDOW_EX_STYLE, WM_APP, WM_KEYDOWN, WS_CHILD,
     WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_VISIBLE,
 };
 
@@ -53,8 +55,61 @@ static UIA_INFO_BUSY: AtomicBool = AtomicBool::new(false);
 static UIA_DELTA_BUSY: AtomicBool = AtomicBool::new(false);
 
 thread_local! {
-    // プレビューハンドラはメインスレッド(STA)でのみ扱う
+    // プレビューハンドラは専用STAスレッドでのみ扱う (run_previewのタスクとして実行)
     static SESSION: RefCell<Option<Session>> = const { RefCell::new(None) };
+}
+
+// ---- プレビューホスト専用STAスレッド ----
+// DoPreview / Unload は大きいファイルで数秒ブロックするため、UIスレッドでは実行しない。
+// ホスト子ウィンドウとハンドラCOMはこのスレッドが所有する (ウィンドウの作成/破棄も同スレッド)
+type PreviewTask = Box<dyn FnOnce() + Send>;
+static PREVIEW_TX: OnceLock<std::sync::Mutex<std::sync::mpsc::Sender<PreviewTask>>> =
+    OnceLock::new();
+static PREVIEW_TID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+fn run_preview<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, AppError> {
+    let tx = PREVIEW_TX
+        .get_or_init(|| {
+            let (tx, rx) = std::sync::mpsc::channel::<PreviewTask>();
+            let (ready_tx, ready_rx) = std::sync::mpsc::channel::<()>();
+            std::thread::spawn(move || unsafe {
+                let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+                let mut msg = MSG::default();
+                // メッセージキューを作成してからスレッドIDを公開 (PostThreadMessageの取りこぼし防止)
+                let _ = PeekMessageW(&mut msg, None, WM_APP, WM_APP, PM_NOREMOVE);
+                PREVIEW_TID.store(GetCurrentThreadId(), Ordering::Release);
+                let _ = ready_tx.send(());
+                loop {
+                    // 溜まったタスクを処理してからメッセージポンプへ (COMマーシャリングに必須)
+                    while let Ok(task) = rx.try_recv() {
+                        task();
+                    }
+                    if !GetMessageW(&mut msg, None, 0, 0).as_bool() {
+                        break;
+                    }
+                    let _ = TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+            });
+            let _ = ready_rx.recv();
+            std::sync::Mutex::new(tx)
+        })
+        .lock()
+        .map_err(|_| AppError::msg("preview thread poisoned"))?
+        .clone();
+    let (rtx, rrx) = std::sync::mpsc::channel();
+    tx.send(Box::new(move || {
+        let _ = rtx.send(f());
+    }))
+    .map_err(|e| AppError::msg(e.to_string()))?;
+    // GetMessage待ちのスレッドを起こす
+    let tid = PREVIEW_TID.load(Ordering::Acquire);
+    if tid != 0 {
+        unsafe {
+            let _ = PostThreadMessageW(tid, WM_APP, WPARAM(0), LPARAM(0));
+        }
+    }
+    rrx.recv().map_err(|e| AppError::msg(e.to_string()))
 }
 
 /// {8895b1c6-b41f-4c1c-a562-0d564250836f} = プレビューハンドラのShell拡張カテゴリ
@@ -466,30 +521,42 @@ pub async fn preview_host_start(
         .hwnd()
         .map_err(|e| AppError::msg(e.to_string()))?
         .0 as isize;
-    run_main(&window, move || unsafe {
-        start_on_this_thread(HWND(parent as _), &path, x, y, w, h, scale)
-    })?
+    // 専用STAスレッドで実行 (大きいファイルのDoPreviewでUIを固めない)
+    tauri::async_runtime::spawn_blocking(move || {
+        run_preview(move || unsafe {
+            start_on_this_thread(HWND(parent as _), &path, x, y, w, h, scale)
+        })?
+    })
+    .await
+    .map_err(|e| AppError::msg(e.to_string()))?
 }
 
 #[tauri::command]
 pub async fn preview_host_resize(
-    window: tauri::WebviewWindow,
     x: i32,
     y: i32,
     w: i32,
     h: i32,
     scale: f64,
 ) -> Result<(), AppError> {
-    run_main(&window, move || unsafe {
-        resize_on_this_thread(x, y, w, h, scale);
+    tauri::async_runtime::spawn_blocking(move || {
+        run_preview(move || unsafe {
+            resize_on_this_thread(x, y, w, h, scale);
+        })
     })
+    .await
+    .map_err(|e| AppError::msg(e.to_string()))?
 }
 
 #[tauri::command]
-pub async fn preview_host_stop(window: tauri::WebviewWindow, gen: u32) -> Result<(), AppError> {
-    run_main(&window, move || unsafe {
-        stop_on_this_thread(Some(gen));
+pub async fn preview_host_stop(gen: u32) -> Result<(), AppError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        run_preview(move || unsafe {
+            stop_on_this_thread(Some(gen));
+        })
     })
+    .await
+    .map_err(|e| AppError::msg(e.to_string()))?
 }
 
 /// (現在スライド, 総数) を返す。取得できないときは (0, 0)

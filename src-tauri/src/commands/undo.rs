@@ -83,12 +83,17 @@ fn decode_preview(buf: &[u8]) -> String {
 
 /// テキストプレビュー用の先頭読み出し
 #[tauri::command]
-pub async fn read_text_preview(path: String) -> Result<TextPreview, AppError> {
+pub async fn read_text_preview(
+    path: String,
+    max_bytes: Option<u64>,
+) -> Result<TextPreview, AppError> {
     tauri::async_runtime::spawn_blocking(move || {
         use std::io::Read;
+        // 既定200KB。HTMLレンダリング等は呼び出し側が大きめの上限を指定する (最大16MB)
+        let cap = max_bytes.unwrap_or(PREVIEW_MAX).min(16_000_000);
         let meta = std::fs::metadata(&path)?;
         let mut file = std::fs::File::open(&path)?;
-        let mut buf = vec![0u8; PREVIEW_MAX.min(meta.len()) as usize];
+        let mut buf = vec![0u8; cap.min(meta.len()) as usize];
         file.read_exact(&mut buf)?;
         // UTF-16 (BOM付き) はNULを含むため、BOMなしでNULがあればバイナリとみなす
         let has_bom = buf.starts_with(&[0xEF, 0xBB, 0xBF])
@@ -101,7 +106,7 @@ pub async fn read_text_preview(path: String) -> Result<TextPreview, AppError> {
             } else {
                 decode_preview(&buf)
             },
-            truncated: meta.len() > PREVIEW_MAX,
+            truncated: meta.len() > cap,
             binary,
         })
     })

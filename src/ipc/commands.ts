@@ -120,8 +120,8 @@ export interface TextPreview {
   binary?: boolean;
 }
 
-export const readTextPreview = (path: string) =>
-  invoke<TextPreview>("read_text_preview", { path });
+export const readTextPreview = (path: string, maxBytes?: number) =>
+  invoke<TextPreview>("read_text_preview", { path, maxBytes });
 
 /** 選択項目を destDir\baseName.zip に圧縮する (衝突時は " (2)" 付与)。作成したzipのパスを返す */
 export const zipCreate = (opId: string, sources: string[], destDir: string, baseName: string) =>

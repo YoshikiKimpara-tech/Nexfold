@@ -784,10 +784,13 @@ export function PreviewOverlay() {
     setPptxTextMode(false);
     setPptxText("");
     if (!isOpen || !isText) return;
-    void readTextPreview(path)
+    // HTMLは途中で切ると描画が壊れる(真っ白になる)ため上限を大きく取る。
+    // mdも整形表示用に広げる (markedのパース時間とのバランスで2MB)
+    const cap = isHtml ? 8_000_000 : ext === "md" ? 2_000_000 : undefined;
+    void readTextPreview(path, cap)
       .then(setText)
       .catch(() => setText({ text: ja.preview.unsupported, truncated: false }));
-  }, [isOpen, path, isText]);
+  }, [isOpen, path, isText, isHtml, ext]);
 
   useEffect(() => {
     if (!isOpen) return;
