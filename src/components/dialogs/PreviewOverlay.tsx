@@ -1,13 +1,15 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import DOMPurify from "dompurify";
-import { Code, Copy, Eye, FileText, Maximize2, Minimize2, Presentation, Search, X } from "lucide-react";
+import { Code, Copy, Eye, FileText, Maximize2, Minimize2, Pencil, Presentation, Save, Search, X } from "lucide-react";
 import { marked } from "marked";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
 import {
   openPathShell,
   pptxSlideCount,
+  readTextFile,
+  writeTextFile,
   pptxSlideText,
   previewKeysStart,
   previewKeysStop,
@@ -21,7 +23,7 @@ import {
   type TextPreview,
 } from "../../ipc/commands";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
-import { useUiStore } from "../../stores/uiStore";
+import { appAlert, appConfirm, useUiStore } from "../../stores/uiStore";
 import { formatBytes } from "../../utils/format";
 
 const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "svg", "avif"]);
@@ -480,6 +482,12 @@ export function PreviewOverlay() {
   // パワポ: スライド表示 ⇔ テキスト表示 (選択コピー用) の切替
   const [pptxTextMode, setPptxTextMode] = useState(false);
   const [pptxText, setPptxText] = useState("");
+  // md/テキストの編集モード (UTF-8のみ。保存は Ctrl+S)
+  const [editMode, setEditMode] = useState(false);
+  const [draft, setDraft] = useState("");
+  const editOriginalRef = useRef("");
+  // keydownクロージャから最新の下書きを読むためのref (stateは古くなる)
+  const draftRef = useRef("");
   const [find, setFind] = useState("");
   const [matchIdx, setMatchIdx] = useState(0);
   // md整形表示 / PDF の検索状態
@@ -561,6 +569,54 @@ export function PreviewOverlay() {
         useFileOpsStore.getState().finishOp("", ja.preview.slideTextCopied(slide));
       })
       .catch((e) => useFileOpsStore.getState().finishOp("", ja.fileOp.error(String(e))));
+  };
+
+  // md/テキストの編集モード: 切り詰めなしの実内容を読み直してから開始する
+  // (プレビュー用の読込は上限付き・lossyデコードのため、そのまま保存すると壊れる)
+  const startEdit = () => {
+    void readTextFile(path)
+      .then((content) => {
+        editOriginalRef.current = content;
+        draftRef.current = content;
+        setDraft(content);
+        setEditMode(true);
+      })
+      .catch(() => appAlert(ja.preview.editUtf8Only, ja.preview.edit));
+  };
+  const editDirty = editMode && draft !== editOriginalRef.current;
+  const saveEdit = () => {
+    const content = draftRef.current;
+    void writeTextFile(path, content)
+      .then(() => {
+        editOriginalRef.current = content;
+        setDraft(content); // editDirty表示を更新
+        setText({ text: content, truncated: false, binary: false });
+        useFileOpsStore.getState().finishOp("", ja.preview.saved);
+      })
+      .catch((e) =>
+        appAlert(`${String(e)}\n${ja.dialogs.opFailedHint}`, ja.dialogs.opFailedCreate),
+      );
+  };
+  const exitEdit = async (): Promise<boolean> => {
+    if (draftRef.current !== editOriginalRef.current) {
+      const ok = await appConfirm(ja.preview.discardEdit, {
+        title: ja.preview.edit,
+        danger: true,
+      });
+      if (!ok) return false;
+    }
+    setEditMode(false);
+    return true;
+  };
+  // 編集中の未保存変更を守るため、閉じる操作はここを通す
+  const requestClose = () => {
+    if (editMode) {
+      void exitEdit().then((ok) => {
+        if (ok) closeDialog();
+      });
+    } else {
+      closeDialog();
+    }
   };
 
   // パワポ表示中はフォーカスがWebView外へ移ることがあり、Space/Escが届かなくなる。
@@ -691,7 +747,7 @@ export function PreviewOverlay() {
 
   // クリック不要で最初から↑↓キーが効くようフォーカスを移す(描画後にリトライ)
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || editMode) return;
     const wantTextarea = isText && !showMarkdown && !showHtml;
     let tries = 0;
     const timer = setInterval(() => {
@@ -708,7 +764,7 @@ export function PreviewOverlay() {
       }
     }, 60);
     return () => clearInterval(timer);
-  }, [isOpen, isText, showMarkdown, showHtml, text != null]);
+  }, [isOpen, isText, showMarkdown, showHtml, text != null, editMode]);
 
   // ネイティブプレビュー (PowerPoint等): 表示位置の子ウィンドウにハンドラを埋め込む
   // (テキスト表示中もホストは生かしたまま画面外に寄せ、スライド位置を保つ)
@@ -818,6 +874,8 @@ export function PreviewOverlay() {
     setSlideCurrent(1);
     setPptxTextMode(false);
     setPptxText("");
+    setEditMode(false);
+    setDraft("");
     if (!isOpen || !isText) return;
     // HTMLは途中で切ると描画が壊れる(真っ白になる)ため上限を大きく取る。
     // mdも整形表示用に広げる (markedのパース時間とのバランスで2MB)
@@ -832,6 +890,19 @@ export function PreviewOverlay() {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       const inFindInput = target === findRef.current;
+      // 編集モード中: Ctrl+S保存 / Escで終了 (それ以外は通常のテキスト編集に任せる)
+      if (editMode) {
+        if (e.ctrlKey && (e.key === "s" || e.key === "S")) {
+          e.preventDefault();
+          e.stopPropagation();
+          saveEdit();
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          void exitEdit();
+        }
+        return;
+      }
       // Ctrl+F で検索欄へ
       if (e.ctrlKey && (e.key === "f" || e.key === "F")) {
         e.preventDefault();
@@ -917,13 +988,29 @@ export function PreviewOverlay() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [isOpen, closeDialog, isNative, ext, pptxTextMode]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, closeDialog, isNative, ext, pptxTextMode, editMode]);
 
   if (!isOpen) return null;
 
   const src = convertFileSrc(path);
   let body;
-  if (isNative) {
+  if (editMode) {
+    // 編集モード: 素のテキストエリア (Ctrl+Sで保存、Escで終了)
+    body = (
+      <textarea
+        autoFocus
+        className="preview-text preview-edit"
+        value={draft}
+        spellCheck={false}
+        wrap="off"
+        onChange={(e) => {
+          draftRef.current = e.target.value;
+          setDraft(e.target.value);
+        }}
+      />
+    );
+  } else if (isNative) {
     // テキスト表示: 現在のスライドの文章をカードで表示 (選択してコピーできる)
     const lines = pptxText.split("\n");
     const titleIdx = lines.findIndex((l) => l.trim());
@@ -1043,7 +1130,7 @@ export function PreviewOverlay() {
   }
 
   return (
-    <div className="dialog-backdrop preview-backdrop" onMouseDown={closeDialog}>
+    <div className="dialog-backdrop preview-backdrop" onMouseDown={requestClose}>
       <div
         className={maximized ? "preview-frame maximized" : "preview-frame"}
         onMouseDown={(e) => e.stopPropagation()}
@@ -1076,6 +1163,29 @@ export function PreviewOverlay() {
               {pptxTextMode ? <Presentation size={14} /> : <FileText size={14} />}
             </button>
           )}
+          {isText && text != null && !text.binary && !text.truncated && !editMode && (
+            <button className="icon-button" title={ja.preview.edit} onClick={startEdit}>
+              <Pencil size={14} />
+            </button>
+          )}
+          {editMode && (
+            <button
+              className={editDirty ? "icon-button active" : "icon-button"}
+              title={ja.preview.save}
+              onClick={saveEdit}
+            >
+              <Save size={14} />
+            </button>
+          )}
+          {editMode && (
+            <button
+              className="icon-button"
+              title={ja.preview.editDone}
+              onClick={() => void exitEdit()}
+            >
+              <Pencil size={14} color="var(--color-accent)" />
+            </button>
+          )}
           <button
             className="icon-button"
             title={maximized ? ja.preview.restore : ja.preview.maximize}
@@ -1083,7 +1193,7 @@ export function PreviewOverlay() {
           >
             {maximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
           </button>
-          <button className="icon-button" title={ja.preview.close} onClick={closeDialog}>
+          <button className="icon-button" title={ja.preview.close} onClick={requestClose}>
             <X size={15} />
           </button>
           {isRenderableSource && text != null && !text.binary && (
@@ -1095,7 +1205,7 @@ export function PreviewOverlay() {
               {mdRaw ? <Eye size={14} /> : <Code size={14} />}
             </button>
           )}
-          {((isText && !showHtml) || ext === "pdf") && (
+          {((isText && !showHtml) || ext === "pdf") && !editMode && (
             <span className="preview-find">
               <Search size={13} />
               <input

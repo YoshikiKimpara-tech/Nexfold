@@ -39,6 +39,11 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_window_state::Builder::new().build())
+        .setup(|_app| {
+            // シェル拡張の先読み (初回右クリックメニューの待ちを減らす)
+            shell_menu::warm_up();
+            Ok(())
+        })
         .manage(watch::WatchRegistry::default())
         .manage(state::ScanRegistry::default())
         .manage(state::OpRegistry::default())

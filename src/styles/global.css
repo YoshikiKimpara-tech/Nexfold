@@ -1506,6 +1506,21 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   object-fit: contain;
 }
 
+/* プレビューの編集モード (md/テキスト) */
+.preview-edit {
+  width: 76vw;
+  max-width: 900px;
+  height: 78vh;
+  resize: none;
+  user-select: text;
+}
+
+.preview-frame.maximized .preview-edit {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+}
+
 /* 画像のCtrl+ホイールズーム用ラッパー: 拡大してはみ出した分はスクロール */
 .preview-image-wrap {
   display: flex;

@@ -370,6 +370,51 @@ fn run_on_main<
     rx.recv().map_err(|e| AppError::msg(e.to_string()))?
 }
 
+/// 起動時にシェル拡張 (7-Zip/Git/クラウド等のDLLやCOMサーバー) を裏スレッドで先読みする。
+/// 初回の右クリックで QueryContextMenu が拡張のロード待ちで数秒かかるのを防ぐ
+pub fn warm_up() {
+    std::thread::spawn(|| unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let windir = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
+        // 代表的な対象 (exeファイルとフォルダ) でメニューを組み立てて捨てる
+        for target in [format!("{windir}\\explorer.exe"), windir.clone()] {
+            let wide = to_wide(&target);
+            let mut pidl: *mut ITEMIDLIST = std::ptr::null_mut();
+            if SHParseDisplayName(PCWSTR::from_raw(wide.as_ptr()), None, &mut pidl, 0, None)
+                .is_err()
+            {
+                continue;
+            }
+            let _ = (|| -> windows::core::Result<()> {
+                let psf: IShellFolder = SHBindToParent(pidl, None)?;
+                let children = [ILFindLastID(pidl) as *const ITEMIDLIST];
+                let cm: IContextMenu = psf.GetUIObjectOf(HWND::default(), &children, None)?;
+                let hmenu = CreatePopupMenu()?;
+                let _ = cm.QueryContextMenu(hmenu, 1, SHELL_ID_FIRST, SHELL_ID_LAST, CMF_EXPLORE);
+                let _ = DestroyMenu(hmenu);
+                Ok(())
+            })();
+            ILFree(Some(pidl));
+        }
+        // フォルダ背景メニュー (新規作成サブメニュー等) も先読み
+        let wide = to_wide(&windir);
+        let mut pidl: *mut ITEMIDLIST = std::ptr::null_mut();
+        if SHParseDisplayName(PCWSTR::from_raw(wide.as_ptr()), None, &mut pidl, 0, None).is_ok() {
+            let _ = (|| -> windows::core::Result<()> {
+                let mut child: *mut ITEMIDLIST = std::ptr::null_mut();
+                let parent: IShellFolder = SHBindToParent(pidl, Some(&mut child))?;
+                let folder: IShellFolder = parent.BindToObject(child, None)?;
+                let cm: IContextMenu = folder.CreateViewObject(HWND::default())?;
+                let hmenu = CreatePopupMenu()?;
+                let _ = cm.QueryContextMenu(hmenu, 1, SHELL_ID_FIRST, SHELL_ID_LAST, CMF_EXPLORE);
+                let _ = DestroyMenu(hmenu);
+                Ok(())
+            })();
+            ILFree(Some(pidl));
+        }
+    });
+}
+
 #[tauri::command]
 pub async fn show_shell_context_menu(
     window: tauri::WebviewWindow,
