@@ -11,6 +11,9 @@ variables:
   # タグを打ち直したとき (同名タグの移動) に fetch が
   # "would clobber existing tag" で失敗しないようにする
   GIT_FETCH_EXTRA_FLAGS: --force
+  # git cleanでtarget/とnode_modules/を消させない(インクリメンタルビルド維持。
+  # releaseジョブも同じ作業ディレクトリを使うため全ジョブに適用する)
+  GIT_CLEAN_FLAGS: -ffdx -e src-tauri/target/ -e node_modules/
 
 # タグを打つとWindowsインストーラをビルドして成果物に添付する
 # セルフホストランナー(このPC)で実行。ツールチェーンは導入済み前提で、
@@ -69,43 +72,6 @@ release:
     - job: build-windows
       artifacts: true # dotenv (BUILD_JOB_ID / INSTALLER_NAME) を受け取る
   script:
-    - |
-      $links = @(
-        @{ name = $env:INSTALLER_NAME
-           url  = "$env:CI_PROJECT_URL/-/jobs/$env:BUILD_JOB_ID/artifacts/raw/src-tauri/target/release/bundle/nsis/$env:INSTALLER_NAME" }
-        # inline=false でブラウザ表示ではなくダウンロードにする
-        @{ name = "default-folder-app-enable.cmd (既定フォルダーアプリの手動登録)"
-           url  = "$env:CI_PROJECT_URL/-/raw/$env:CI_COMMIT_TAG/scripts/default-folder-app-enable.cmd?inline=false" }
-        @{ name = "default-folder-app-disable.cmd (登録の解除)"
-           url  = "$env:CI_PROJECT_URL/-/raw/$env:CI_COMMIT_TAG/scripts/default-folder-app-disable.cmd?inline=false" }
-      )
-      $body = @{
-        tag_name    = $env:CI_COMMIT_TAG
-        name        = "CustomExplorer $env:CI_COMMIT_TAG"
-        description = "Windowsインストーラ (NSIS) は Assets のリンクからダウンロードできます。"
-        assets      = @{ links = $links }
-      } | ConvertTo-Json -Depth 5
-      [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-      try {
-        $res = Invoke-RestMethod -Method Post `
-          -Uri "$env:CI_API_V4_URL/projects/$env:CI_PROJECT_ID/releases" `
-          -Headers @{ "JOB-TOKEN" = $env:CI_JOB_TOKEN } `
-          -ContentType "application/json; charset=utf-8" `
-          -Body ([Text.Encoding]::UTF8.GetBytes($body))
-        Write-Output "Release created: $($res.name)"
-      } catch {
-        $status = $null; $respBody = ""
-        if ($_.Exception.Response) {
-          $status = [int]$_.Exception.Response.StatusCode
-          try {
-            $sr = New-Object IO.StreamReader($_.Exception.Response.GetResponseStream())
-            $respBody = $sr.ReadToEnd()
-          } catch {}
-        }
-        if ($status -eq 409) { Write-Output "Release already exists: skip"; exit 0 }
-        $msg = "status=$status`n$($_.Exception.Message)`n$respBody"
-        Write-Output $msg
-        # ジョブログが見られない環境向けにローカルにも残す
-        $msg | Out-File -FilePath "$env:USERPROFILE\gitlab-runner\release-error.log" -Encoding utf8
-        exit 1
-      }
+    # 日本語を含む処理はBOM付き.ps1に分離 (インラインだとPS5.1がANSI解釈で
+    # 日本語直後の閉じクォートを飲み込みパースエラーになる)
+    - .\scripts\create-release.ps1
