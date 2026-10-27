@@ -198,6 +198,9 @@ Win32_System_DataExchange, Win32_System_Memory)。
   スレッドに1つ、`GWLP_USERDATA` に転送先を差し込む)をメニューのオーナーにして転送する
 - `GetCursorPos` の物理座標で `TrackPopupMenuEx`(`TPM_RETURNCMD`、オーナーは上記隠しウィンドウ)、直前に `SetForegroundWindow`、直後に `PostMessageW(WM_NULL)`
 - シェル項目は `InvokeCommand`(序数verb)で実行
+- **`warm_up()`**: 起動時(lib.rs setup)にバックグラウンドSTAスレッドでダミーの
+  IContextMenu(explorer.exe / windir)と背景メニューを構築・破棄し、シェル拡張DLL・COMサーバーを
+  プリロードして初回右クリックの遅延を減らす
 
 ### clipboard.rs — クリップボード
 `DROPFILES`(fWide=true)+ワイド文字パス列を `GlobalAlloc(GMEM_MOVEABLE)` で確保して
