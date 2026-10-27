@@ -68,19 +68,36 @@ WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9222" pnpm tauri 
 ### パイプライン定義 (`.gitlab-ci.yml`)
 
 ```
+グローバル variables:
+  ├─ GIT_FETCH_EXTRA_FLAGS: --force
+  │    ※ タグを打ち直したとき (同名タグの移動) にランナー作業ディレクトリのfetchが
+  │      "would clobber existing tag" で失敗しないようにする
+  └─ GIT_CLEAN_FLAGS: -ffdx -e src-tauri/target/ -e node_modules/
+       ※ 必須。デフォルトのgit cleanはtarget/を消そうとしてWindowsのパス長制限で
+         ジョブごと失敗する + インクリメンタルビルドが無効化される。
+         releaseジョブも同じ作業ディレクトリを使うため全ジョブに適用
+
 build-windows (stage: build, tags: self-windows, timeout: 1h)
-  ├─ GIT_CLEAN_FLAGS: -ffdx -e src-tauri/target/ -e node_modules/
-  │    ※ 必須。デフォルトのgit cleanはtarget/を消そうとしてWindowsのパス長制限で
-  │      ジョブごと失敗する + インクリメンタルビルドが無効化される
   ├─ before_script: ツールチェーン確認 + タグとtauri.conf.jsonのversion一致チェック
   ├─ script: pnpm install --frozen-lockfile → pnpm tauri build --bundles nsis
   │          → build.env に BUILD_JOB_ID / INSTALLER_NAME を書き出し (dotenv)
   └─ artifacts: nsis/*.exe (expire_in: never)
 
-release (stage: release, image: release-cli, 共有Linuxランナー)
-  └─ GitLab Release を作成し、build-windowsジョブのartifactへの直リンクを
-     Assets に添付 ($CI_PROJECT_URL/-/jobs/$BUILD_JOB_ID/artifacts/raw/...)
+release (stage: release, tags: self-windows)
+  └─ scripts/create-release.ps1 が Releases API を CI_JOB_TOKEN で直接叩いて
+     GitLab Release を作成し、build-windowsジョブのartifactへの直リンクを
+     Assets に添付 ($CI_PROJECT_URL/-/jobs/$BUILD_JOB_ID/artifacts/raw/...)。
+     共有ランナー(無料枠のcompute minutes)を一切使わない。
+     409 (既存) は成功扱い。失敗時は %USERPROFILE%\gitlab-runner\release-error.log に詳細を残す
 ```
+
+注意点:
+
+- **create-release.ps1 は UTF-8 BOM 付きで保存すること**。CIのインラインスクリプトや
+  BOMなし.ps1はPowerShell 5.1がANSI(CP932)解釈し、日本語文字列直後の閉じクォートが
+  多バイト文字に飲み込まれてパースエラーになる(ジョブが数秒で script_failure)
+- タグを打ち直す場合は `git push origin :refs/tags/vX.Y.Z && git push origin vX.Y.Z`
+  (削除→再push)。パイプラインは再pushで新規作成される
 
 ### リリース手順(まとめ)
 
