@@ -1521,6 +1521,36 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   height: 100%;
 }
 
+/* md編集: 左エディタ + 右ライブプレビュー */
+.preview-edit-split {
+  display: flex;
+  width: 92vw;
+  max-width: 1600px;
+  height: 78vh;
+}
+
+.preview-frame.maximized .preview-edit-split {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+}
+
+.preview-edit-split .preview-edit {
+  flex: 1 1 50%;
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  height: 100%;
+}
+
+.preview-edit-split .preview-markdown.edit-live {
+  flex: 1 1 50%;
+  min-width: 0;
+  overflow: auto;
+  border-left: 1px solid var(--color-border);
+  user-select: text;
+}
+
 /* 画像のCtrl+ホイールズーム用ラッパー: 拡大してはみ出した分はスクロール */
 .preview-image-wrap {
   display: flex;

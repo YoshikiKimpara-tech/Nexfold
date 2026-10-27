@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import DOMPurify from "dompurify";
 import { Code, Copy, Eye, FileText, Maximize2, Minimize2, Pencil, Presentation, Save, Search, X } from "lucide-react";
 import { marked } from "marked";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
 import {
   openPathShell,
@@ -659,6 +659,13 @@ export function PreviewOverlay() {
     [showMarkdown, text, path],
   );
 
+  // md編集中の右側ライブプレビュー (入力をdeferして大きいmdでもタイピングを妨げない)
+  const deferredDraft = useDeferredValue(draft);
+  const editPreviewHtml = useMemo(
+    () => (editMode && ext === "md" ? renderMarkdown(deferredDraft, path) : ""),
+    [editMode, ext, deferredDraft, path],
+  );
+
   // md整形表示のCtrl+F: HTML文字列の段階で<mark>を埋め込む
   // (レンダリング後のDOMを直接書き換えてもReactのinnerHTML再適用で消されるため)
   const mdFindResult = useMemo(() => {
@@ -996,20 +1003,33 @@ export function PreviewOverlay() {
   const src = convertFileSrc(path);
   let body;
   if (editMode) {
-    // 編集モード: 素のテキストエリア (Ctrl+Sで保存、Escで終了)
-    body = (
+    // 編集モード: 素のテキストエリア (Ctrl+Sで保存、Escで終了)。
+    // mdは左エディタ + 右ライブプレビューの分割表示
+    const editor = (
       <textarea
         autoFocus
         className="preview-text preview-edit"
         value={draft}
         spellCheck={false}
-        wrap="off"
+        wrap={ext === "md" ? "soft" : "off"}
         onChange={(e) => {
           draftRef.current = e.target.value;
           setDraft(e.target.value);
         }}
       />
     );
+    body =
+      ext === "md" ? (
+        <div className="preview-edit-split">
+          {editor}
+          <div
+            className="preview-markdown edit-live"
+            dangerouslySetInnerHTML={{ __html: editPreviewHtml }}
+          />
+        </div>
+      ) : (
+        editor
+      );
   } else if (isNative) {
     // テキスト表示: 現在のスライドの文章をカードで表示 (選択してコピーできる)
     const lines = pptxText.split("\n");
