@@ -7,6 +7,11 @@ stages:
   - build
   - release
 
+variables:
+  # タグを打ち直したとき (同名タグの移動) に fetch が
+  # "would clobber existing tag" で失敗しないようにする
+  GIT_FETCH_EXTRA_FLAGS: --force
+
 # タグを打つとWindowsインストーラをビルドして成果物に添付する
 # セルフホストランナー(このPC)で実行。ツールチェーンは導入済み前提で、
 # builds ディレクトリが永続するため target/ のインクリメンタルビルドが効く
