@@ -51,27 +51,37 @@ build-windows:
       dotenv: build.env
     expire_in: never
 
-# タグにGitLab Releaseを作成し、成果物へのリンクを添付
+# タグにGitLab Releaseを作成し、成果物へのリンクを添付。
+# 共有ランナー(無料枠のcompute minutes)を使わず、セルフホストランナー上から
+# Releases API を CI_JOB_TOKEN で直接叩く
 release:
   stage: release
-  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  tags:
+    - self-windows
   rules:
     - if: $CI_COMMIT_TAG
   needs:
     - job: build-windows
-      artifacts: true
+      artifacts: true # dotenv (BUILD_JOB_ID / INSTALLER_NAME) を受け取る
   script:
-    - echo "Creating release for $CI_COMMIT_TAG"
-  release:
-    tag_name: $CI_COMMIT_TAG
-    name: "CustomExplorer $CI_COMMIT_TAG"
-    description: "Windowsインストーラ (NSIS) は Assets のリンクからダウンロードできます。"
-    assets:
-      links:
-        - name: "$INSTALLER_NAME"
-          url: "$CI_PROJECT_URL/-/jobs/$BUILD_JOB_ID/artifacts/raw/src-tauri/target/release/bundle/nsis/$INSTALLER_NAME"
+    - |
+      $links = @(
+        @{ name = $env:INSTALLER_NAME
+           url  = "$env:CI_PROJECT_URL/-/jobs/$env:BUILD_JOB_ID/artifacts/raw/src-tauri/target/release/bundle/nsis/$env:INSTALLER_NAME" }
         # inline=false でブラウザ表示ではなくダウンロードにする
-        - name: "default-folder-app-enable.cmd (既定フォルダーアプリの手動登録)"
-          url: "$CI_PROJECT_URL/-/raw/$CI_COMMIT_TAG/scripts/default-folder-app-enable.cmd?inline=false"
-        - name: "default-folder-app-disable.cmd (登録の解除)"
-          url: "$CI_PROJECT_URL/-/raw/$CI_COMMIT_TAG/scripts/default-folder-app-disable.cmd?inline=false"
+        @{ name = "default-folder-app-enable.cmd (既定フォルダーアプリの手動登録)"
+           url  = "$env:CI_PROJECT_URL/-/raw/$env:CI_COMMIT_TAG/scripts/default-folder-app-enable.cmd?inline=false" }
+        @{ name = "default-folder-app-disable.cmd (登録の解除)"
+           url  = "$env:CI_PROJECT_URL/-/raw/$env:CI_COMMIT_TAG/scripts/default-folder-app-disable.cmd?inline=false" }
+      )
+      $body = @{
+        tag_name    = $env:CI_COMMIT_TAG
+        name        = "CustomExplorer $env:CI_COMMIT_TAG"
+        description = "Windowsインストーラ (NSIS) は Assets のリンクからダウンロードできます。"
+        assets      = @{ links = $links }
+      } | ConvertTo-Json -Depth 5
+      $res = Invoke-RestMethod -Method Post `
+        -Uri "$env:CI_API_V4_URL/projects/$env:CI_PROJECT_ID/releases" `
+        -Headers @{ "JOB-TOKEN" = $env:CI_JOB_TOKEN; "Content-Type" = "application/json" } `
+        -Body ([Text.Encoding]::UTF8.GetBytes($body))
+      Write-Output "Release created: $($res.name)"
