@@ -401,6 +401,41 @@ function PdfView({
   );
 }
 
+/** 画像プレビュー: Ctrl+ホイールで拡大縮小。はみ出した分はスクロールで見る */
+function ImageView({ src, alt }: { src: string; alt: string }) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const baseRef = useRef<{ w: number; h: number } | null>(null);
+  const zoomRef = useRef(1);
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const img = imgRef.current;
+      if (!img || img.clientWidth === 0) return;
+      // 初回ズーム時の表示サイズを基準にする (max-width等で縮小された実寸)
+      if (!baseRef.current) baseRef.current = { w: img.clientWidth, h: img.clientHeight };
+      const next = Math.min(10, Math.max(0.2, zoomRef.current * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+      zoomRef.current = next;
+      img.style.width = `${baseRef.current.w * next}px`;
+      img.style.height = `${baseRef.current.h * next}px`;
+      img.style.maxWidth = "none";
+      img.style.maxHeight = "none";
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  return (
+    <div className="preview-image-wrap" ref={wrapRef}>
+      <img ref={imgRef} className="preview-media" src={src} alt={alt} />
+    </div>
+  );
+}
+
 /** テーマの背景色が暗いか (mermaidの配色切替用) */
 function isDarkTheme(): boolean {
   const bg = getComputedStyle(document.documentElement).getPropertyValue("--color-bg").trim();
@@ -914,7 +949,7 @@ export function PreviewOverlay() {
       </div>
     );
   } else if (IMAGE_EXTS.has(ext)) {
-    body = <img className="preview-media" src={src} alt={dialog.name} />;
+    body = <ImageView key={src} src={src} alt={dialog.name} />;
   } else if (VIDEO_EXTS.has(ext)) {
     body = <video className="preview-media" src={src} controls autoPlay={false} />;
   } else if (AUDIO_EXTS.has(ext)) {

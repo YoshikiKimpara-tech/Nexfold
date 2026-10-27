@@ -17,6 +17,10 @@ export type DialogState =
       selectBaseName?: boolean; // リネーム時に拡張子を除いて選択
       /** 空欄のままの確定も onSubmit("") で通知する (既定は空欄=キャンセル扱い) */
       allowEmpty?: boolean;
+      /** ファイル/フォルダ名として検証し、Windows禁止文字をその場で警告してOKを無効化する */
+      validateName?: boolean;
+      /** 左下に出す代替アクション (例: フォルダ作成ダイアログから「ファイルを作成...」へ) */
+      altAction?: { label: string; onClick: () => void };
       onSubmit: (value: string) => void;
     }
   | { kind: "batchRename"; tabId: string }

@@ -260,6 +260,7 @@ export function renameSelected() {
     title: ja.dialogs.renameTitle,
     initial: name,
     selectBaseName: true,
+    validateName: true,
     onSubmit: (value) => {
       void renameItem(path, value)
         .then((newPath) => {
@@ -271,7 +272,10 @@ export function renameSelected() {
           // リネーム後も同じファイルにカーソルを残す (ソートで位置が変わっても追跡)
           useDirectoryStore.getState().reloadByPath(view.path, newPath);
         })
-        .catch((e) => useFileOpsStore.getState().finishOp("", ja.fileOp.error(String(e))));
+        // 使用中ファイルのリネーム失敗など。気付けるようポップアップで通知する
+        .catch((e) =>
+          appAlert(`${String(e)}\n${ja.dialogs.opFailedHint}`, ja.dialogs.opFailedRename),
+        );
     },
   });
 }
@@ -284,6 +288,12 @@ export function newFolderInActiveDir() {
     title: ja.dialogs.newFolderTitle,
     placeholder: ja.dialogs.newFolderPlaceholder,
     initial: ja.contextMenu.newFolder,
+    validateName: true,
+    // フォルダーが既定だが、ここからファイル種別の選択にも切り替えられる
+    altAction: {
+      label: ja.dialogs.newItemAlt,
+      onClick: () => useUiStore.getState().openDialog({ kind: "newItem" }),
+    },
     onSubmit: (value) => {
       void createFolder(view.path, value)
         .then((created) => {
@@ -294,7 +304,9 @@ export function newFolderInActiveDir() {
           });
           useDirectoryStore.getState().reloadByPath(view.path, created);
         })
-        .catch((e) => useFileOpsStore.getState().finishOp("", ja.fileOp.error(String(e))));
+        .catch((e) =>
+          appAlert(`${String(e)}\n${ja.dialogs.opFailedHint}`, ja.dialogs.opFailedCreate),
+        );
     },
   });
 }
@@ -309,6 +321,7 @@ export function createNewFileInActiveDir(ext: string, label: string) {
     title: ja.dialogs.newItemTitle,
     initial: `新しい ${label}${ext}`,
     selectBaseName: true,
+    validateName: true,
     onSubmit: (value) => {
       void createShellNew(dir, ext, value)
         .then((created) => {
@@ -321,7 +334,9 @@ export function createNewFileInActiveDir(ext: string, label: string) {
           useUiStore.getState().setFlashPaths(new Set([created]));
           setTimeout(() => useUiStore.getState().setFlashPaths(null), 2000);
         })
-        .catch((e) => useFileOpsStore.getState().finishOp("", ja.fileOp.error(String(e))));
+        .catch((e) =>
+          appAlert(`${String(e)}\n${ja.dialogs.opFailedHint}`, ja.dialogs.opFailedCreate),
+        );
     },
   });
 }

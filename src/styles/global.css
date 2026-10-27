@@ -801,6 +801,18 @@ input:focus {
   color: var(--color-text-muted);
 }
 
+/* 入力ダイアログの禁止文字警告 */
+.dialog-input-warning {
+  margin-top: 6px;
+  font-size: var(--font-size-small);
+  color: var(--color-danger);
+}
+
+/* ダイアログ左下の代替アクション (「ファイルを作成...」など) */
+.dialog-buttons .alt-action {
+  margin-right: auto;
+}
+
 /* 自前スタイルのスライダー: フィル(--fill)が右端まで届く (標準はつまみ分の余白が残る) */
 input[type="range"].slider {
   -webkit-appearance: none;
@@ -1492,6 +1504,18 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   max-width: 86vw;
   max-height: 78vh;
   object-fit: contain;
+}
+
+/* 画像のCtrl+ホイールズーム用ラッパー: 拡大してはみ出した分はスクロール */
+.preview-image-wrap {
+  display: flex;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: auto;
+}
+
+.preview-image-wrap .preview-media {
+  margin: auto; /* 小さいときは中央寄せ、はみ出したら端からスクロールできる */
 }
 
 .preview-pdf {

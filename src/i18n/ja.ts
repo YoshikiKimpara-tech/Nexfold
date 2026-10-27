@@ -103,7 +103,12 @@ export const ja = {
     opFailedDelete: "削除できませんでした",
     opFailedMove: "移動できませんでした",
     opFailedCopy: "コピーできませんでした",
+    opFailedRename: "名前を変更できませんでした",
+    opFailedCreate: "作成できませんでした",
     opFailedHint: "ファイルが他のアプリで開かれていないか確認してください。",
+    invalidNameChars: 'Windowsのファイル名には \\ / : * ? " < > | は使えません',
+    invalidNameTail: "名前の末尾に . や空白は使えません",
+    newItemAlt: "ファイルを作成... (Ctrl+Alt+N)",
   },
   batchRename: {
     title: "一括リネーム",
