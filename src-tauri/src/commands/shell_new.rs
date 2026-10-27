@@ -149,6 +149,10 @@ pub async fn create_shell_new(dir: String, ext: String, name: String) -> Result<
                 match src {
                     Some(src) => {
                         std::fs::copy(&src, &path)?;
+                        // CopyFileExW はテンプレートの更新日時を引き継ぐため「今」に直す
+                        // (エクスプローラーの新規作成と同じ見え方にする)
+                        let f = std::fs::OpenOptions::new().write(true).open(&path)?;
+                        let _ = f.set_modified(std::time::SystemTime::now());
                     }
                     None => {
                         std::fs::File::create(&path)?;
