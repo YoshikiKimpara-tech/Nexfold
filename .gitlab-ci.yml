@@ -80,8 +80,27 @@ release:
         description = "Windowsインストーラ (NSIS) は Assets のリンクからダウンロードできます。"
         assets      = @{ links = $links }
       } | ConvertTo-Json -Depth 5
-      $res = Invoke-RestMethod -Method Post `
-        -Uri "$env:CI_API_V4_URL/projects/$env:CI_PROJECT_ID/releases" `
-        -Headers @{ "JOB-TOKEN" = $env:CI_JOB_TOKEN; "Content-Type" = "application/json" } `
-        -Body ([Text.Encoding]::UTF8.GetBytes($body))
-      Write-Output "Release created: $($res.name)"
+      [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+      try {
+        $res = Invoke-RestMethod -Method Post `
+          -Uri "$env:CI_API_V4_URL/projects/$env:CI_PROJECT_ID/releases" `
+          -Headers @{ "JOB-TOKEN" = $env:CI_JOB_TOKEN } `
+          -ContentType "application/json; charset=utf-8" `
+          -Body ([Text.Encoding]::UTF8.GetBytes($body))
+        Write-Output "Release created: $($res.name)"
+      } catch {
+        $status = $null; $respBody = ""
+        if ($_.Exception.Response) {
+          $status = [int]$_.Exception.Response.StatusCode
+          try {
+            $sr = New-Object IO.StreamReader($_.Exception.Response.GetResponseStream())
+            $respBody = $sr.ReadToEnd()
+          } catch {}
+        }
+        if ($status -eq 409) { Write-Output "Release already exists: skip"; exit 0 }
+        $msg = "status=$status`n$($_.Exception.Message)`n$respBody"
+        Write-Output $msg
+        # ジョブログが見られない環境向けにローカルにも残す
+        $msg | Out-File -FilePath "$env:USERPROFILE\gitlab-runner\release-error.log" -Encoding utf8
+        exit 1
+      }
