@@ -488,6 +488,20 @@ export function PreviewOverlay() {
   const editOriginalRef = useRef("");
   // keydownクロージャから最新の下書きを読むためのref (stateは古くなる)
   const draftRef = useRef("");
+  // md編集の左右スクロール同期 (比率ベース・双方向。フラグで無限ループを防ぐ)
+  const editTaRef = useRef<HTMLTextAreaElement>(null);
+  const editLiveRef = useRef<HTMLDivElement>(null);
+  const scrollSyncingRef = useRef(false);
+  const syncEditScroll = (from: HTMLElement | null, to: HTMLElement | null) => {
+    if (!from || !to) return;
+    if (scrollSyncingRef.current) {
+      scrollSyncingRef.current = false;
+      return;
+    }
+    const ratio = from.scrollTop / Math.max(1, from.scrollHeight - from.clientHeight);
+    scrollSyncingRef.current = true;
+    to.scrollTop = ratio * Math.max(0, to.scrollHeight - to.clientHeight);
+  };
   const [find, setFind] = useState("");
   const [matchIdx, setMatchIdx] = useState(0);
   // md整形表示 / PDF の検索状態
@@ -1008,6 +1022,7 @@ export function PreviewOverlay() {
     const editor = (
       <textarea
         autoFocus
+        ref={editTaRef}
         className="preview-text preview-edit"
         value={draft}
         spellCheck={false}
@@ -1016,6 +1031,9 @@ export function PreviewOverlay() {
           draftRef.current = e.target.value;
           setDraft(e.target.value);
         }}
+        onScroll={() => {
+          if (ext === "md") syncEditScroll(editTaRef.current, editLiveRef.current);
+        }}
       />
     );
     body =
@@ -1023,8 +1041,10 @@ export function PreviewOverlay() {
         <div className="preview-edit-split">
           {editor}
           <div
+            ref={editLiveRef}
             className="preview-markdown edit-live"
             dangerouslySetInnerHTML={{ __html: editPreviewHtml }}
+            onScroll={() => syncEditScroll(editLiveRef.current, editTaRef.current)}
           />
         </div>
       ) : (
