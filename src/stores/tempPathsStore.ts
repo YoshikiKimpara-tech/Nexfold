@@ -15,6 +15,8 @@ export interface TempGroup {
   name: string;
   entries: TempEntry[];
   createdAt: string;
+  /** アコーディオンで畳まれているか */
+  collapsed?: boolean;
 }
 
 interface TempPathsState {
@@ -23,6 +25,7 @@ interface TempPathsState {
   load: () => Promise<void>;
   addGroup: (name: string) => void;
   removeGroup: (groupId: string) => void;
+  toggleGroup: (groupId: string) => void;
   addEntry: (groupId: string, value: string) => void;
   removeEntry: (groupId: string, entryId: string) => void;
 }
@@ -71,6 +74,12 @@ export const useTempPathsStore = create<TempPathsState>((set, get) => {
 
     removeGroup: (groupId) => {
       update(get().groups.filter((g) => g.id !== groupId));
+    },
+
+    toggleGroup: (groupId) => {
+      update(
+        get().groups.map((g) => (g.id === groupId ? { ...g, collapsed: !g.collapsed } : g)),
+      );
     },
 
     addEntry: (groupId, value) => {

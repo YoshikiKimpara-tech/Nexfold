@@ -1,4 +1,13 @@
-import { Copy, Folder, FolderInput, Globe, SquareArrowOutUpRight, Trash2 } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Folder,
+  FolderInput,
+  Globe,
+  SquareArrowOutUpRight,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { ja } from "../../i18n/ja";
 import { openPathShell, pathKind, setClipboardText } from "../../ipc/commands";
@@ -142,22 +151,41 @@ function TempGroupBlock({ group }: { group: TempGroup }) {
     });
   };
 
+  const collapsed = !!group.collapsed;
+
   return (
     <div className="temp-group">
-      <div className="temp-group-header">
+      <div
+        className="temp-group-header clickable"
+        onClick={() => useTempPathsStore.getState().toggleGroup(group.id)}
+      >
+        {collapsed ? (
+          <ChevronRight size={14} color="var(--color-text-muted)" />
+        ) : (
+          <ChevronDown size={14} color="var(--color-text-muted)" />
+        )}
         <span className="label" title={group.name}>
           {group.name}
         </span>
         <span className="sub">{group.entries.length} 件</span>
-        <button className="icon-button" title={ja.tempPaths.removeGroup} onClick={removeGroup}>
+        <button
+          className="icon-button"
+          title={ja.tempPaths.removeGroup}
+          onClick={(e) => {
+            e.stopPropagation();
+            removeGroup();
+          }}
+        >
           <Trash2 size={14} />
         </button>
       </div>
 
-      {group.entries.length === 0 && (
-        <div className="temp-group-empty">{ja.tempPaths.emptyGroup}</div>
-      )}
-      {group.entries.map((e) => (
+      {collapsed ? null : (
+        <>
+          {group.entries.length === 0 && (
+            <div className="temp-group-empty">{ja.tempPaths.emptyGroup}</div>
+          )}
+          {group.entries.map((e) => (
         <div key={e.id} className="cleanup-row temp-path-row">
           {isUrl(e.value) ? (
             <Globe size={13} color="var(--color-text-muted)" />
@@ -192,34 +220,36 @@ function TempGroupBlock({ group }: { group: TempGroup }) {
             <Trash2 size={14} />
           </button>
         </div>
-      ))}
+          ))}
 
-      <div className="temp-group-add">
-        <input
-          value={value}
-          placeholder={ja.tempPaths.entryPlaceholder}
-          spellCheck={false}
-          style={{ flex: 1, minWidth: 0 }}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) add();
-          }}
-        />
-        <button
-          className="icon-button"
-          title={ja.tempPaths.useCurrent}
-          onClick={() => {
-            const tabs = useTabsStore.getState();
-            const active = tabs.activeTab(tabs.activePaneId);
-            if (active.path) setValue(active.path);
-          }}
-        >
-          <FolderInput size={15} />
-        </button>
-        <button className="button primary" disabled={!value.trim()} onClick={add}>
-          {ja.tempPaths.addButton}
-        </button>
-      </div>
+          <div className="temp-group-add">
+            <input
+              value={value}
+              placeholder={ja.tempPaths.entryPlaceholder}
+              spellCheck={false}
+              style={{ flex: 1, minWidth: 0 }}
+              onChange={(e) => setValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) add();
+              }}
+            />
+            <button
+              className="icon-button"
+              title={ja.tempPaths.useCurrent}
+              onClick={() => {
+                const tabs = useTabsStore.getState();
+                const active = tabs.activeTab(tabs.activePaneId);
+                if (active.path) setValue(active.path);
+              }}
+            >
+              <FolderInput size={15} />
+            </button>
+            <button className="button primary" disabled={!value.trim()} onClick={add}>
+              {ja.tempPaths.addButton}
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -277,6 +307,18 @@ export function TasksDialog() {
   // Copilotがチャット経由で書き換えている可能性があるので、開くたびに読み直す
   useEffect(() => {
     if (isOpen) void useTaskStore.getState().reload();
+  }, [isOpen]);
+
+  // Escで閉じる (上に確認ダイアログが出ているときはそちらに任せる)
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !useUiStore.getState().confirm) {
+        useUiStore.getState().closeDialog();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [isOpen]);
 
   if (!isOpen) return null;

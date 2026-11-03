@@ -2495,6 +2495,18 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   margin-bottom: 4px;
 }
 
+.temp-group-header.clickable {
+  cursor: pointer;
+  user-select: none;
+}
+
+/* 畳んだ状態 (ヘッダーだけ) のときは仕切り線を消す */
+.temp-group > .temp-group-header:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 2px;
+}
+
 .temp-group-header .label {
   flex: 1;
   font-weight: 600;
