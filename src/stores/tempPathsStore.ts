@@ -2,62 +2,101 @@ import { create } from "zustand";
 import { LazyStore } from "@tauri-apps/plugin-store";
 import { getWithRetry } from "../utils/storeLoad";
 
-/** お気に入りに入れるほどでもない、一時的に取っておきたいパス */
-export interface TempPath {
+/** グループ内の1項目。パス (フォルダ/ファイル) または URL */
+export interface TempEntry {
   id: string;
-  path: string;
-  /** メモ (例: 2026/10/10の作業用) */
-  note: string;
+  value: string;
+  createdAt: string;
+}
+
+/** お気に入りに入れるほどでもない、一時的なパス/URLのグループ (例: 2026/10/10の作業) */
+export interface TempGroup {
+  id: string;
+  name: string;
+  entries: TempEntry[];
   createdAt: string;
 }
 
 interface TempPathsState {
-  items: TempPath[];
+  groups: TempGroup[];
   loaded: boolean;
   load: () => Promise<void>;
-  add: (path: string, note: string) => void;
-  remove: (id: string) => void;
+  addGroup: (name: string) => void;
+  removeGroup: (groupId: string) => void;
+  addEntry: (groupId: string, value: string) => void;
+  removeEntry: (groupId: string, entryId: string) => void;
 }
+
+export const isUrl = (value: string) => /^https?:\/\//i.test(value.trim());
 
 const store = new LazyStore("temp-paths.json");
 
 // 読込完了前の書き込み (空での上書き) を防ぐ
 let canPersist = false;
 
-function persist(items: TempPath[]) {
+function persist(groups: TempGroup[]) {
   if (!canPersist) return;
-  void store.set("items", items).then(() => store.save());
+  void store.set("groups", groups).then(() => store.save());
 }
 
-export const useTempPathsStore = create<TempPathsState>((set, get) => ({
-  items: [],
-  loaded: false,
+export const useTempPathsStore = create<TempPathsState>((set, get) => {
+  const update = (groups: TempGroup[]) => {
+    set({ groups });
+    persist(groups);
+  };
 
-  load: async () => {
-    try {
-      const saved = await getWithRetry<TempPath[]>(store, "items");
-      canPersist = true;
-      if (saved) set({ items: saved });
-    } catch {
-      // 保存なしは空のまま
-    }
-    set({ loaded: true });
-  },
+  return {
+    groups: [],
+    loaded: false,
 
-  add: (path, note) => {
-    const p = path.trim();
-    if (!p) return;
-    const items = [
-      ...get().items,
-      { id: crypto.randomUUID(), path: p, note: note.trim(), createdAt: new Date().toISOString() },
-    ];
-    set({ items });
-    persist(items);
-  },
+    load: async () => {
+      try {
+        const saved = await getWithRetry<TempGroup[]>(store, "groups");
+        canPersist = true;
+        if (saved) set({ groups: saved });
+      } catch {
+        // 保存なしは空のまま
+      }
+      set({ loaded: true });
+    },
 
-  remove: (id) => {
-    const items = get().items.filter((i) => i.id !== id);
-    set({ items });
-    persist(items);
-  },
-}));
+    addGroup: (name) => {
+      const n = name.trim();
+      if (!n) return;
+      update([
+        { id: crypto.randomUUID(), name: n, entries: [], createdAt: new Date().toISOString() },
+        ...get().groups,
+      ]);
+    },
+
+    removeGroup: (groupId) => {
+      update(get().groups.filter((g) => g.id !== groupId));
+    },
+
+    addEntry: (groupId, value) => {
+      const v = value.trim();
+      if (!v) return;
+      update(
+        get().groups.map((g) =>
+          g.id === groupId
+            ? {
+                ...g,
+                entries: [
+                  ...g.entries,
+                  { id: crypto.randomUUID(), value: v, createdAt: new Date().toISOString() },
+                ],
+              }
+            : g,
+        ),
+      );
+    },
+
+    removeEntry: (groupId, entryId) => {
+      update(
+        get().groups.map((g) =>
+          g.id === groupId ? { ...g, entries: g.entries.filter((e) => e.id !== entryId) } : g,
+        ),
+      );
+    },
+  };
+});

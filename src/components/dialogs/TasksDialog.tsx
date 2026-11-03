@@ -1,12 +1,12 @@
-import { Copy, FolderInput, SquareArrowOutUpRight, Trash2 } from "lucide-react";
+import { Copy, Folder, FolderInput, Globe, SquareArrowOutUpRight, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ja } from "../../i18n/ja";
 import { openPathShell, pathKind, setClipboardText } from "../../ipc/commands";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
 import { sortTasks, useTaskStore } from "../../stores/taskStore";
 import { useTabsStore } from "../../stores/tabsStore";
-import { useTempPathsStore } from "../../stores/tempPathsStore";
-import { useUiStore } from "../../stores/uiStore";
+import { isUrl, useTempPathsStore, type TempGroup } from "../../stores/tempPathsStore";
+import { appConfirm, useUiStore } from "../../stores/uiStore";
 
 /** ローカル日付の YYYY-MM-DD (期限比較用。UTCずれを避けるため toISOString は使わない) */
 function todayStr(): string {
@@ -101,110 +101,166 @@ function TasksColumn() {
   );
 }
 
-function TempPathsColumn() {
-  const items = useTempPathsStore((s) => s.items);
+/** パス/URLをそれぞれの方法で開く (フォルダ=タブ / ファイル=既定アプリ / URL=ブラウザ) */
+function openEntry(value: string, closeDialog: () => void) {
+  if (isUrl(value)) {
+    void openPathShell(value).catch(() => {});
+    return;
+  }
+  void pathKind(value).then((kind) => {
+    if (kind === "dir") {
+      const tabs = useTabsStore.getState();
+      tabs.openTab(tabs.activePaneId, value);
+      closeDialog();
+    } else if (kind === "file") {
+      void openPathShell(value);
+    } else {
+      useFileOpsStore.getState().finishOp("", ja.tempPaths.missing(value));
+    }
+  });
+}
+
+function TempGroupBlock({ group }: { group: TempGroup }) {
   const closeDialog = useUiStore((s) => s.closeDialog);
-  const [path, setPath] = useState("");
-  const [note, setNote] = useState("");
+  const [value, setValue] = useState("");
 
   const add = () => {
-    if (!path.trim()) return;
-    useTempPathsStore.getState().add(path, note);
-    setPath("");
-    setNote("");
+    if (!value.trim()) return;
+    useTempPathsStore.getState().addEntry(group.id, value);
+    setValue("");
   };
 
-  /** フォルダなら新しいタブで開き、ファイルなら関連付けで開く */
-  const openItem = (p: string) => {
-    void pathKind(p).then((kind) => {
-      if (kind === "dir") {
-        const tabs = useTabsStore.getState();
-        tabs.openTab(tabs.activePaneId, p);
-        closeDialog();
-      } else if (kind === "file") {
-        void openPathShell(p);
-      } else {
-        useFileOpsStore.getState().finishOp("", ja.tempPaths.missing(p));
-      }
+  const removeGroup = () => {
+    if (group.entries.length === 0) {
+      useTempPathsStore.getState().removeGroup(group.id);
+      return;
+    }
+    void appConfirm(ja.tempPaths.removeGroupConfirm(group.name, group.entries.length), {
+      danger: true,
+    }).then((ok) => {
+      if (ok) useTempPathsStore.getState().removeGroup(group.id);
     });
+  };
+
+  return (
+    <div className="temp-group">
+      <div className="temp-group-header">
+        <span className="label" title={group.name}>
+          {group.name}
+        </span>
+        <span className="sub">{group.entries.length} 件</span>
+        <button className="icon-button" title={ja.tempPaths.removeGroup} onClick={removeGroup}>
+          <Trash2 size={14} />
+        </button>
+      </div>
+
+      {group.entries.length === 0 && (
+        <div className="temp-group-empty">{ja.tempPaths.emptyGroup}</div>
+      )}
+      {group.entries.map((e) => (
+        <div key={e.id} className="cleanup-row temp-path-row">
+          {isUrl(e.value) ? (
+            <Globe size={13} color="var(--color-text-muted)" />
+          ) : (
+            <Folder size={13} color="var(--color-text-muted)" />
+          )}
+          <span className="label temp-path-path" title={e.value}>
+            {e.value}
+          </span>
+          <button
+            className="icon-button"
+            title={ja.tempPaths.open}
+            onClick={() => openEntry(e.value, closeDialog)}
+          >
+            <SquareArrowOutUpRight size={14} />
+          </button>
+          <button
+            className="icon-button"
+            title={ja.tempPaths.copy}
+            onClick={() => {
+              void setClipboardText(e.value);
+              useFileOpsStore.getState().finishOp("", ja.tempPaths.copied);
+            }}
+          >
+            <Copy size={14} />
+          </button>
+          <button
+            className="icon-button"
+            title={ja.tempPaths.remove}
+            onClick={() => useTempPathsStore.getState().removeEntry(group.id, e.id)}
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
+      ))}
+
+      <div className="temp-group-add">
+        <input
+          value={value}
+          placeholder={ja.tempPaths.entryPlaceholder}
+          spellCheck={false}
+          style={{ flex: 1, minWidth: 0 }}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) add();
+          }}
+        />
+        <button
+          className="icon-button"
+          title={ja.tempPaths.useCurrent}
+          onClick={() => {
+            const tabs = useTabsStore.getState();
+            const active = tabs.activeTab(tabs.activePaneId);
+            if (active.path) setValue(active.path);
+          }}
+        >
+          <FolderInput size={15} />
+        </button>
+        <button className="button primary" disabled={!value.trim()} onClick={add}>
+          {ja.tempPaths.addButton}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function TempPathsColumn() {
+  const groups = useTempPathsStore((s) => s.groups);
+  const [name, setName] = useState("");
+
+  const addGroup = () => {
+    if (!name.trim()) return;
+    useTempPathsStore.getState().addGroup(name);
+    setName("");
   };
 
   return (
     <div className="tasks-col">
       <div className="tasks-col-title">{ja.tempPaths.title}</div>
-      {items.length === 0 ? (
+      {groups.length === 0 ? (
         <div className="cleanup-hint tasks-col-body">{ja.tempPaths.empty}</div>
       ) : (
-        <div className="cleanup-list tasks-col-body">
-          {[...items].reverse().map((i) => (
-            <div key={i.id} className="cleanup-row temp-path-row">
-              <div className="temp-path-main" title={i.path}>
-                {i.note && <div className="temp-path-note">{i.note}</div>}
-                <div className="temp-path-path">{i.path}</div>
-              </div>
-              <button
-                className="icon-button"
-                title={ja.tempPaths.open}
-                onClick={() => openItem(i.path)}
-              >
-                <SquareArrowOutUpRight size={14} />
-              </button>
-              <button
-                className="icon-button"
-                title={ja.tempPaths.copy}
-                onClick={() => {
-                  void setClipboardText(i.path);
-                  useFileOpsStore.getState().finishOp("", ja.tempPaths.copied);
-                }}
-              >
-                <Copy size={14} />
-              </button>
-              <button
-                className="icon-button"
-                title={ja.tempPaths.remove}
-                onClick={() => useTempPathsStore.getState().remove(i.id)}
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
+        <div className="tasks-col-body temp-group-list">
+          {groups.map((g) => (
+            <TempGroupBlock key={g.id} group={g} />
           ))}
         </div>
       )}
 
       <div className="field">
-        {ja.tempPaths.add}
+        {ja.tempPaths.addGroup}
         <div style={{ display: "flex", gap: 8 }}>
           <input
-            value={path}
-            placeholder={ja.tempPaths.pathPlaceholder}
+            value={name}
+            placeholder={ja.tempPaths.groupPlaceholder}
             spellCheck={false}
             style={{ flex: 1, minWidth: 0 }}
-            onChange={(e) => setPath(e.target.value)}
-          />
-          <button
-            className="icon-button"
-            title={ja.tempPaths.useCurrent}
-            onClick={() => {
-              const tabs = useTabsStore.getState();
-              const active = tabs.activeTab(tabs.activePaneId);
-              if (active.path) setPath(active.path);
-            }}
-          >
-            <FolderInput size={15} />
-          </button>
-        </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          <input
-            value={note}
-            placeholder={ja.tempPaths.notePlaceholder}
-            spellCheck={false}
-            style={{ flex: 1, minWidth: 0 }}
-            onChange={(e) => setNote(e.target.value)}
+            onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.nativeEvent.isComposing) add();
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) addGroup();
             }}
           />
-          <button className="button primary" disabled={!path.trim()} onClick={add}>
+          <button className="button primary" disabled={!name.trim()} onClick={addGroup}>
             {ja.tempPaths.addButton}
           </button>
         </div>
