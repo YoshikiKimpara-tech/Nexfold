@@ -1,6 +1,7 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import clsx from "clsx";
-import { ChevronDown, MessageSquare, Plus, X } from "lucide-react";
+import { ChevronDown, Plus, X } from "lucide-react";
+import { CopilotIcon } from "../icons/CopilotIcon";
 import { useEffect, useRef } from "react";
 import { ja } from "../../i18n/ja";
 import { useSettingsStore } from "../../stores/settingsStore";
@@ -86,7 +87,7 @@ function TabItem({
       }}
       title={tab.path}
     >
-      {tab.kind === "chat" && <MessageSquare size={12} className="tab-chat-icon" />}
+      {tab.kind === "chat" && <CopilotIcon size={13} className="tab-chat-icon" />}
       <span className="tab-title">{tabTitle(tab)}</span>
       {closable && (
         <button

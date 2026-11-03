@@ -1,5 +1,6 @@
 import DOMPurify from "dompurify";
-import { CircleStop, Folder, MessageSquare, SendHorizontal } from "lucide-react";
+import { CircleStop, Folder, SendHorizontal } from "lucide-react";
+import { CopilotIcon } from "../icons/CopilotIcon";
 import { marked } from "marked";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
@@ -83,7 +84,7 @@ export function ChatView({ chatId }: Props) {
   return (
     <div className="chat-view">
       <div className="chat-header">
-        <MessageSquare size={14} className="chat-header-icon" />
+        <CopilotIcon size={15} className="chat-header-icon" />
         <Folder size={13} />
         <span className="chat-header-dir" title={session.targetDir}>
           {session.targetDir || "—"}

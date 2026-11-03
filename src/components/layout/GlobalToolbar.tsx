@@ -4,7 +4,6 @@ import {
   Eye,
   EyeOff,
   Layers,
-  MessageSquare,
   Moon,
   PanelLeft,
   Rows2,
@@ -15,6 +14,7 @@ import {
   Sun,
 } from "lucide-react";
 import { openFavExport, pickFavImport } from "../../actions/favPortActions";
+import { CopilotIcon } from "../icons/CopilotIcon";
 import { ja } from "../../i18n/ja";
 import { useDirectoryStore } from "../../stores/directoryStore";
 import { useSettingsStore } from "../../stores/settingsStore";
@@ -89,18 +89,6 @@ export function GlobalToolbar() {
       </button>
       <button
         className="icon-button"
-        title={ja.chat.open}
-        onClick={() => {
-          const tabs = useTabsStore.getState();
-          const active = tabs.activeTab(tabs.activePaneId);
-          // チャットタブ上で押したら同じ対象フォルダ、ディレクトリタブならそのフォルダを対象にする
-          tabs.openChatTab(tabs.activePaneId, active.path);
-        }}
-      >
-        <MessageSquare size={16} />
-      </button>
-      <button
-        className="icon-button"
         title={ja.toolbar.favPort}
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
@@ -111,6 +99,19 @@ export function GlobalToolbar() {
         }}
       >
         <Star size={16} />
+      </button>
+      <span className="toolbar-sep" />
+      <button
+        className="icon-button"
+        title={ja.chat.open}
+        onClick={() => {
+          const tabs = useTabsStore.getState();
+          const active = tabs.activeTab(tabs.activePaneId);
+          // チャットタブ上で押したら同じ対象フォルダ、ディレクトリタブならそのフォルダを対象にする
+          tabs.openChatTab(tabs.activePaneId, active.path);
+        }}
+      >
+        <CopilotIcon size={16} />
       </button>
       <span className="spacer" />
       <button
