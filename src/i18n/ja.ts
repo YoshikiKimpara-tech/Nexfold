@@ -162,6 +162,9 @@ export const ja = {
     canceled: "(中断しました)",
     failed: "応答の取得に失敗しました",
     workingIn: (dir: string) => `対象フォルダ: ${dir}`,
+    changeDir: "対象フォルダを変更",
+    dirChanged: (dir: string) =>
+      `作業対象のフォルダは「${dir}」に変わりました。以後の質問や操作はこのフォルダを基準にしてください。`,
     uncBadge: "ネットワーク",
     uncContext: (dir: string) =>
       `作業対象のフォルダは「${dir}」です (ネットワークパスのため作業ディレクトリはホームになっています)。このフォルダについての質問や操作依頼は、このパスを基準にしてください。`,
@@ -321,6 +324,8 @@ export const ja = {
     copilotStatusCheck: "確認",
     copilotStatusOk: (v: string) => `OK: ${v}`,
     copilotStatusNg: (e: string) => `エラー: ${e}`,
+    copilotNote:
+      "※ Copilot CLI はこのアプリには含まれません。使う端末ごとに Copilot CLI のインストール (npm install -g @github/copilot) と copilot login でのログインが必要です。",
     theme: "テーマ",
     vividness: "鮮やかさ",
     textColor: "ペイン内の文字色",

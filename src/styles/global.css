@@ -2384,3 +2384,8 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   color: var(--color-accent);
   margin-right: 4px;
 }
+
+.chat-dir-change {
+  flex: none;
+  margin-left: auto;
+}

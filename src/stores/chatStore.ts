@@ -23,6 +23,8 @@ export interface ChatSession {
   running: boolean;
   /** 1回でも送信済みか (初回= --session-id 採番、以降= --resume) */
   started: boolean;
+  /** 対象フォルダが変わったので次のメッセージに案内を添える */
+  pendingDirNote?: boolean;
 }
 
 interface ChatState {
@@ -31,6 +33,8 @@ interface ChatState {
   available: boolean | null;
   availableError: string;
   createChat: (targetDir: string) => string;
+  /** チャットの対象フォルダを変更する (次回送信の作業ディレクトリ + 文脈への案内) */
+  changeTargetDir: (chatId: string, dir: string) => void;
   send: (chatId: string, text: string) => void;
   cancel: (chatId: string) => void;
   dispose: (chatId: string) => void;
@@ -78,6 +82,17 @@ export const useChatStore = create<ChatState>((set, get) => {
       return chatId;
     },
 
+    changeTargetDir: (chatId, dir) => {
+      const session = get().sessions[chatId];
+      if (!session || !dir || session.targetDir === dir) return;
+      patch(chatId, {
+        targetDir: dir,
+        isUnc: dir.startsWith("\\\\"),
+        // 会話が始まっていれば変更をCopilotにも伝える (未開始なら初回送信の処理に任せる)
+        pendingDirNote: session.started,
+      });
+    },
+
     send: (chatId, text) => {
       const session = get().sessions[chatId];
       if (!session || session.running || !text.trim()) return;
@@ -85,11 +100,16 @@ export const useChatStore = create<ChatState>((set, get) => {
       const assistant: ChatMessage = { id: newMsgId(), role: "assistant", text: "" };
       patch(chatId, { messages: [...session.messages, user, assistant], running: true });
 
-      // UNCフォルダは初回メッセージに対象パスを添えて教える (cwdにできないため)
-      const prompt =
-        !session.started && session.isUnc
-          ? `${ja.chat.uncContext(session.targetDir)}\n\n${text}`
-          : text;
+      // UNCフォルダは初回メッセージに対象パスを添えて教える (cwdにできないため)。
+      // 対象フォルダ変更後の最初のメッセージにも案内を添える
+      const needNote = session.pendingDirNote || (!session.started && session.isUnc);
+      const prompt = needNote
+        ? `${
+            session.isUnc
+              ? ja.chat.uncContext(session.targetDir)
+              : ja.chat.dirChanged(session.targetDir)
+          }\n\n${text}`
+        : text;
       const settings = useSettingsStore.getState();
       copilotSend(
         chatId,
@@ -109,7 +129,7 @@ export const useChatStore = create<ChatState>((set, get) => {
           patch(chatId, { messages, running: false });
         },
       );
-      patch(chatId, { started: true });
+      patch(chatId, { started: true, pendingDirNote: false });
     },
 
     cancel: (chatId) => {

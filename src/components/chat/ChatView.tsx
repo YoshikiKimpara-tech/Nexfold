@@ -1,11 +1,13 @@
+import { open } from "@tauri-apps/plugin-dialog";
 import DOMPurify from "dompurify";
-import { CircleStop, Folder, SendHorizontal } from "lucide-react";
+import { CircleStop, Folder, FolderOpen, SendHorizontal } from "lucide-react";
 import { CopilotIcon } from "../icons/CopilotIcon";
 import { marked } from "marked";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
 import { openPathShell } from "../../ipc/commands";
 import { useChatStore, type ChatMessage } from "../../stores/chatStore";
+import { useTabsStore } from "../../stores/tabsStore";
 
 interface Props {
   chatId: string;
@@ -90,6 +92,23 @@ export function ChatView({ chatId }: Props) {
           {session.targetDir || "—"}
         </span>
         {session.isUnc && <span className="chat-unc-badge">{ja.chat.uncBadge}</span>}
+        <button
+          className="icon-button chat-dir-change"
+          title={ja.chat.changeDir}
+          onClick={() => {
+            void open({
+              directory: true,
+              defaultPath: session.isUnc ? undefined : session.targetDir || undefined,
+            }).then((dir) => {
+              if (typeof dir === "string" && dir) {
+                useChatStore.getState().changeTargetDir(chatId, dir);
+                useTabsStore.getState().setChatTabTarget(chatId, dir);
+              }
+            });
+          }}
+        >
+          <FolderOpen size={13} />
+        </button>
       </div>
 
       <div className="chat-messages" ref={scrollRef}>

@@ -616,6 +616,10 @@ export function SettingsDialog() {
                   )}
                 </div>
               </div>
+
+              <div className="settings-hint" style={{ marginTop: 12, lineHeight: 1.6 }}>
+                {ja.settings.copilotNote}
+              </div>
             </>
           )}
 

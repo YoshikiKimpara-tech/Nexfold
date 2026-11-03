@@ -32,6 +32,8 @@ interface TabsState {
   openTab: (paneId: PaneId, path: string) => void;
   /** Copilotチャットタブを開く (targetDir = 対象フォルダ) */
   openChatTab: (paneId: PaneId, targetDir: string) => void;
+  /** チャットタブの対象フォルダ表示を更新する (タブ名に反映) */
+  setChatTabTarget: (chatId: string, path: string) => void;
   closeTab: (paneId: PaneId, tabId: string) => void;
   /** 指定タブ以外をすべて閉じる */
   closeOtherTabs: (paneId: PaneId, tabId: string) => void;
@@ -204,6 +206,21 @@ export const useTabsStore = create<TabsState>((set, get) => {
         };
       });
       persist(get());
+    },
+
+    setChatTabTarget: (chatId, path) => {
+      set((s) => {
+        const panes = { ...s.panes };
+        for (const pid of Object.keys(panes) as PaneId[]) {
+          const pane = panes[pid];
+          if (!pane.tabs.some((t) => t.chatId === chatId)) continue;
+          panes[pid] = {
+            ...pane,
+            tabs: pane.tabs.map((t) => (t.chatId === chatId ? { ...t, path } : t)),
+          };
+        }
+        return { panes };
+      });
     },
 
     closeTab: (paneId, tabId) => {
