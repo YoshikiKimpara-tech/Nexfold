@@ -100,7 +100,6 @@ export function GlobalToolbar() {
       >
         <Star size={16} />
       </button>
-      <span className="toolbar-sep" />
       <button
         className="icon-button"
         title={ja.chat.open}

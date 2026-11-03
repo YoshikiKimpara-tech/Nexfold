@@ -36,8 +36,17 @@ struct ChatDone {
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// copilot の起動方法を解決する。
-/// npm版は .cmd シム経由だと cmd.exe の引数制約を踏むので node で直接起動する
-fn copilot_launcher() -> Option<(String, Vec<String>)> {
+/// npm版は .cmd シム経由だと cmd.exe の引数制約を踏むので node で直接起動する。
+/// custom = 設定の「Copilot CLIの場所」(空なら自動検出)
+fn copilot_launcher(custom: &str) -> Option<(String, Vec<String>)> {
+    let custom = custom.trim();
+    if !custom.is_empty() {
+        // .js (npm-loader.js など) は node 経由、それ以外は直接実行
+        if custom.to_ascii_lowercase().ends_with(".js") {
+            return Some(("node".into(), vec![custom.to_string()]));
+        }
+        return Some((custom.to_string(), vec![]));
+    }
     if let Ok(appdata) = std::env::var("APPDATA") {
         let loader = std::path::Path::new(&appdata)
             .join("npm")
@@ -60,8 +69,8 @@ fn copilot_launcher() -> Option<(String, Vec<String>)> {
     None
 }
 
-fn base_command() -> Result<Command, AppError> {
-    let (prog, args) = copilot_launcher().ok_or_else(|| {
+fn base_command(custom: &str) -> Result<Command, AppError> {
+    let (prog, args) = copilot_launcher(custom).ok_or_else(|| {
         AppError::msg("Copilot CLI が見つかりません。`npm install -g @github/copilot` でインストールしてください")
     })?;
     let mut cmd = Command::new(prog);
@@ -89,14 +98,20 @@ fn resolve_cwd(target_dir: &str) -> String {
 
 /// インストール確認。バージョン文字列を返す
 #[tauri::command]
-pub fn copilot_check() -> Result<String, AppError> {
-    let out = base_command()
+pub fn copilot_check(exe: String) -> Result<String, AppError> {
+    let out = base_command(&exe)
         .map(|mut c| c.arg("--version").stdin(Stdio::null()).output())?
         .map_err(|e| AppError::msg(format!("Copilot CLI を起動できません: {e}")))?;
     if !out.status.success() {
         return Err(AppError::msg("Copilot CLI の起動に失敗しました"));
     }
-    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    // 1行目だけ返す ("Run 'copilot update' ..." の案内行は省く)
+    Ok(String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_string())
 }
 
 /// 1メッセージを送信し、応答を copilot:output でストリーミングする。
@@ -110,12 +125,14 @@ pub fn copilot_send(
     message: String,
     target_dir: String,
     first: bool,
+    model: String,
+    exe: String,
 ) -> Result<(), AppError> {
     if state.0.contains_key(&chat_id) {
         return Err(AppError::msg("前の応答がまだ完了していません"));
     }
 
-    let mut cmd = base_command()?;
+    let mut cmd = base_command(&exe)?;
     cmd.args([
         "-s",
         "--allow-all-tools",
@@ -123,6 +140,10 @@ pub fn copilot_send(
         "--log-level",
         "none",
     ]);
+    let model = model.trim();
+    if !model.is_empty() {
+        cmd.args(["--model", model]);
+    }
     if first {
         cmd.args(["--session-id", &session_id]);
     } else {

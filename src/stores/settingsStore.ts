@@ -61,6 +61,10 @@ export interface Settings {
   quickOpenHotkey: string;
   /** 文字色: auto=テーマの明暗から白/黒を自動選択、black/white=固定 */
   textColorMode: "auto" | "black" | "white";
+  /** Copilotチャットのモデル (空 = CLIの既定/auto) */
+  copilotModel: string;
+  /** Copilot CLIの場所 (copilot.exe か npm-loader.js のパス。空 = 自動検出) */
+  copilotPath: string;
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -96,6 +100,8 @@ const DEFAULT_SETTINGS: Settings = {
   themeVividness: 1,
   quickOpenHotkey: "Ctrl+Shift+Space",
   textColorMode: "auto",
+  copilotModel: "",
+  copilotPath: "",
 };
 
 const store = new LazyStore("settings.json");
@@ -177,6 +183,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       themeVividness: s.themeVividness,
       quickOpenHotkey: s.quickOpenHotkey,
       textColorMode: s.textColorMode,
+      copilotModel: s.copilotModel,
+      copilotPath: s.copilotPath,
     });
   },
 }));

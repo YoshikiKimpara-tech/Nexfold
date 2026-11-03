@@ -3,7 +3,7 @@ import { openPath } from "@tauri-apps/plugin-opener";
 import { useEffect, useRef, useState, type CSSProperties, type InputHTMLAttributes } from "react";
 import clsx from "clsx";
 import { ja } from "../../i18n/ja";
-import { isDefaultFolderApp, listFonts, setDefaultFolderApp } from "../../ipc/commands";
+import { copilotCheck, isDefaultFolderApp, listFonts, setDefaultFolderApp } from "../../ipc/commands";
 import { DEFAULT_KEYMAP } from "../../keymap";
 import { useDirectoryStore } from "../../stores/directoryStore";
 import { useSettingsStore, type Settings } from "../../stores/settingsStore";
@@ -55,7 +55,10 @@ function reloadAllViews() {
   }
 }
 
-type TabKey = "appearance" | "background" | "view" | "behavior" | "shortcuts";
+type TabKey = "appearance" | "background" | "view" | "behavior" | "copilot" | "shortcuts";
+
+/** Copilot CLIが受け付ける主なモデル (自由入力も可。CLIのバージョンで増減する) */
+const COPILOT_MODELS = ["auto", "claude-sonnet-5.5", "claude-sonnet-5", "claude-fable-5.1"];
 
 export function SettingsDialog() {
   const dialog = useUiStore((s) => s.dialog);
@@ -65,6 +68,8 @@ export function SettingsDialog() {
   const [fonts, setFonts] = useState<string[]>(fontCache ?? []);
   const [defaultApp, setDefaultApp] = useState(false);
   const [tab, setTab] = useState<TabKey>("appearance");
+  // Copilot CLIの疎通確認の結果 (null = 未実行)
+  const [copilotStatus, setCopilotStatus] = useState<string | null>(null);
   // ドラッグで動かした位置 (null = 中央)。背景画像の調整中に脇へどけられるようにする
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -74,6 +79,7 @@ export function SettingsDialog() {
     { key: "background", label: ja.settings.sectionBackground },
     { key: "view", label: ja.settings.sectionView },
     { key: "behavior", label: ja.settings.sectionBehavior },
+    { key: "copilot", label: ja.settings.sectionCopilot },
     { key: "shortcuts", label: ja.settings.sectionShortcuts },
   ];
 
@@ -544,6 +550,72 @@ export function SettingsDialog() {
                 />
               </div>
 
+            </>
+          )}
+
+          {tab === "copilot" && (
+            <>
+              <div className="settings-row">
+                <span>
+                  {ja.settings.copilotModel}
+                  <div className="settings-hint">{ja.settings.copilotModelHint}</div>
+                </span>
+                <input
+                  style={{ width: 200 }}
+                  list="copilot-models"
+                  defaultValue={settings.copilotModel}
+                  placeholder="auto"
+                  spellCheck={false}
+                  onBlur={(e) => settings.update({ copilotModel: e.target.value.trim() })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                  }}
+                />
+                <datalist id="copilot-models">
+                  {COPILOT_MODELS.map((m) => (
+                    <option key={m} value={m} />
+                  ))}
+                </datalist>
+              </div>
+
+              <div className="settings-row" style={{ alignItems: "flex-start" }}>
+                <span>
+                  {ja.settings.copilotPath}
+                  <div className="settings-hint">{ja.settings.copilotPathHint}</div>
+                </span>
+                <input
+                  style={{ width: 280 }}
+                  defaultValue={settings.copilotPath}
+                  placeholder="(自動検出)"
+                  spellCheck={false}
+                  onBlur={(e) => settings.update({ copilotPath: e.target.value.trim() })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                  }}
+                />
+              </div>
+
+              <div className="settings-row">
+                <span>{ja.settings.copilotStatus}</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                  <button
+                    className="button secondary"
+                    onClick={() => {
+                      setCopilotStatus("...");
+                      copilotCheck(useSettingsStore.getState().copilotPath)
+                        .then((v) => setCopilotStatus(ja.settings.copilotStatusOk(v)))
+                        .catch((e) => setCopilotStatus(ja.settings.copilotStatusNg(String(e))));
+                    }}
+                  >
+                    {ja.settings.copilotStatusCheck}
+                  </button>
+                  {copilotStatus && (
+                    <span className="settings-hint" style={{ wordBreak: "break-all" }}>
+                      {copilotStatus}
+                    </span>
+                  )}
+                </div>
+              </div>
             </>
           )}
 

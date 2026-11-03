@@ -242,8 +242,8 @@ export const showShellBackgroundMenu = (
   hiddenItems: string[],
 ) => invoke<string | null>("show_shell_background_menu", { dir, extraItems, hiddenItems });
 
-/** Copilot CLI のインストール確認。バージョン文字列を返す */
-export const copilotCheck = () => invoke<string>("copilot_check");
+/** Copilot CLI のインストール確認。バージョン文字列を返す (exe: 空 = 自動検出) */
+export const copilotCheck = (exe: string) => invoke<string>("copilot_check", { exe });
 
 /** Copilotへ1メッセージ送信。応答は copilot:output / copilot:done イベントで届く */
 export const copilotSend = (
@@ -252,6 +252,8 @@ export const copilotSend = (
   message: string,
   targetDir: string,
   first: boolean,
-) => invoke<void>("copilot_send", { chatId, sessionId, message, targetDir, first });
+  model: string,
+  exe: string,
+) => invoke<void>("copilot_send", { chatId, sessionId, message, targetDir, first, model, exe });
 
 export const copilotCancel = (chatId: string) => invoke<void>("copilot_cancel", { chatId });

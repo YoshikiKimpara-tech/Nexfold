@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { ja } from "../i18n/ja";
 import { copilotCancel, copilotCheck, copilotSend } from "../ipc/commands";
+import { useSettingsStore } from "./settingsStore";
 
 export interface ChatMessage {
   id: string;
@@ -68,10 +69,10 @@ export const useChatStore = create<ChatState>((set, get) => {
         started: false,
       };
       set((s) => ({ sessions: { ...s.sessions, [chatId]: session } }));
-      // 初回だけCLIの有無を確認 (結果は全チャット共有)
-      if (get().available === null) {
-        copilotCheck()
-          .then(() => set({ available: true }))
+      // CLIの有無を確認 (成功するまでは新規チャットのたびに再確認。設定変更後のリトライを兼ねる)
+      if (get().available !== true) {
+        copilotCheck(useSettingsStore.getState().copilotPath)
+          .then(() => set({ available: true, availableError: "" }))
           .catch((e) => set({ available: false, availableError: String(e) }));
       }
       return chatId;
@@ -89,7 +90,16 @@ export const useChatStore = create<ChatState>((set, get) => {
         !session.started && session.isUnc
           ? `${ja.chat.uncContext(session.targetDir)}\n\n${text}`
           : text;
-      copilotSend(chatId, session.sessionId, prompt, session.targetDir, !session.started).catch(
+      const settings = useSettingsStore.getState();
+      copilotSend(
+        chatId,
+        session.sessionId,
+        prompt,
+        session.targetDir,
+        !session.started,
+        settings.copilotModel,
+        settings.copilotPath,
+      ).catch(
         (e) => {
           const s = get().sessions[chatId];
           if (!s) return;
