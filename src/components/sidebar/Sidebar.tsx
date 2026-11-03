@@ -404,6 +404,14 @@ export function Sidebar() {
     void Promise.all([desktopDir(), downloadDir(), pictureDir()])
       .then(([desktop, downloads, pictures]) => setSystemDirs({ desktop, downloads, pictures }))
       .catch(() => setSystemDirs(null));
+    // 容量表示が実態とずれないよう、フォーカス復帰時と60秒間隔で取り直す
+    const refresh = () => void listDrives().then(setDrives).catch(() => {});
+    window.addEventListener("focus", refresh);
+    const iv = window.setInterval(refresh, 60_000);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.clearInterval(iv);
+    };
   }, []);
 
   return (

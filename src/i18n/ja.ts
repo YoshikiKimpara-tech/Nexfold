@@ -198,6 +198,13 @@ export const ja = {
     uncBadge: "ネットワーク",
     uncContext: (dir: string) =>
       `作業対象のフォルダは「${dir}」です (ネットワークパスのため作業ディレクトリはホームになっています)。このフォルダについての質問や操作依頼は、このパスを基準にしてください。`,
+    langNote: "回答は常に日本語でお願いします (作業途中のつぶやきも含めて)。",
+    copyMsg: "回答をコピー",
+    copiedMsg: "回答をコピーしました",
+    saveMsg: "回答を .md で保存",
+    savedMsg: (p: string) => `保存しました: ${p}`,
+    attach: "ファイルを添付 (パスをCopilotに渡す)",
+    attachNote: "添付ファイル (内容が必要ならツールでこのパスを読んでください):",
     taskContext: (path: string) =>
       `このアプリにはタスク管理機能があります。タスクは UTF-8 の JSON ファイル「${path}」に保存されています。` +
       `形式は {"id": 一意な文字列, "title": 内容, "due": "YYYY-MM-DD" (期限なしは空文字), "done": 完了フラグ, "createdAt": ISO日時} の配列です。` +

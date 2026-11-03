@@ -10,6 +10,8 @@ export interface ChatMessage {
   text: string;
   /** エラー表示用 (assistantのみ) */
   error?: boolean;
+  /** 添付ファイルのパス (userのみ。プロンプトにはパスとして渡される) */
+  attachments?: string[];
 }
 
 export interface ChatSession {
@@ -36,7 +38,7 @@ interface ChatState {
   createChat: (targetDir: string) => string;
   /** チャットの対象フォルダを変更する (次回送信の作業ディレクトリ + 文脈への案内) */
   changeTargetDir: (chatId: string, dir: string) => void;
-  send: (chatId: string, text: string) => void;
+  send: (chatId: string, text: string, attachments?: string[]) => void;
   cancel: (chatId: string) => void;
   dispose: (chatId: string) => void;
   /** イベント受信: 応答チャンク追記 */
@@ -94,15 +96,22 @@ export const useChatStore = create<ChatState>((set, get) => {
       });
     },
 
-    send: (chatId, text) => {
+    send: (chatId, text, attachments = []) => {
       const session = get().sessions[chatId];
       if (!session || session.running || !text.trim()) return;
-      const user: ChatMessage = { id: newMsgId(), role: "user", text };
+      const user: ChatMessage = {
+        id: newMsgId(),
+        role: "user",
+        text,
+        attachments: attachments.length ? attachments : undefined,
+      };
       const assistant: ChatMessage = { id: newMsgId(), role: "assistant", text: "" };
       patch(chatId, { messages: [...session.messages, user, assistant], running: true });
 
       // 初回や対象フォルダ変更後は、本文の前にコンテキストを添える
       const parts: string[] = [];
+      // 作業途中のつぶやきが英語で混ざらないよう、言語の指定は初回に伝える
+      if (!session.started) parts.push(ja.chat.langNote);
       // UNCフォルダはcwdにできないため対象パスを明示。フォルダ変更後も案内する
       if (session.pendingDirNote || (!session.started && session.isUnc)) {
         parts.push(
@@ -117,6 +126,9 @@ export const useChatStore = create<ChatState>((set, get) => {
         if (taskPath) parts.push(ja.chat.taskContext(taskPath));
       }
       parts.push(text);
+      if (attachments.length) {
+        parts.push(`${ja.chat.attachNote}\n${attachments.map((p) => `- ${p}`).join("\n")}`);
+      }
       const prompt = parts.join("\n\n");
       const settings = useSettingsStore.getState();
       copilotSend(

@@ -131,6 +131,12 @@ export function useKeyboardShortcuts() {
       }
 
       const action = keymapEarly.get(eventToChord(e));
+      // チャットなどでテキストを選択中のCtrl+Cは、ファイルコピーではなく
+      // 通常のテキストコピーとしてWebViewに任せる
+      if (action === "copy") {
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed) return;
+      }
       if (!action) {
         // どのショートカットでもない文字キー (IME中は "Process") → フィルタ入力欄へフォーカスを移す。
         // preventDefaultせず、このキー入力自体が入力欄に流れる (日本語IMEも1文字目から効く)。

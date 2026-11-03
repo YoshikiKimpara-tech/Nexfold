@@ -2535,3 +2535,81 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 .temp-group-add input {
   height: 26px;
 }
+
+/* チャット: 回答のアクション (ホバーで表示) */
+.chat-assistant-block {
+  max-width: 86%;
+  min-width: 0;
+}
+
+.chat-assistant-block .chat-bubble {
+  max-width: none;
+}
+
+.chat-msg-actions {
+  display: flex;
+  gap: 2px;
+  margin-top: 2px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.chat-assistant-block:hover .chat-msg-actions {
+  opacity: 1;
+}
+
+/* チャット: 添付 */
+.chat-attach-button {
+  flex: none;
+  align-self: flex-end;
+  height: 32px;
+}
+
+.chat-pending-attach {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px 0;
+  background: var(--color-bg-secondary);
+  border-top: 1px solid var(--color-border);
+}
+
+.chat-pending-attach + .chat-input-row {
+  border-top: none;
+}
+
+.chat-attach-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.chat-attach-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-size-small);
+  background: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 1px 8px;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-attach-remove {
+  display: inline-flex;
+  align-items: center;
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.chat-attach-remove:hover {
+  color: var(--color-danger);
+}

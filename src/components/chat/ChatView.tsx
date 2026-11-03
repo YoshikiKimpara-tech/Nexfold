@@ -1,20 +1,49 @@
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import DOMPurify from "dompurify";
-import { CircleStop, FolderOpen, SendHorizontal } from "lucide-react";
+import {
+  CircleStop,
+  Copy,
+  Download,
+  FolderOpen,
+  Paperclip,
+  SendHorizontal,
+  X,
+} from "lucide-react";
 import { CopilotIcon } from "../icons/CopilotIcon";
 import { marked } from "marked";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
-import { openPathShell } from "../../ipc/commands";
+import { openPathShell, setClipboardText, writeTextFile } from "../../ipc/commands";
 import { useChatStore, type ChatMessage } from "../../stores/chatStore";
+import { useFileOpsStore } from "../../stores/fileOpsStore";
 import { useTabsStore } from "../../stores/tabsStore";
+
+/** 回答を .md ファイルとして保存する (保存先はダイアログで選択) */
+async function saveAsMarkdown(text: string, defaultDir: string) {
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+  const path = await save({
+    defaultPath: defaultDir ? `${defaultDir}\\copilot-${stamp}.md` : `copilot-${stamp}.md`,
+    filters: [{ name: "Markdown", extensions: ["md"] }],
+  });
+  if (!path) return;
+  await writeTextFile(path, text);
+  useFileOpsStore.getState().finishOp("", ja.chat.savedMsg(path));
+}
 
 interface Props {
   chatId: string;
 }
 
 /** 応答メッセージ (Markdown描画) */
-function AssistantMessage({ msg, thinking }: { msg: ChatMessage; thinking: boolean }) {
+function AssistantMessage({
+  msg,
+  thinking,
+  targetDir,
+}: {
+  msg: ChatMessage;
+  thinking: boolean;
+  targetDir: string;
+}) {
   const html = useMemo(
     () => DOMPurify.sanitize(marked.parse(msg.text, { async: false }) as string),
     [msg.text],
@@ -35,18 +64,39 @@ function AssistantMessage({ msg, thinking }: { msg: ChatMessage; thinking: boole
   }
   return (
     <div className="chat-message assistant">
-      <div
-        className="chat-bubble preview-markdown chat-markdown"
-        // marked + DOMPurify でサニタイズ済み。リンクは既定ブラウザで開く
-        dangerouslySetInnerHTML={{ __html: html }}
-        onClick={(e) => {
-          const a = (e.target as HTMLElement).closest("a");
-          if (a?.href) {
-            e.preventDefault();
-            if (/^https?:/i.test(a.href)) void openPathShell(a.href).catch(() => {});
-          }
-        }}
-      />
+      <div className="chat-assistant-block">
+        <div
+          className="chat-bubble preview-markdown chat-markdown"
+          // marked + DOMPurify でサニタイズ済み。リンクは既定ブラウザで開く
+          dangerouslySetInnerHTML={{ __html: html }}
+          onClick={(e) => {
+            const a = (e.target as HTMLElement).closest("a");
+            if (a?.href) {
+              e.preventDefault();
+              if (/^https?:/i.test(a.href)) void openPathShell(a.href).catch(() => {});
+            }
+          }}
+        />
+        <div className="chat-msg-actions">
+          <button
+            className="icon-button"
+            title={ja.chat.copyMsg}
+            onClick={() => {
+              void setClipboardText(msg.text);
+              useFileOpsStore.getState().finishOp("", ja.chat.copiedMsg);
+            }}
+          >
+            <Copy size={13} />
+          </button>
+          <button
+            className="icon-button"
+            title={ja.chat.saveMsg}
+            onClick={() => void saveAsMarkdown(msg.text, targetDir).catch(() => {})}
+          >
+            <Download size={13} />
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -58,6 +108,7 @@ export function ChatView({ chatId }: Props) {
   const send = useChatStore((s) => s.send);
   const cancel = useChatStore((s) => s.cancel);
   const [input, setInput] = useState("");
+  const [attachments, setAttachments] = useState<string[]>([]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -79,8 +130,17 @@ export function ChatView({ chatId }: Props) {
   const doSend = () => {
     const text = input.trim();
     if (!text || running || available === false) return;
-    send(chatId, text);
+    send(chatId, text, attachments);
     setInput("");
+    setAttachments([]);
+  };
+
+  const pickAttachments = () => {
+    void open({ multiple: true }).then((picked) => {
+      if (!picked) return;
+      const list = Array.isArray(picked) ? picked : [picked];
+      setAttachments((prev) => [...prev, ...list.filter((p) => !prev.includes(p))]);
+    });
   };
 
   return (
@@ -123,20 +183,55 @@ export function ChatView({ chatId }: Props) {
           messages.map((m, i) =>
             m.role === "user" ? (
               <div key={m.id} className="chat-message user">
-                <div className="chat-bubble">{m.text}</div>
+                <div className="chat-bubble">
+                  {m.text}
+                  {m.attachments && (
+                    <div className="chat-attach-list">
+                      {m.attachments.map((p) => (
+                        <span key={p} className="chat-attach-chip" title={p}>
+                          📎 {p.split("\\").pop()}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             ) : (
               <AssistantMessage
                 key={m.id}
                 msg={m}
                 thinking={running && i === messages.length - 1}
+                targetDir={session.isUnc ? "" : session.targetDir}
               />
             ),
           )
         )}
       </div>
 
+      {attachments.length > 0 && (
+        <div className="chat-pending-attach">
+          {attachments.map((p) => (
+            <span key={p} className="chat-attach-chip" title={p}>
+              📎 {p.split("\\").pop()}
+              <button
+                className="chat-attach-remove"
+                onClick={() => setAttachments((prev) => prev.filter((x) => x !== p))}
+              >
+                <X size={11} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
       <div className="chat-input-row">
+        <button
+          className="icon-button chat-attach-button"
+          title={ja.chat.attach}
+          disabled={running}
+          onClick={pickAttachments}
+        >
+          <Paperclip size={15} />
+        </button>
         <textarea
           ref={inputRef}
           className="chat-input"
