@@ -152,6 +152,17 @@ export const ja = {
     closeAll: "すべてのタブを閉じる",
     listAll: "タブの一覧を表示",
   },
+  tasks: {
+    open: "タスク",
+    title: "タスク",
+    empty: "タスクはありません",
+    add: "タスクを追加",
+    addButton: "追加",
+    titlePlaceholder: "タスク内容",
+    dueLabel: "期限 (任意)",
+    remove: "削除",
+    today: "今日",
+  },
   chat: {
     open: "Copilot チャット",
     tabTitle: "Copilot",
@@ -168,6 +179,11 @@ export const ja = {
     uncBadge: "ネットワーク",
     uncContext: (dir: string) =>
       `作業対象のフォルダは「${dir}」です (ネットワークパスのため作業ディレクトリはホームになっています)。このフォルダについての質問や操作依頼は、このパスを基準にしてください。`,
+    taskContext: (path: string) =>
+      `このアプリにはタスク管理機能があります。タスクは UTF-8 の JSON ファイル「${path}」に保存されています。` +
+      `形式は {"id": 一意な文字列, "title": 内容, "due": "YYYY-MM-DD" (期限なしは空文字), "done": 完了フラグ, "createdAt": ISO日時} の配列です。` +
+      `ユーザーがタスクについて質問・登録・変更・削除を頼んだら、このファイルを読み書きして対応してください。` +
+      `期限の判定が必要なときは現在日時をコマンドで確認してください。ファイルがなければ配列1つのJSONとして新規作成してください。`,
     notInstalled: "Copilot CLI が見つかりません",
     installHint:
       "npm install -g @github/copilot でインストールし、copilot login でログインしてください。",

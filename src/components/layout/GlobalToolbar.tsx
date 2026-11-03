@@ -4,6 +4,7 @@ import {
   Eye,
   EyeOff,
   Layers,
+  ListTodo,
   Moon,
   PanelLeft,
   Rows2,
@@ -99,6 +100,13 @@ export function GlobalToolbar() {
         }}
       >
         <Star size={16} />
+      </button>
+      <button
+        className="icon-button"
+        title={ja.tasks.open}
+        onClick={() => useUiStore.getState().openDialog({ kind: "tasks" })}
+      >
+        <ListTodo size={16} />
       </button>
       <button
         className="icon-button"

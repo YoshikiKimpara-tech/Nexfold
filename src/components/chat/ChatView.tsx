@@ -1,6 +1,6 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import DOMPurify from "dompurify";
-import { CircleStop, Folder, FolderOpen, SendHorizontal } from "lucide-react";
+import { CircleStop, FolderOpen, SendHorizontal } from "lucide-react";
 import { CopilotIcon } from "../icons/CopilotIcon";
 import { marked } from "marked";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -86,12 +86,6 @@ export function ChatView({ chatId }: Props) {
   return (
     <div className="chat-view">
       <div className="chat-header">
-        <CopilotIcon size={15} className="chat-header-icon" />
-        <Folder size={13} />
-        <span className="chat-header-dir" title={session.targetDir}>
-          {session.targetDir || "—"}
-        </span>
-        {session.isUnc && <span className="chat-unc-badge">{ja.chat.uncBadge}</span>}
         <button
           className="icon-button chat-dir-change"
           title={ja.chat.changeDir}
@@ -109,6 +103,11 @@ export function ChatView({ chatId }: Props) {
         >
           <FolderOpen size={13} />
         </button>
+        <span className="chat-header-dir" title={session.targetDir}>
+          {session.targetDir || "—"}
+        </span>
+        {session.isUnc && <span className="chat-unc-badge">{ja.chat.uncBadge}</span>}
+        <CopilotIcon size={15} className="chat-header-icon chat-header-logo" />
       </div>
 
       <div className="chat-messages" ref={scrollRef}>

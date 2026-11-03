@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { ja } from "../i18n/ja";
 import { copilotCancel, copilotCheck, copilotSend } from "../ipc/commands";
 import { useSettingsStore } from "./settingsStore";
+import { useTaskStore } from "./taskStore";
 
 export interface ChatMessage {
   id: string;
@@ -100,16 +101,23 @@ export const useChatStore = create<ChatState>((set, get) => {
       const assistant: ChatMessage = { id: newMsgId(), role: "assistant", text: "" };
       patch(chatId, { messages: [...session.messages, user, assistant], running: true });
 
-      // UNCフォルダは初回メッセージに対象パスを添えて教える (cwdにできないため)。
-      // 対象フォルダ変更後の最初のメッセージにも案内を添える
-      const needNote = session.pendingDirNote || (!session.started && session.isUnc);
-      const prompt = needNote
-        ? `${
-            session.isUnc
-              ? ja.chat.uncContext(session.targetDir)
-              : ja.chat.dirChanged(session.targetDir)
-          }\n\n${text}`
-        : text;
+      // 初回や対象フォルダ変更後は、本文の前にコンテキストを添える
+      const parts: string[] = [];
+      // UNCフォルダはcwdにできないため対象パスを明示。フォルダ変更後も案内する
+      if (session.pendingDirNote || (!session.started && session.isUnc)) {
+        parts.push(
+          session.isUnc
+            ? ja.chat.uncContext(session.targetDir)
+            : ja.chat.dirChanged(session.targetDir),
+        );
+      }
+      // タスク管理の案内 (tasks.json の場所と形式) は初回のみ
+      if (!session.started) {
+        const taskPath = useTaskStore.getState().filePath;
+        if (taskPath) parts.push(ja.chat.taskContext(taskPath));
+      }
+      parts.push(text);
+      const prompt = parts.join("\n\n");
       const settings = useSettingsStore.getState();
       copilotSend(
         chatId,
@@ -177,6 +185,8 @@ export const useChatStore = create<ChatState>((set, get) => {
         }
       }
       patch(chatId, { messages, running: false });
+      // Copilotがチャット経由でタスクを書き換えた可能性があるので読み直す
+      void useTaskStore.getState().reload();
     },
   };
 });

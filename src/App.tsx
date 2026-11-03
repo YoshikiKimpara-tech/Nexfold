@@ -11,6 +11,7 @@ import { PreviewOverlay } from "./components/dialogs/PreviewOverlay";
 import { SearchDialog } from "./components/dialogs/SearchDialog";
 import { SearchResultsOverlay } from "./components/dialogs/SearchResultsOverlay";
 import { SettingsDialog } from "./components/dialogs/SettingsDialog";
+import { TasksDialog } from "./components/dialogs/TasksDialog";
 import { WorkspacesDialog } from "./components/dialogs/WorkspacesDialog";
 import { GlobalToolbar } from "./components/layout/GlobalToolbar";
 import { StatusBar } from "./components/layout/StatusBar";
@@ -36,6 +37,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 import { useChatStore } from "./stores/chatStore";
 import { useSearchStore } from "./stores/searchStore";
+import { useTaskStore } from "./stores/taskStore";
 import { ja } from "./i18n/ja";
 import { useDirectoryStore } from "./stores/directoryStore";
 import { useFavoritesStore } from "./stores/favoritesStore";
@@ -63,6 +65,7 @@ if (import.meta.env.DEV) {
       fav: useFavoritesStore,
       search: useSearchStore,
       chat: useChatStore,
+      task: useTaskStore,
     },
   });
 }
@@ -129,6 +132,7 @@ export default function App() {
         const { useWorkspacesStore } = await import("./stores/workspacesStore");
         await useWorkspacesStore.getState().load();
         await useTabsStore.getState().load();
+        await useTaskStore.getState().load();
         // 「既定のフォルダーアプリ」としてフォルダ引数付きで起動された場合はタブで開く
         const dirs = await takeStartupDirs().catch(() => [] as string[]);
         const tabs = useTabsStore.getState();
@@ -204,6 +208,7 @@ export default function App() {
       <SearchResultsOverlay />
       <PreviewOverlay />
       <WorkspacesDialog />
+      <TasksDialog />
       <PaneChoiceDialog />
       <ConfirmDialog />
     </DndProvider>
