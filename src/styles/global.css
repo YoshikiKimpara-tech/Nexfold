@@ -2270,9 +2270,10 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 }
 
 .chat-bubble {
+  position: relative;
   max-width: 86%;
   padding: 8px 12px;
-  border-radius: 10px;
+  border-radius: 12px;
   font-size: var(--font-size-base);
   line-height: 1.6;
   user-select: text;
@@ -2285,13 +2286,51 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   color: var(--color-text);
   white-space: pre-wrap;
   word-break: break-word;
-  border-bottom-right-radius: 3px;
+  border-top-right-radius: 4px;
+  margin-right: 8px;
+}
+
+/* 自分の吹き出しのしっぽ (右上)。枠線付きなので2枚重ねで縁を描く */
+.chat-message.user .chat-bubble::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  right: -9px;
+  border: 9px solid transparent;
+  border-left-color: var(--color-border);
+  border-right-width: 0;
+}
+
+.chat-message.user .chat-bubble::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  right: -7px;
+  border: 8px solid transparent;
+  border-left-color: var(--color-bg-secondary);
+  border-right-width: 0;
 }
 
 .chat-message.assistant .chat-bubble {
   background: var(--color-bg-selected);
   color: var(--color-text);
-  border-bottom-left-radius: 3px;
+  border-top-left-radius: 4px;
+}
+
+/* Copilotの吹き出しのしっぽ (左上)。overflowでクリップされないよう外側のブロックに描く */
+.chat-assistant-block {
+  position: relative;
+  margin-left: 8px;
+}
+
+.chat-assistant-block::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: -7px;
+  border: 8px solid transparent;
+  border-right-color: var(--color-bg-selected);
+  border-left-width: 0;
 }
 
 .chat-bubble.error {

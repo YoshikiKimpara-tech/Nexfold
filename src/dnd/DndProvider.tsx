@@ -14,12 +14,13 @@ import {
   type Modifier,
 } from "@dnd-kit/core";
 import { getEventCoordinates } from "@dnd-kit/utilities";
-import { ArrowUpDown, Copy, ExternalLink, FolderOpen, MoveRight, Pin } from "lucide-react";
+import { ArrowUpDown, Copy, ExternalLink, FolderOpen, MoveRight, Paperclip, Pin } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { appConfirm } from "../stores/uiStore";
 import { openFileDefault, transferItems } from "../actions/fileActions";
 import { ja } from "../i18n/ja";
 import { startOsDrag } from "../ipc/commands";
+import { useChatStore } from "../stores/chatStore";
 import { useDirectoryStore } from "../stores/directoryStore";
 import { useFavoritesStore } from "../stores/favoritesStore";
 import { useFileOpsStore } from "../stores/fileOpsStore";
@@ -35,10 +36,12 @@ export type DragData =
   | { kind: "tab"; tabId: string; paneId: PaneId; label: string };
 
 export interface DropData {
-  type: "list" | "dir" | "tab" | "tabbar" | "fav" | "group" | "split";
+  type: "list" | "dir" | "tab" | "tabbar" | "fav" | "group" | "split" | "chat";
   dir?: string;
   paneId?: PaneId;
   tabId?: string;
+  /** type=chat: 添付先のチャットID */
+  chatId?: string;
   /** type=group: 移動先グループ名 (null=グループなしへ) */
   group?: string | null;
   /** type=fav かつお気に入り一覧の項目のとき: 並び替えの挿入先 */
@@ -319,6 +322,14 @@ export function DndProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    // ファイル/フォルダをチャットへ = 添付に追加
+    if (over.type === "chat") {
+      if (over.chatId && current.kind === "file") {
+        useChatStore.getState().addAttachments(over.chatId, current.paths);
+      }
+      return;
+    }
+
     // ファイル/フォルダを「お気に入り」タイトルやグループヘッダーへ = ピン留め
     if (over.type === "group") {
       const fav = useFavoritesStore.getState();
@@ -411,6 +422,14 @@ export function DndProvider({ children }: { children: ReactNode }) {
         <>
           <FolderOpen size={13} />
           {overType === "group" ? ja.dnd.toGroup : ja.dnd.show}
+        </>
+      );
+    }
+    if (overType === "chat") {
+      return (
+        <>
+          <Paperclip size={13} />
+          {ja.dnd.attachChat}
         </>
       );
     }

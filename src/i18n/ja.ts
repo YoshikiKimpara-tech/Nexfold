@@ -334,6 +334,7 @@ export const ja = {
     show: "表示",
     toGroup: "グループへ移動",
     addFavorite: "お気に入りに追加",
+    attachChat: "チャットに添付",
     reorder: "並び替え",
     copyHere: "コピー",
     splitRight: "右に分割",

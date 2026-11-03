@@ -28,6 +28,8 @@ export interface ChatSession {
   started: boolean;
   /** 対象フォルダが変わったので次のメッセージに案内を添える */
   pendingDirNote?: boolean;
+  /** 送信待ちの添付ファイル (📎ボタン / ペインからのD&Dで追加) */
+  pendingAttachments: string[];
 }
 
 interface ChatState {
@@ -38,7 +40,10 @@ interface ChatState {
   createChat: (targetDir: string) => string;
   /** チャットの対象フォルダを変更する (次回送信の作業ディレクトリ + 文脈への案内) */
   changeTargetDir: (chatId: string, dir: string) => void;
-  send: (chatId: string, text: string, attachments?: string[]) => void;
+  send: (chatId: string, text: string) => void;
+  /** 添付候補を追加する (重複は無視) */
+  addAttachments: (chatId: string, paths: string[]) => void;
+  removeAttachment: (chatId: string, path: string) => void;
   cancel: (chatId: string) => void;
   dispose: (chatId: string) => void;
   /** イベント受信: 応答チャンク追記 */
@@ -74,6 +79,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         messages: [],
         running: false,
         started: false,
+        pendingAttachments: [],
       };
       set((s) => ({ sessions: { ...s.sessions, [chatId]: session } }));
       // CLIの有無を確認 (成功するまでは新規チャットのたびに再確認。設定変更後のリトライを兼ねる)
@@ -96,9 +102,28 @@ export const useChatStore = create<ChatState>((set, get) => {
       });
     },
 
-    send: (chatId, text, attachments = []) => {
+    addAttachments: (chatId, paths) => {
+      const session = get().sessions[chatId];
+      if (!session) return;
+      const merged = [
+        ...session.pendingAttachments,
+        ...paths.filter((p) => !session.pendingAttachments.includes(p)),
+      ];
+      patch(chatId, { pendingAttachments: merged });
+    },
+
+    removeAttachment: (chatId, path) => {
+      const session = get().sessions[chatId];
+      if (!session) return;
+      patch(chatId, {
+        pendingAttachments: session.pendingAttachments.filter((p) => p !== path),
+      });
+    },
+
+    send: (chatId, text) => {
       const session = get().sessions[chatId];
       if (!session || session.running || !text.trim()) return;
+      const attachments = session.pendingAttachments;
       const user: ChatMessage = {
         id: newMsgId(),
         role: "user",
@@ -106,7 +131,11 @@ export const useChatStore = create<ChatState>((set, get) => {
         attachments: attachments.length ? attachments : undefined,
       };
       const assistant: ChatMessage = { id: newMsgId(), role: "assistant", text: "" };
-      patch(chatId, { messages: [...session.messages, user, assistant], running: true });
+      patch(chatId, {
+        messages: [...session.messages, user, assistant],
+        running: true,
+        pendingAttachments: [],
+      });
 
       // 初回や対象フォルダ変更後は、本文の前にコンテキストを添える
       const parts: string[] = [];

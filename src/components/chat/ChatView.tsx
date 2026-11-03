@@ -1,4 +1,6 @@
+import { useDroppable } from "@dnd-kit/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import clsx from "clsx";
 import DOMPurify from "dompurify";
 import {
   CircleStop,
@@ -108,9 +110,11 @@ export function ChatView({ chatId }: Props) {
   const send = useChatStore((s) => s.send);
   const cancel = useChatStore((s) => s.cancel);
   const [input, setInput] = useState("");
-  const [attachments, setAttachments] = useState<string[]>([]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const attachments = session?.pendingAttachments ?? [];
+  // デュアルペインの反対側からファイルをドロップして添付できるようにする
+  const drop = useDroppable({ id: `chat:${chatId}`, data: { type: "chat", chatId } });
 
   const messages = session?.messages ?? [];
   const running = session?.running ?? false;
@@ -130,21 +134,20 @@ export function ChatView({ chatId }: Props) {
   const doSend = () => {
     const text = input.trim();
     if (!text || running || available === false) return;
-    send(chatId, text, attachments);
+    send(chatId, text);
     setInput("");
-    setAttachments([]);
   };
 
   const pickAttachments = () => {
     void open({ multiple: true }).then((picked) => {
       if (!picked) return;
       const list = Array.isArray(picked) ? picked : [picked];
-      setAttachments((prev) => [...prev, ...list.filter((p) => !prev.includes(p))]);
+      useChatStore.getState().addAttachments(chatId, list);
     });
   };
 
   return (
-    <div className="chat-view">
+    <div ref={drop.setNodeRef} className={clsx("chat-view", { "drop-target": drop.isOver })}>
       <div className="chat-header">
         <button
           className="icon-button chat-dir-change"
@@ -215,7 +218,7 @@ export function ChatView({ chatId }: Props) {
               📎 {p.split("\\").pop()}
               <button
                 className="chat-attach-remove"
-                onClick={() => setAttachments((prev) => prev.filter((x) => x !== p))}
+                onClick={() => useChatStore.getState().removeAttachment(chatId, p)}
               >
                 <X size={11} />
               </button>
