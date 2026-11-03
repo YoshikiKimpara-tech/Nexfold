@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { LazyStore } from "@tauri-apps/plugin-store";
 import { getWithRetry } from "../utils/storeLoad";
+import { useChatStore } from "./chatStore";
 import { useDirectoryStore } from "./directoryStore";
 import { useSettingsStore } from "./settingsStore";
 
@@ -11,6 +12,10 @@ export interface Tab {
   path: string;
   history: string[];
   historyIndex: number;
+  /** 省略時は通常のディレクトリタブ */
+  kind?: "chat";
+  /** kind === "chat" のとき chatStore のセッションID */
+  chatId?: string;
 }
 
 export interface Pane {
@@ -25,6 +30,8 @@ interface TabsState {
   load: () => Promise<void>;
   setActivePane: (paneId: PaneId) => void;
   openTab: (paneId: PaneId, path: string) => void;
+  /** Copilotチャットタブを開く (targetDir = 対象フォルダ) */
+  openChatTab: (paneId: PaneId, targetDir: string) => void;
   closeTab: (paneId: PaneId, tabId: string) => void;
   /** 指定タブ以外をすべて閉じる */
   closeOtherTabs: (paneId: PaneId, tabId: string) => void;
@@ -76,22 +83,32 @@ let canPersistSession = false;
 
 function persist(state: TabsState) {
   if (!canPersistSession) return;
+  // チャットタブは復元できない (CLIプロセスの文脈) ので保存対象から外す
+  const paneSession = (pane: Pane) => {
+    const dirTabs = pane.tabs.filter((t) => t.kind !== "chat");
+    const idx = dirTabs.findIndex((t) => t.id === pane.activeTabId);
+    return {
+      paths: dirTabs.map((t) => t.path),
+      activeIndex: idx >= 0 ? idx : 0,
+    };
+  };
   const session: SavedSession = {
     activePaneId: state.activePaneId,
     panes: {
-      left: {
-        paths: state.panes.left.tabs.map((t) => t.path),
-        activeIndex: state.panes.left.tabs.findIndex((t) => t.id === state.panes.left.activeTabId),
-      },
-      right: {
-        paths: state.panes.right.tabs.map((t) => t.path),
-        activeIndex: state.panes.right.tabs.findIndex(
-          (t) => t.id === state.panes.right.activeTabId,
-        ),
-      },
+      left: paneSession(state.panes.left),
+      right: paneSession(state.panes.right),
     },
   };
   void store.set("session", session).then(() => store.save());
+}
+
+/** タブが握っているリソースを解放する (ディレクトリビュー / チャットセッション) */
+function disposeTab(tab: Tab) {
+  if (tab.kind === "chat") {
+    if (tab.chatId) useChatStore.getState().dispose(tab.chatId);
+  } else {
+    useDirectoryStore.getState().dispose(tab.id);
+  }
 }
 
 export const useTabsStore = create<TabsState>((set, get) => {
@@ -166,13 +183,36 @@ export const useTabsStore = create<TabsState>((set, get) => {
       persist(get());
     },
 
+    openChatTab: (paneId, targetDir) => {
+      const chatId = useChatStore.getState().createChat(targetDir);
+      const tab: Tab = {
+        id: newTabId(),
+        path: targetDir,
+        history: [],
+        historyIndex: 0,
+        kind: "chat",
+        chatId,
+      };
+      set((s) => {
+        const pane = s.panes[paneId];
+        return {
+          panes: {
+            ...s.panes,
+            [paneId]: { ...pane, tabs: [...pane.tabs, tab], activeTabId: tab.id },
+          },
+          activePaneId: paneId,
+        };
+      });
+      persist(get());
+    },
+
     closeTab: (paneId, tabId) => {
       const s = get();
       const pane = s.panes[paneId];
       if (pane.tabs.length <= 1) {
         // デュアル表示中なら最後の1枚も閉じられる → シングルペインへ畳む
         if (useSettingsStore.getState().layout !== "dual") return;
-        useDirectoryStore.getState().dispose(tabId);
+        disposeTab(pane.tabs[0]);
         const other: PaneId = paneId === "left" ? "right" : "left";
         const survivor = s.panes[other];
         const freshTab = makeTab(DEFAULT_PATH);
@@ -193,7 +233,7 @@ export const useTabsStore = create<TabsState>((set, get) => {
       const activeTabId =
         pane.activeTabId === tabId ? tabs[Math.min(idx, tabs.length - 1)].id : pane.activeTabId;
       set({ panes: { ...s.panes, [paneId]: { ...pane, tabs, activeTabId } } });
-      useDirectoryStore.getState().dispose(tabId);
+      disposeTab(pane.tabs[idx]);
       persist(get());
     },
 
@@ -203,7 +243,7 @@ export const useTabsStore = create<TabsState>((set, get) => {
       const keep = pane.tabs.find((t) => t.id === tabId);
       if (!keep || pane.tabs.length <= 1) return;
       for (const t of pane.tabs) {
-        if (t.id !== tabId) useDirectoryStore.getState().dispose(t.id);
+        if (t.id !== tabId) disposeTab(t);
       }
       set({ panes: { ...s.panes, [paneId]: { ...pane, tabs: [keep], activeTabId: keep.id } } });
       persist(get());
@@ -212,7 +252,7 @@ export const useTabsStore = create<TabsState>((set, get) => {
     closeAllTabs: (paneId) => {
       const s = get();
       const pane = s.panes[paneId];
-      for (const t of pane.tabs) useDirectoryStore.getState().dispose(t.id);
+      for (const t of pane.tabs) disposeTab(t);
       const fresh = makeTab("");
       set({ panes: { ...s.panes, [paneId]: { ...pane, tabs: [fresh], activeTabId: fresh.id } } });
       loadDir(fresh.id, fresh.path); // ビューを作らないとFileListが何も描画しない
@@ -278,9 +318,8 @@ export const useTabsStore = create<TabsState>((set, get) => {
 
     applyWorkspace: (ws) => {
       // 既存タブのビューを破棄して構成を差し替える
-      const dir = useDirectoryStore.getState();
       for (const pane of Object.values(get().panes)) {
-        for (const tab of pane.tabs) dir.dispose(tab.id);
+        for (const tab of pane.tabs) disposeTab(tab);
       }
       const build = (id: PaneId, paths: string[], active: number): Pane => {
         const tabs = (paths.length ? paths : [DEFAULT_PATH]).map(makeTab);
@@ -302,8 +341,7 @@ export const useTabsStore = create<TabsState>((set, get) => {
     },
 
     applyWorkspaceToPane: (paneId, paths, activeIndex) => {
-      const dir = useDirectoryStore.getState();
-      for (const tab of get().panes[paneId].tabs) dir.dispose(tab.id);
+      for (const tab of get().panes[paneId].tabs) disposeTab(tab);
       const tabs = (paths.length ? paths : [DEFAULT_PATH]).map(makeTab);
       const pane: Pane = {
         id: paneId,
@@ -321,8 +359,7 @@ export const useTabsStore = create<TabsState>((set, get) => {
       const tab = left.tabs.find((t) => t.id === tabId);
       if (!tab || left.tabs.length <= 1) return; // 1枚しかないときは分割不可
       // 右ペインの隠れタブは破棄して、ドラッグしたタブだけにする
-      const dir = useDirectoryStore.getState();
-      for (const t of s.panes.right.tabs) dir.dispose(t.id);
+      for (const t of s.panes.right.tabs) disposeTab(t);
       const removedIdx = left.tabs.findIndex((t) => t.id === tabId);
       const leftTabs = left.tabs.filter((t) => t.id !== tabId);
       const leftActive =
@@ -342,6 +379,7 @@ export const useTabsStore = create<TabsState>((set, get) => {
 
     navigate: (paneId, path) => {
       const tab = get().activeTab(paneId);
+      if (tab.kind === "chat") return;
       const history = [...tab.history.slice(0, tab.historyIndex + 1), path];
       updateTab(paneId, tab.id, { path, history, historyIndex: history.length - 1 });
       loadDir(tab.id, path);
@@ -350,7 +388,7 @@ export const useTabsStore = create<TabsState>((set, get) => {
 
     goBack: (paneId) => {
       const tab = get().activeTab(paneId);
-      if (tab.historyIndex <= 0) return;
+      if (tab.kind === "chat" || tab.historyIndex <= 0) return;
       const idx = tab.historyIndex - 1;
       updateTab(paneId, tab.id, { path: tab.history[idx], historyIndex: idx });
       loadDir(tab.id, tab.history[idx]);
@@ -359,7 +397,7 @@ export const useTabsStore = create<TabsState>((set, get) => {
 
     goForward: (paneId) => {
       const tab = get().activeTab(paneId);
-      if (tab.historyIndex >= tab.history.length - 1) return;
+      if (tab.kind === "chat" || tab.historyIndex >= tab.history.length - 1) return;
       const idx = tab.historyIndex + 1;
       updateTab(paneId, tab.id, { path: tab.history[idx], historyIndex: idx });
       loadDir(tab.id, tab.history[idx]);
@@ -368,6 +406,7 @@ export const useTabsStore = create<TabsState>((set, get) => {
 
     goUp: (paneId) => {
       const tab = get().activeTab(paneId);
+      if (tab.kind === "chat") return;
       const trimmed = tab.path.replace(/[\\/]+$/, "");
       const idx = trimmed.lastIndexOf("\\");
       if (idx < 0) return;
@@ -379,6 +418,7 @@ export const useTabsStore = create<TabsState>((set, get) => {
 
     refresh: (paneId) => {
       const tab = get().activeTab(paneId);
+      if (tab.kind === "chat") return;
       loadDir(tab.id, tab.path);
     },
   };

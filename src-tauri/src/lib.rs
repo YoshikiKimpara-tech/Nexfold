@@ -3,7 +3,8 @@ mod error;
 mod state;
 
 use commands::{
-    archive, cleanup, clipboard, default_app, drag_out, drives, drop_target, folder_size, fonts,
+    archive, cleanup, clipboard, copilot_chat, default_app, drag_out, drives, drop_target,
+    folder_size, fonts,
     fs_list, fs_ops, icons, preview_host, rename_batch, search, shell_menu, shell_new, shell_open,
     themes, undo, watch,
 };
@@ -48,6 +49,7 @@ pub fn run() {
         .manage(state::ScanRegistry::default())
         .manage(state::OpRegistry::default())
         .manage(state::IconCache::default())
+        .manage(copilot_chat::ChatRegistry::default())
         .manage(default_app::StartupDirs(std::sync::Mutex::new(startup_dirs)))
         .invoke_handler(tauri::generate_handler![
             fs_list::list_dir,
@@ -106,6 +108,9 @@ pub fn run() {
             preview_host::preview_keys_debug,
             shell_new::list_shell_new,
             shell_new::create_shell_new,
+            copilot_chat::copilot_check,
+            copilot_chat::copilot_send,
+            copilot_chat::copilot_cancel,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

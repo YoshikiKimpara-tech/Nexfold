@@ -1,6 +1,6 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import clsx from "clsx";
-import { ChevronDown, Plus, X } from "lucide-react";
+import { ChevronDown, MessageSquare, Plus, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { ja } from "../../i18n/ja";
 import { useSettingsStore } from "../../stores/settingsStore";
@@ -11,10 +11,14 @@ interface Props {
   paneId: PaneId;
 }
 
-function tabTitle(path: string): string {
-  if (!path) return ja.tabs.newTab; // まっさらなタブ
-  const trimmed = path.replace(/[\\/]+$/, "");
-  return trimmed.split("\\").pop() || path;
+function tabTitle(tab: Pick<Tab, "path" | "kind">): string {
+  if (tab.kind === "chat") {
+    const dir = tab.path.replace(/[\\/]+$/, "").split("\\").pop();
+    return dir ? `${ja.chat.tabTitle}: ${dir}` : ja.chat.tabTitle;
+  }
+  if (!tab.path) return ja.tabs.newTab; // まっさらなタブ
+  const trimmed = tab.path.replace(/[\\/]+$/, "");
+  return trimmed.split("\\").pop() || tab.path;
 }
 
 function TabItem({
@@ -38,7 +42,7 @@ function TabItem({
   // タブ自体のドラッグ(並び替え・ペイン間移動)
   const drag = useDraggable({
     id: `tabdrag:${tab.id}`,
-    data: { kind: "tab", tabId: tab.id, paneId, label: tabTitle(tab.path) },
+    data: { kind: "tab", tabId: tab.id, paneId, label: tabTitle(tab) },
   });
 
   // タブが多くて見切れているとき、アクティブになったタブを視界内へスクロール
@@ -82,7 +86,8 @@ function TabItem({
       }}
       title={tab.path}
     >
-      <span className="tab-title">{tabTitle(tab.path)}</span>
+      {tab.kind === "chat" && <MessageSquare size={12} className="tab-chat-icon" />}
+      <span className="tab-title">{tabTitle(tab)}</span>
       {closable && (
         <button
           className="close"
@@ -114,7 +119,7 @@ export function TabBar({ paneId }: Props) {
       rect.left,
       rect.bottom + 2,
       pane.tabs.map((t) => ({
-        label: `${t.id === pane.activeTabId ? "✓ " : "　 "}${tabTitle(t.path)}`,
+        label: `${t.id === pane.activeTabId ? "✓ " : "　 "}${tabTitle(t)}`,
         onClick: () => useTabsStore.getState().activateTab(paneId, t.id),
       })),
     );

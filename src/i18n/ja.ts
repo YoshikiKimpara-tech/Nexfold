@@ -152,6 +152,27 @@ export const ja = {
     closeAll: "すべてのタブを閉じる",
     listAll: "タブの一覧を表示",
   },
+  chat: {
+    open: "Copilot チャット",
+    tabTitle: "Copilot",
+    placeholder: "Copilot にメッセージを送る (Enterで送信 / Shift+Enterで改行)",
+    send: "送信",
+    stop: "停止",
+    thinking: "考え中...",
+    canceled: "(中断しました)",
+    failed: "応答の取得に失敗しました",
+    workingIn: (dir: string) => `対象フォルダ: ${dir}`,
+    uncBadge: "ネットワーク",
+    uncContext: (dir: string) =>
+      `作業対象のフォルダは「${dir}」です (ネットワークパスのため作業ディレクトリはホームになっています)。このフォルダについての質問や操作依頼は、このパスを基準にしてください。`,
+    notInstalled: "Copilot CLI が見つかりません",
+    installHint:
+      "npm install -g @github/copilot でインストールし、copilot login でログインしてください。",
+    greeting: (dir: string) =>
+      dir
+        ? `このチャットは「${dir}」を対象にしています。フォルダの内容について質問したり、ファイル操作を依頼したりできます。`
+        : "Copilot に質問やファイル操作を依頼できます。",
+  },
   search: {
     title: "検索",
     open: "検索",

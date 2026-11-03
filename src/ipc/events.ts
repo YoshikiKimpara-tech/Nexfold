@@ -41,3 +41,21 @@ export const onFsChanged = (cb: (watchId: string) => void): Promise<UnlistenFn> 
 /** 2つ目のインスタンスがフォルダ引数付きで起動されたとき (既定のフォルダーアプリ機能) */
 export const onOpenFolder = (cb: (dirs: string[]) => void): Promise<UnlistenFn> =>
   listen<string[]>("app:open-folder", (e) => cb(e.payload));
+
+export interface CopilotChunkPayload {
+  chatId: string;
+  chunk: string;
+}
+
+export interface CopilotDonePayload {
+  chatId: string;
+  ok: boolean;
+  canceled: boolean;
+  error: string | null;
+}
+
+export const onCopilotOutput = (cb: (p: CopilotChunkPayload) => void): Promise<UnlistenFn> =>
+  listen<CopilotChunkPayload>("copilot:output", (e) => cb(e.payload));
+
+export const onCopilotDone = (cb: (p: CopilotDonePayload) => void): Promise<UnlistenFn> =>
+  listen<CopilotDonePayload>("copilot:done", (e) => cb(e.payload));

@@ -21,6 +21,8 @@ import { DndProvider } from "./dnd/DndProvider";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useOsDrop } from "./hooks/useOsDrop";
 import {
+  onCopilotDone,
+  onCopilotOutput,
   onFileOpDone,
   onFileOpProgress,
   onFolderSizeProgress,
@@ -32,6 +34,7 @@ import {
 import { takeStartupDirs } from "./ipc/commands";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
+import { useChatStore } from "./stores/chatStore";
 import { useSearchStore } from "./stores/searchStore";
 import { ja } from "./i18n/ja";
 import { useDirectoryStore } from "./stores/directoryStore";
@@ -59,6 +62,7 @@ if (import.meta.env.DEV) {
       settings: useSettingsStore,
       fav: useFavoritesStore,
       search: useSearchStore,
+      chat: useChatStore,
     },
   });
 }
@@ -139,6 +143,8 @@ export default function App() {
       onFileOpProgress((p) => useFileOpsStore.getState().applyProgress(p)),
       onSearchResult((p) => useSearchStore.getState().append(p.scanId, p.entries)),
       onSearchDone((p) => useSearchStore.getState().finish(p.scanId, p.truncated)),
+      onCopilotOutput((p) => useChatStore.getState().appendChunk(p.chatId, p.chunk)),
+      onCopilotDone((p) => useChatStore.getState().finish(p.chatId, p.ok, p.canceled, p.error)),
       onFsChanged((watchId) => {
         if (watchId.startsWith("watch-")) {
           void useDirectoryStore.getState().softReload(watchId.slice("watch-".length));

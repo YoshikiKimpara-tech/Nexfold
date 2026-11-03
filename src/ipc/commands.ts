@@ -241,3 +241,17 @@ export const showShellBackgroundMenu = (
   extraItems: ExtraMenuItem[],
   hiddenItems: string[],
 ) => invoke<string | null>("show_shell_background_menu", { dir, extraItems, hiddenItems });
+
+/** Copilot CLI のインストール確認。バージョン文字列を返す */
+export const copilotCheck = () => invoke<string>("copilot_check");
+
+/** Copilotへ1メッセージ送信。応答は copilot:output / copilot:done イベントで届く */
+export const copilotSend = (
+  chatId: string,
+  sessionId: string,
+  message: string,
+  targetDir: string,
+  first: boolean,
+) => invoke<void>("copilot_send", { chatId, sessionId, message, targetDir, first });
+
+export const copilotCancel = (chatId: string) => invoke<void>("copilot_cancel", { chatId });

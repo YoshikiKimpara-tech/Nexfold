@@ -4,6 +4,7 @@ import {
   Eye,
   EyeOff,
   Layers,
+  MessageSquare,
   Moon,
   PanelLeft,
   Rows2,
@@ -85,6 +86,18 @@ export function GlobalToolbar() {
         onClick={() => useUiStore.getState().openDialog({ kind: "workspaces" })}
       >
         <Layers size={16} />
+      </button>
+      <button
+        className="icon-button"
+        title={ja.chat.open}
+        onClick={() => {
+          const tabs = useTabsStore.getState();
+          const active = tabs.activeTab(tabs.activePaneId);
+          // チャットタブ上で押したら同じ対象フォルダ、ディレクトリタブならそのフォルダを対象にする
+          tabs.openChatTab(tabs.activePaneId, active.path);
+        }}
+      >
+        <MessageSquare size={16} />
       </button>
       <button
         className="icon-button"
