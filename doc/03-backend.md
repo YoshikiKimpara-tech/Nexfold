@@ -35,7 +35,7 @@ src-tauri/src/
     └── shell_new.rs     # レジストリShellNewの列挙・ファイル新規作成
 ```
 
-## 2. Tauriコマンド一覧 (全56個)
+## 2. Tauriコマンド一覧 (全59個)
 
 すべて戻り値は `Result<T, AppError>`(戻り値なしのキャンセル系を除く)。重い処理は `async` +
 `spawn_blocking`、またはスレッド起動 + イベントemitのストリーミング型。
@@ -108,6 +108,16 @@ src-tauri/src/
 | `list_shell_new()` | レジストリ(HKCR)の ShellNew を列挙(NullFile/Data/FileName の3形式、FileNameは %WINDIR%\ShellNew → Templates の順で解決)。Win11ストア版メモ帳で欠ける `.txt` は自前でフォールバック追加 |
 | `create_shell_new(dir, ext, name)` | ShellNew定義に従い新規ファイル作成(既存なら連番付与) |
 
+### Copilotチャット (`copilot_chat.rs`)
+
+| コマンド | 説明 |
+|---|---|
+| `copilot_check(exe)` | CLIの疎通確認。`--version` を実行しバージョン行(1行目)を返す。exe空=自動検出 |
+| `copilot_send(chat_id, session_id, message, target_dir, first, model, exe)` | 1メッセージ送信。`copilot -s --allow-all-tools --allow-all-paths` を spawn(初回= `--session-id`、以降= `--resume`、model非空なら `--model`)。**プロンプトはstdin渡し**(引数の改行・引用符制約を回避)。stdoutをUTF-8境界を保って `copilot:output` でストリーミング、終了時 `copilot:done`。stderrは別スレッドで回収しエラー時に末尾5行を返す。cwdは target_dir(空/UNC/不存在ならUSERPROFILE)。CREATE_NO_WINDOW |
+| `copilot_cancel(chat_id)` | 実行中プロセスをkill(canceledフラグを立ててからkill) |
+
+**CLIの解決順**: 設定のパス指定(.jsはnode経由) → `%APPDATA%\npm\node_modules\@github\copilot\npm-loader.js`(node直接起動。.cmdシム経由はcmd.exeの引数制約を踏むため) → PATH上の `copilot.exe`。
+
 ### PowerPointネイティブプレビュー / キーフック (`preview_host.rs`)
 
 | コマンド | 説明 |
@@ -148,6 +158,8 @@ WebView2(wry)の子ウィンドウには `WS_CLIPSIBLINGS` を付与し、ホス
 | `preview:key` | `u32`(仮想キーコード) | プレビュー用キーフックが奪ったキー(Space/Esc/ナビ/Tab) |
 | `app:open-folder` | `string[]` | 2つ目の起動インスタンスから渡されたフォルダ(single-instance) |
 | `os-drop:*` | ドロップ位置・パス等 | OSからのドロップ受け入れ(drop_target.rs) |
+| `copilot:output` | `{chatId, chunk}` | Copilot応答のストリーミング(UTF-8境界で分割) |
+| `copilot:done` | `{chatId, ok, canceled, error?}` | Copilotプロセス終了 |
 
 キャンセルは `AppError::Message("__canceled__")` を内部センチネルとして伝播し、
 `file-op:done` の `canceled: true` に変換される(コマンド自体は `Ok` を返す)。
@@ -160,6 +172,7 @@ WebView2(wry)の子ウィンドウには `WS_CLIPSIBLINGS` を付与し、ホス
 | `ScanRegistry` | `DashMap<String, Arc<AtomicBool>>` | scan_id→キャンセルフラグ。**フォルダサイズと検索で共用** |
 | `OpRegistry` | `DashMap<String, Arc<AtomicBool>>` | op_id→キャンセルフラグ(コピー/移動) |
 | `IconCache` | `DashMap<String, String>` | アイコンキャッシュ(プロセス寿命、上限なし)。キー: dir→`"\0dir"`、exe/lnk/ico/url→フルパス、その他→拡張子 |
+| `ChatRegistry` | `DashMap<String, ChatProc>` | chat_id→実行中Copilotプロセス(`Arc<Mutex<Child>>`+canceledフラグ)。終了時に自動削除 |
 
 ## 5. エラー設計
 
