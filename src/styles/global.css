@@ -2280,7 +2280,8 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 }
 
 .chat-message.user .chat-bubble {
-  background: var(--color-bg-selected);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
   color: var(--color-text);
   white-space: pre-wrap;
   word-break: break-word;
@@ -2288,8 +2289,7 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 }
 
 .chat-message.assistant .chat-bubble {
-  background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border);
+  background: var(--color-bg-selected);
   color: var(--color-text);
   border-bottom-left-radius: 3px;
 }
