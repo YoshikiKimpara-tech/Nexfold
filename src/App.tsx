@@ -56,6 +56,9 @@ if (import.meta.env.DEV) {
   void import("./stores/uiStore").then((m) => {
     Object.assign(window as object, { __ui: m.useUiStore });
   });
+  void import("./stores/tempPathsStore").then((m) => {
+    Object.assign(window as object, { __tempPaths: m.useTempPathsStore });
+  });
   Object.assign(window as object, {
     __stores: {
       dir: useDirectoryStore,
@@ -133,6 +136,8 @@ export default function App() {
         await useWorkspacesStore.getState().load();
         await useTabsStore.getState().load();
         await useTaskStore.getState().load();
+        const { useTempPathsStore } = await import("./stores/tempPathsStore");
+        await useTempPathsStore.getState().load();
         // 「既定のフォルダーアプリ」としてフォルダ引数付きで起動された場合はタブで開く
         const dirs = await takeStartupDirs().catch(() => [] as string[]);
         const tabs = useTabsStore.getState();
