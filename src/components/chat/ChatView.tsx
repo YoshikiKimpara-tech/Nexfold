@@ -112,6 +112,10 @@ export function ChatView({ chatId }: Props) {
   const cancel = useChatStore((s) => s.cancel);
   const chatFontFamily = useSettingsStore((s) => s.chatFontFamily);
   const chatFontSize = useSettingsStore((s) => s.chatFontSize);
+  const chatUserBg = useSettingsStore((s) => s.chatUserBg);
+  const chatUserFg = useSettingsStore((s) => s.chatUserFg);
+  const chatBotBg = useSettingsStore((s) => s.chatBotBg);
+  const chatBotFg = useSettingsStore((s) => s.chatBotFg);
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -158,6 +162,12 @@ export function ChatView({ chatId }: Props) {
           // 未設定ならCSS側のフォールバック (アプリのフォント/サイズ) が効く
           "--chat-font-family": chatFontFamily || undefined,
           "--chat-font-size": chatFontSize ? `${chatFontSize}px` : undefined,
+          "--chat-user-bg": chatUserBg || undefined,
+          // 背景を変えたら枠線も同色にして、テーマの枠線色が浮かないようにする
+          "--chat-user-border": chatUserBg || undefined,
+          "--chat-user-fg": chatUserFg || undefined,
+          "--chat-bot-bg": chatBotBg || undefined,
+          "--chat-bot-fg": chatBotFg || undefined,
         } as CSSProperties
       }
     >

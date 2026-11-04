@@ -2283,10 +2283,11 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   cursor: text;
 }
 
+/* 吹き出しの色は設定で上書き可 (--chat-*-bg/fg は ChatView がインラインで与える。未設定ならテーマ色) */
 .chat-message.user .chat-bubble {
-  background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border);
-  color: var(--color-text);
+  background: var(--chat-user-bg, var(--color-bg-secondary));
+  border: 1px solid var(--chat-user-border, var(--color-border));
+  color: var(--chat-user-fg, var(--color-text));
   white-space: pre-wrap;
   word-break: break-word;
   border-top-right-radius: 4px;
@@ -2300,7 +2301,7 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   top: 8px;
   right: -9px;
   border: 9px solid transparent;
-  border-left-color: var(--color-border);
+  border-left-color: var(--chat-user-border, var(--color-border));
   border-right-width: 0;
 }
 
@@ -2310,13 +2311,13 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   top: 9px;
   right: -7px;
   border: 8px solid transparent;
-  border-left-color: var(--color-bg-secondary);
+  border-left-color: var(--chat-user-bg, var(--color-bg-secondary));
   border-right-width: 0;
 }
 
 .chat-message.assistant .chat-bubble {
-  background: var(--color-bg-selected);
-  color: var(--color-text);
+  background: var(--chat-bot-bg, var(--color-bg-selected));
+  color: var(--chat-bot-fg, var(--color-text));
   border-top-left-radius: 4px;
 }
 
@@ -2332,7 +2333,7 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   top: 9px;
   left: -7px;
   border: 8px solid transparent;
-  border-right-color: var(--color-bg-selected);
+  border-right-color: var(--chat-bot-bg, var(--color-bg-selected));
   border-left-width: 0;
 }
 
@@ -2372,6 +2373,17 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 
 .chat-bubble.chat-markdown > :last-child {
   margin-bottom: 0;
+}
+
+/* 設定のカラーピッカー (吹き出し色) */
+.settings-row input[type="color"] {
+  width: 36px;
+  height: 24px;
+  padding: 0 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  cursor: pointer;
 }
 
 .chat-input-row {

@@ -73,6 +73,11 @@ export interface Settings {
   chatFontFamily: string;
   /** チャット本文の文字サイズ px (0 = アプリと同じ) */
   chatFontSize: number;
+  /** 吹き出しの色 (CSSカラー文字列。空 = テーマの既定) */
+  chatUserBg: string;
+  chatUserFg: string;
+  chatBotBg: string;
+  chatBotFg: string;
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -114,6 +119,10 @@ const DEFAULT_SETTINGS: Settings = {
   copilotFixedDir: "",
   chatFontFamily: "",
   chatFontSize: 0,
+  chatUserBg: "",
+  chatUserFg: "",
+  chatBotBg: "",
+  chatBotFg: "",
 };
 
 const store = new LazyStore("settings.json");
@@ -201,6 +210,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       copilotFixedDir: s.copilotFixedDir,
       chatFontFamily: s.chatFontFamily,
       chatFontSize: s.chatFontSize,
+      chatUserBg: s.chatUserBg,
+      chatUserFg: s.chatUserFg,
+      chatBotBg: s.chatBotBg,
+      chatBotFg: s.chatBotFg,
     });
   },
 }));

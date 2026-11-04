@@ -60,6 +60,68 @@ type TabKey = "appearance" | "background" | "view" | "behavior" | "copilot" | "s
 /** Copilot CLIが受け付ける主なモデル (自由入力も可。CLIのバージョンで増減する) */
 const COPILOT_MODELS = ["auto", "claude-sonnet-5.5", "claude-sonnet-5", "claude-fable-5.1"];
 
+/** テーマ変数の現在色を #rrggbb で得る (カラーピッカーの初期値用。失敗時はグレー) */
+function themeColorHex(cssVar: string): string {
+  const el = document.createElement("span");
+  el.style.color = `var(${cssVar})`;
+  document.body.appendChild(el);
+  const m = getComputedStyle(el).color.match(/\d+/g);
+  el.remove();
+  if (!m || m.length < 3) return "#888888";
+  return "#" + m.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("");
+}
+
+/** 吹き出し色の設定行: 背景/文字のカラーピッカー + リセット */
+function ChatColorRow({
+  label,
+  bgKey,
+  fgKey,
+  bgVar,
+}: {
+  label: string;
+  bgKey: "chatUserBg" | "chatBotBg";
+  fgKey: "chatUserFg" | "chatBotFg";
+  bgVar: string;
+}) {
+  const settings = useSettingsStore();
+  const bg = settings[bgKey];
+  const fg = settings[fgKey];
+  return (
+    <div className="settings-row">
+      <span>
+        {label}
+        <div className="settings-hint">{ja.settings.chatColorsHint}</div>
+      </span>
+      <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+        <label style={{ display: "flex", gap: 4, alignItems: "center" }}>
+          <span className="settings-hint">{ja.settings.chatColorBg}</span>
+          <input
+            type="color"
+            value={bg || themeColorHex(bgVar)}
+            onChange={(e) => settings.update({ [bgKey]: e.target.value })}
+          />
+        </label>
+        <label style={{ display: "flex", gap: 4, alignItems: "center" }}>
+          <span className="settings-hint">{ja.settings.chatColorFg}</span>
+          <input
+            type="color"
+            value={fg || themeColorHex("--color-text")}
+            onChange={(e) => settings.update({ [fgKey]: e.target.value })}
+          />
+        </label>
+        {(bg || fg) && (
+          <button
+            className="button secondary"
+            onClick={() => settings.update({ [bgKey]: "", [fgKey]: "" })}
+          >
+            {ja.settings.chatColorReset}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function SettingsDialog() {
   const dialog = useUiStore((s) => s.dialog);
   const closeDialog = useUiStore((s) => s.closeDialog);
@@ -691,6 +753,19 @@ export function SettingsDialog() {
                   <span className="settings-hint">px</span>
                 </div>
               </div>
+
+              <ChatColorRow
+                label={ja.settings.chatUserColors}
+                bgKey="chatUserBg"
+                fgKey="chatUserFg"
+                bgVar="--color-bg-secondary"
+              />
+              <ChatColorRow
+                label={ja.settings.chatBotColors}
+                bgKey="chatBotBg"
+                fgKey="chatBotFg"
+                bgVar="--color-bg-selected"
+              />
 
               <div className="settings-row">
                 <span>{ja.settings.copilotStatus}</span>
