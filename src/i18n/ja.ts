@@ -375,7 +375,7 @@ export const ja = {
     copilotFixedDirSelect: "選択...",
     copilotFixedDirClear: "クリア",
     chatFont: "チャットのフォント",
-    chatFontHint: "吹き出しと入力欄の文字。空欄 = アプリの設定と同じ",
+    chatFontHint: "吹き出しエリアの文字 (入力欄には適用しない)。空欄 = アプリの設定と同じ",
     chatFontSameAsApp: "(アプリと同じ)",
     copilotStatus: "状態",
     copilotStatusCheck: "確認",
