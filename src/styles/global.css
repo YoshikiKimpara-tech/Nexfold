@@ -2201,6 +2201,8 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   flex-direction: column;
   flex: 1;
   min-height: 0;
+  /* チャット専用フォント (設定で未指定ならアプリのフォント)。サイズは吹き出し/入力欄側で参照 */
+  font-family: var(--chat-font-family, var(--font-family));
 }
 
 .chat-header {
@@ -2246,7 +2248,7 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 
 .chat-notice {
   color: var(--color-text-muted);
-  font-size: var(--font-size-base);
+  font-size: var(--chat-font-size, var(--font-size-base));
   padding: 16px 8px;
   line-height: 1.6;
   user-select: text;
@@ -2275,7 +2277,7 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   max-width: 86%;
   padding: 8px 12px;
   border-radius: 12px;
-  font-size: var(--font-size-base);
+  font-size: var(--chat-font-size, var(--font-size-base));
   line-height: 1.6;
   user-select: text;
   cursor: text;
@@ -2390,8 +2392,8 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   padding: 7px 10px;
-  font-family: var(--font-family);
-  font-size: var(--font-size-base);
+  font-family: inherit;
+  font-size: var(--chat-font-size, var(--font-size-base));
   line-height: 1.5;
   outline: none;
 }

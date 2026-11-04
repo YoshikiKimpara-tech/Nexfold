@@ -659,6 +659,40 @@ export function SettingsDialog() {
               )}
 
               <div className="settings-row">
+                <span>
+                  {ja.settings.chatFont}
+                  <div className="settings-hint">{ja.settings.chatFontHint}</div>
+                </span>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <select
+                    style={{ width: 180, fontFamily: settings.chatFontFamily || undefined }}
+                    value={settings.chatFontFamily}
+                    onChange={(e) => settings.update({ chatFontFamily: e.target.value })}
+                  >
+                    <option value="">{ja.settings.chatFontSameAsApp}</option>
+                    {fonts.map((f) => (
+                      <option key={f} value={f} style={{ fontFamily: f }}>
+                        {f}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    min={10}
+                    max={32}
+                    style={{ width: 60 }}
+                    placeholder={String(settings.fontSize)}
+                    value={settings.chatFontSize || ""}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      settings.update({ chatFontSize: v ? Math.max(10, Math.min(32, v)) : 0 });
+                    }}
+                  />
+                  <span className="settings-hint">px</span>
+                </div>
+              </div>
+
+              <div className="settings-row">
                 <span>{ja.settings.copilotStatus}</span>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
                   <button

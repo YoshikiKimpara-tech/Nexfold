@@ -69,6 +69,10 @@ export interface Settings {
   copilotCwdMode: "fixed" | "target";
   /** fixed時の起動フォルダ (空 = ユーザーフォルダ) */
   copilotFixedDir: string;
+  /** チャット本文のフォント (空 = アプリと同じ) */
+  chatFontFamily: string;
+  /** チャット本文の文字サイズ px (0 = アプリと同じ) */
+  chatFontSize: number;
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -108,6 +112,8 @@ const DEFAULT_SETTINGS: Settings = {
   copilotPath: "",
   copilotCwdMode: "fixed",
   copilotFixedDir: "",
+  chatFontFamily: "",
+  chatFontSize: 0,
 };
 
 const store = new LazyStore("settings.json");
@@ -193,6 +199,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       copilotPath: s.copilotPath,
       copilotCwdMode: s.copilotCwdMode,
       copilotFixedDir: s.copilotFixedDir,
+      chatFontFamily: s.chatFontFamily,
+      chatFontSize: s.chatFontSize,
     });
   },
 }));

@@ -13,11 +13,12 @@ import {
 } from "lucide-react";
 import { CopilotIcon } from "../icons/CopilotIcon";
 import { marked } from "marked";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ja } from "../../i18n/ja";
 import { openPathShell, setClipboardText, writeTextFile } from "../../ipc/commands";
 import { useChatStore, type ChatMessage } from "../../stores/chatStore";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
+import { useSettingsStore } from "../../stores/settingsStore";
 import { useTabsStore } from "../../stores/tabsStore";
 
 /** 回答を .md ファイルとして保存する (保存先はダイアログで選択) */
@@ -109,6 +110,8 @@ export function ChatView({ chatId }: Props) {
   const availableError = useChatStore((s) => s.availableError);
   const send = useChatStore((s) => s.send);
   const cancel = useChatStore((s) => s.cancel);
+  const chatFontFamily = useSettingsStore((s) => s.chatFontFamily);
+  const chatFontSize = useSettingsStore((s) => s.chatFontSize);
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -147,7 +150,17 @@ export function ChatView({ chatId }: Props) {
   };
 
   return (
-    <div ref={drop.setNodeRef} className={clsx("chat-view", { "drop-target": drop.isOver })}>
+    <div
+      ref={drop.setNodeRef}
+      className={clsx("chat-view", { "drop-target": drop.isOver })}
+      style={
+        {
+          // 未設定ならCSS側のフォールバック (アプリのフォント/サイズ) が効く
+          "--chat-font-family": chatFontFamily || undefined,
+          "--chat-font-size": chatFontSize ? `${chatFontSize}px` : undefined,
+        } as CSSProperties
+      }
+    >
       <div className="chat-header">
         <button
           className="icon-button chat-dir-change"
