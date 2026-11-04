@@ -2240,7 +2240,8 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  /* 吹き出し同士 (自分⇄Copilot) の縦間隔 */
+  gap: 20px;
 }
 
 .chat-notice {
