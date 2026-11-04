@@ -65,6 +65,10 @@ export interface Settings {
   copilotModel: string;
   /** Copilot CLIの場所 (copilot.exe か npm-loader.js のパス。空 = 自動検出) */
   copilotPath: string;
+  /** CLIの起動フォルダ: fixed=固定フォルダ (対象フォルダはパスとして伝える) / target=チャットの対象フォルダに追従 */
+  copilotCwdMode: "fixed" | "target";
+  /** fixed時の起動フォルダ (空 = ユーザーフォルダ) */
+  copilotFixedDir: string;
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -102,6 +106,8 @@ const DEFAULT_SETTINGS: Settings = {
   textColorMode: "auto",
   copilotModel: "",
   copilotPath: "",
+  copilotCwdMode: "fixed",
+  copilotFixedDir: "",
 };
 
 const store = new LazyStore("settings.json");
@@ -185,6 +191,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       textColorMode: s.textColorMode,
       copilotModel: s.copilotModel,
       copilotPath: s.copilotPath,
+      copilotCwdMode: s.copilotCwdMode,
+      copilotFixedDir: s.copilotFixedDir,
     });
   },
 }));

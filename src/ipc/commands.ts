@@ -245,15 +245,16 @@ export const showShellBackgroundMenu = (
 /** Copilot CLI のインストール確認。バージョン文字列を返す (exe: 空 = 自動検出) */
 export const copilotCheck = (exe: string) => invoke<string>("copilot_check", { exe });
 
-/** Copilotへ1メッセージ送信。応答は copilot:output / copilot:done イベントで届く */
+/** Copilotへ1メッセージ送信。応答は copilot:output / copilot:done イベントで届く。
+ *  cwd = CLIの起動フォルダ (空/UNC/存在しない → ユーザーフォルダ) */
 export const copilotSend = (
   chatId: string,
   sessionId: string,
   message: string,
-  targetDir: string,
+  cwd: string,
   first: boolean,
   model: string,
   exe: string,
-) => invoke<void>("copilot_send", { chatId, sessionId, message, targetDir, first, model, exe });
+) => invoke<void>("copilot_send", { chatId, sessionId, message, cwd, first, model, exe });
 
 export const copilotCancel = (chatId: string) => invoke<void>("copilot_cancel", { chatId });

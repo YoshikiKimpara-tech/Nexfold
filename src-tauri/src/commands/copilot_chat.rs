@@ -83,14 +83,14 @@ fn base_command(custom: &str) -> Result<Command, AppError> {
     Ok(cmd)
 }
 
-/// 作業ディレクトリの決定。UNCパスではCopilotを起動できないためホームへ逃がす
-fn resolve_cwd(target_dir: &str) -> String {
+/// 作業ディレクトリの決定。空 (固定起動の既定) / UNC (Copilotを起動できない) / 存在しないパスはホームへ逃がす
+fn resolve_cwd(cwd: &str) -> String {
     let home = || std::env::var("USERPROFILE").unwrap_or_else(|_| "C:\\".into());
-    if target_dir.is_empty() || target_dir.starts_with("\\\\") {
+    if cwd.is_empty() || cwd.starts_with("\\\\") {
         return home();
     }
-    if std::path::Path::new(target_dir).is_dir() {
-        target_dir.to_string()
+    if std::path::Path::new(cwd).is_dir() {
+        cwd.to_string()
     } else {
         home()
     }
@@ -123,7 +123,7 @@ pub fn copilot_send(
     chat_id: String,
     session_id: String,
     message: String,
-    target_dir: String,
+    cwd: String,
     first: bool,
     model: String,
     exe: String,
@@ -149,7 +149,7 @@ pub fn copilot_send(
     } else {
         cmd.args(["--resume", &session_id]);
     }
-    cmd.current_dir(resolve_cwd(&target_dir));
+    cmd.current_dir(resolve_cwd(&cwd));
     cmd.stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());

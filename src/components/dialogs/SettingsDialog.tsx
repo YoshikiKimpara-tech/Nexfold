@@ -595,6 +595,69 @@ export function SettingsDialog() {
                 />
               </div>
 
+              <div className="settings-row" style={{ alignItems: "flex-start" }}>
+                <span>
+                  {ja.settings.copilotCwdMode}
+                  <div className="settings-hint" style={{ maxWidth: 360 }}>
+                    {ja.settings.copilotCwdModeHint}
+                  </div>
+                </span>
+                <select
+                  value={settings.copilotCwdMode}
+                  onChange={(e) =>
+                    settings.update({ copilotCwdMode: e.target.value as "fixed" | "target" })
+                  }
+                >
+                  <option value="fixed">{ja.settings.copilotCwdFixed}</option>
+                  <option value="target">{ja.settings.copilotCwdTarget}</option>
+                </select>
+              </div>
+
+              {settings.copilotCwdMode === "fixed" && (
+                <div className="settings-row" style={{ alignItems: "flex-start" }}>
+                  <span>
+                    {ja.settings.copilotFixedDir}
+                    <div className="settings-hint">{ja.settings.copilotFixedDirHint}</div>
+                  </span>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <input
+                      key={settings.copilotFixedDir}
+                      style={{ width: 220 }}
+                      defaultValue={settings.copilotFixedDir}
+                      placeholder="%USERPROFILE%"
+                      spellCheck={false}
+                      onBlur={(e) => settings.update({ copilotFixedDir: e.target.value.trim() })}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                      }}
+                    />
+                    <button
+                      className="button secondary"
+                      onClick={() =>
+                        void open({
+                          directory: true,
+                          defaultPath: settings.copilotFixedDir || undefined,
+                        }).then((dir) => {
+                          if (typeof dir === "string" && dir) {
+                            settings.update({ copilotFixedDir: dir });
+                          }
+                        })
+                      }
+                    >
+                      {ja.settings.copilotFixedDirSelect}
+                    </button>
+                    {settings.copilotFixedDir && (
+                      <button
+                        className="button secondary"
+                        onClick={() => settings.update({ copilotFixedDir: "" })}
+                      >
+                        {ja.settings.copilotFixedDirClear}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <div className="settings-row">
                 <span>{ja.settings.copilotStatus}</span>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
