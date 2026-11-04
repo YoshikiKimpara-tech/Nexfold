@@ -149,7 +149,11 @@ pub fn copilot_send(
     } else {
         cmd.args(["--resume", &session_id]);
     }
-    cmd.current_dir(resolve_cwd(&cwd));
+    // --resume はセッションに保存された cwd を優先してプロセスの cwd を無視するため、
+    // 起動フォルダの設定を途中で変えても効くよう -C で毎回明示する
+    let cwd = resolve_cwd(&cwd);
+    cmd.args(["-C", &cwd]);
+    cmd.current_dir(&cwd);
     cmd.stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
