@@ -113,7 +113,7 @@ src-tauri/src/
 | コマンド | 説明 |
 |---|---|
 | `copilot_check(exe)` | CLIの疎通確認。`--version` を実行しバージョン行(1行目)を返す。exe空=自動検出 |
-| `copilot_send(chat_id, session_id, message, cwd, first, model, exe)` | 1メッセージ送信。`copilot -s --allow-all-tools --allow-all-paths` を spawn(初回= `--session-id`、以降= `--resume`、model非空なら `--model`)。**プロンプトはstdin渡し**(引数の改行・引用符制約を回避)。stdoutをUTF-8境界を保って `copilot:output` でストリーミング、終了時 `copilot:done`。stderrは別スレッドで回収しエラー時に末尾5行を返す。cwdはフロントが決める(設定「起動フォルダ」が固定なら固定フォルダ、追従なら対象フォルダ。空/UNC/不存在ならUSERPROFILE)。`--resume` はセッション保存時のcwdを優先するため **`-C <cwd>` も毎回付与**(設定変更を既存チャットにも反映)。CREATE_NO_WINDOW |
+| `copilot_send(chat_id, session_id, message, cwd, first, model, exe)` | 1メッセージ送信。`copilot -s --allow-all-tools --allow-all-paths` を spawn(初回= `--session-id`、以降= `--resume`、model非空なら `--model`)。**プロンプトはstdin渡し**(引数の改行・引用符制約を回避)。stdoutをUTF-8境界を保って `copilot:output` でストリーミング、終了時 `copilot:done`。stderrは別スレッドで回収しエラー時に末尾5行を返す。cwdはチャットの対象フォルダ(設定「対象フォルダ」が固定なら新規チャットの対象=固定フォルダ。空/UNC/不存在ならUSERPROFILE)。`--resume` はセッション保存時のcwdを優先するため **`-C <cwd>` も毎回付与**(設定変更を既存チャットにも反映)。CREATE_NO_WINDOW |
 | `copilot_cancel(chat_id)` | 実行中プロセスをkill(canceledフラグを立ててからkill) |
 
 **CLIの解決順**: 設定のパス指定(.jsはnode経由) → `%APPDATA%\npm\node_modules\@github\copilot\npm-loader.js`(node直接起動。.cmdシム経由はcmd.exeの引数制約を踏むため) → PATH上の `copilot.exe`。

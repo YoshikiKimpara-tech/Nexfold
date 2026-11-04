@@ -198,8 +198,6 @@ export const ja = {
     uncBadge: "ネットワーク",
     uncContext: (dir: string) =>
       `作業対象のフォルダは「${dir}」です (ネットワークパスのため作業ディレクトリはホームになっています)。このフォルダについての質問や操作依頼は、このパスを基準にしてください。`,
-    fixedCwdContext: (dir: string) =>
-      `作業対象のフォルダは「${dir}」です (CLIの作業ディレクトリとは別の場所です)。このフォルダについての質問や操作依頼は、このフルパスを基準にしてください。`,
     langNote: "回答は常に日本語でお願いします (作業途中のつぶやきも含めて)。",
     copyMsg: "回答をコピー",
     copiedMsg: "回答をコピーしました",
@@ -365,11 +363,11 @@ export const ja = {
     copilotModelHint: "空欄 = CLIの既定 (auto)。候補から選ぶか直接入力",
     copilotPath: "Copilot CLI の場所",
     copilotPathHint: "空欄 = 自動検出 (npm版 / PATH上のcopilot.exe)。見つからない端末ではパスを指定",
-    copilotCwdMode: "CLIの起動フォルダ",
+    copilotCwdMode: "チャットの対象フォルダ",
     copilotCwdModeHint:
-      "固定 = 常に決まったフォルダで起動し、対象フォルダはパスとして伝える。追従 = チャットの対象フォルダで起動 (ネットワークパスはユーザーフォルダ)",
+      "固定 = 新しいチャットは常に固定フォルダを対象にする。追従 = アクティブなタブのフォルダを対象にする。どちらもチャット開始後にヘッダから変更可",
     copilotCwdFixed: "固定",
-    copilotCwdTarget: "対象フォルダに追従",
+    copilotCwdTarget: "アクティブフォルダに追従",
     copilotFixedDir: "固定フォルダ",
     copilotFixedDirHint: "空欄 = ユーザーフォルダ (%USERPROFILE%)",
     copilotFixedDirSelect: "選択...",

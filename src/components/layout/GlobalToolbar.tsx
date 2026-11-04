@@ -14,6 +14,7 @@ import {
   Star,
   Sun,
 } from "lucide-react";
+import { homeDir } from "@tauri-apps/api/path";
 import { openFavExport, pickFavImport } from "../../actions/favPortActions";
 import { CopilotIcon } from "../icons/CopilotIcon";
 import { ja } from "../../i18n/ja";
@@ -113,9 +114,21 @@ export function GlobalToolbar() {
         title={ja.chat.open}
         onClick={() => {
           const tabs = useTabsStore.getState();
-          const active = tabs.activeTab(tabs.activePaneId);
-          // チャットタブ上で押したら同じ対象フォルダ、ディレクトリタブならそのフォルダを対象にする
-          tabs.openChatTab(tabs.activePaneId, active.path);
+          const paneId = tabs.activePaneId;
+          const s = useSettingsStore.getState();
+          if (s.copilotCwdMode !== "target") {
+            // 固定: アクティブフォルダに関係なく設定のフォルダ (空ならユーザーフォルダ) を対象にする
+            if (s.copilotFixedDir) {
+              tabs.openChatTab(paneId, s.copilotFixedDir);
+            } else {
+              void homeDir().then((home) =>
+                useTabsStore.getState().openChatTab(paneId, home.replace(/[\\/]+$/, "")),
+              );
+            }
+            return;
+          }
+          // 追従: チャットタブ上で押したら同じ対象フォルダ、ディレクトリタブならそのフォルダを対象にする
+          tabs.openChatTab(paneId, tabs.activeTab(paneId).path);
         }}
       >
         <CopilotIcon size={16} />

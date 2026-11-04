@@ -138,23 +138,17 @@ export const useChatStore = create<ChatState>((set, get) => {
       });
 
       const settings = useSettingsStore.getState();
-      // CLIの起動フォルダ: 固定なら設定のフォルダ (空=ユーザーフォルダ)、追従なら対象フォルダ
-      const fixedCwd = settings.copilotCwdMode !== "target";
-      const cwd = fixedCwd ? settings.copilotFixedDir : session.targetDir;
 
       // 初回や対象フォルダ変更後は、本文の前にコンテキストを添える
       const parts: string[] = [];
       // 作業途中のつぶやきが英語で混ざらないよう、言語の指定は初回に伝える
       if (!session.started) parts.push(ja.chat.langNote);
-      // cwdが対象フォルダと異なる (UNC / 固定起動) 場合は対象パスを明示。フォルダ変更後も案内する
-      const cwdDiffers = session.isUnc || fixedCwd;
-      if (session.pendingDirNote || (!session.started && cwdDiffers && session.targetDir)) {
+      // UNCフォルダはcwdにできないため対象パスを明示。フォルダ変更後も案内する
+      if (session.pendingDirNote || (!session.started && session.isUnc)) {
         parts.push(
           session.isUnc
             ? ja.chat.uncContext(session.targetDir)
-            : session.started
-              ? ja.chat.dirChanged(session.targetDir)
-              : ja.chat.fixedCwdContext(session.targetDir),
+            : ja.chat.dirChanged(session.targetDir),
         );
       }
       // タスク管理の案内 (tasks.json の場所と形式) は初回のみ
@@ -167,11 +161,13 @@ export const useChatStore = create<ChatState>((set, get) => {
         parts.push(`${ja.chat.attachNote}\n${attachments.map((p) => `- ${p}`).join("\n")}`);
       }
       const prompt = parts.join("\n\n");
+      // CLIは対象フォルダで起動する (UNC/不存在ならRust側でユーザーフォルダへ退避)。
+      // 「起動フォルダ=固定」の設定は新規チャットの対象フォルダの決め方 (GlobalToolbar) に効く
       copilotSend(
         chatId,
         session.sessionId,
         prompt,
-        cwd,
+        session.targetDir,
         !session.started,
         settings.copilotModel,
         settings.copilotPath,
