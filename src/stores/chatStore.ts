@@ -10,6 +10,7 @@ import {
 import { useChatHistoryStore, type ChatHistoryEntry } from "./chatHistoryStore";
 import { useSettingsStore } from "./settingsStore";
 import { useTaskStore } from "./taskStore";
+import { useTempPathsStore } from "./tempPathsStore";
 
 export interface ChatMessage {
   id: string;
@@ -271,6 +272,8 @@ export const useChatStore = create<ChatState>((set, get) => {
         if (!s.contextSent) {
           const taskPath = useTaskStore.getState().filePath;
           if (taskPath) parts.push(ja.chat.taskContext(taskPath));
+          const tempPath = useTempPathsStore.getState().filePath;
+          if (tempPath) parts.push(ja.chat.tempPathsContext(tempPath));
         }
         parts.push(text);
         const images = attachments.filter(isImagePath);
@@ -342,8 +345,9 @@ export const useChatStore = create<ChatState>((set, get) => {
       }
       patch(chatId, { messages, running: false, status: "" });
       saveHistory(chatId);
-      // Copilotがチャット経由でタスクを書き換えた可能性があるので読み直す
+      // Copilotがチャット経由でタスク/一時パスを書き換えた可能性があるので読み直す
       void useTaskStore.getState().reload();
+      void useTempPathsStore.getState().reload();
     },
   };
 });

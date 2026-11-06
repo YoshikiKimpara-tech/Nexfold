@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { appConfigDir, join } from "@tauri-apps/api/path";
 import { LazyStore } from "@tauri-apps/plugin-store";
 import { getWithRetry } from "../utils/storeLoad";
 
@@ -21,8 +22,12 @@ export interface TempGroup {
 
 interface TempPathsState {
   groups: TempGroup[];
+  /** temp-paths.json の絶対パス (Copilotへの案内文に使う。load完了まで空) */
+  filePath: string;
   loaded: boolean;
   load: () => Promise<void>;
+  /** ファイルから読み直す (Copilotがチャット経由で書き換えた後の反映用) */
+  reload: () => Promise<void>;
   addGroup: (name: string) => void;
   removeGroup: (groupId: string) => void;
   toggleGroup: (groupId: string) => void;
@@ -31,6 +36,38 @@ interface TempPathsState {
 }
 
 export const isUrl = (value: string) => /^https?:\/\//i.test(value.trim());
+
+/** Copilotが書いたJSONも受け入れられるよう、型を強制しつつ不正な要素は捨てる */
+function sanitize(raw: unknown): TempGroup[] {
+  if (!Array.isArray(raw)) return [];
+  const out: TempGroup[] = [];
+  for (const g of raw) {
+    if (!g || typeof g !== "object") continue;
+    const o = g as Record<string, unknown>;
+    const name = typeof o.name === "string" ? o.name.trim() : "";
+    if (!name) continue;
+    const entries: TempEntry[] = [];
+    for (const e of Array.isArray(o.entries) ? o.entries : []) {
+      if (!e || typeof e !== "object") continue;
+      const eo = e as Record<string, unknown>;
+      const value = typeof eo.value === "string" ? eo.value.trim() : "";
+      if (!value) continue;
+      entries.push({
+        id: typeof eo.id === "string" && eo.id ? eo.id : crypto.randomUUID(),
+        value,
+        createdAt: typeof eo.createdAt === "string" ? eo.createdAt : new Date().toISOString(),
+      });
+    }
+    out.push({
+      id: typeof o.id === "string" && o.id ? o.id : crypto.randomUUID(),
+      name,
+      entries,
+      createdAt: typeof o.createdAt === "string" ? o.createdAt : new Date().toISOString(),
+      collapsed: o.collapsed === true,
+    });
+  }
+  return out;
+}
 
 const store = new LazyStore("temp-paths.json");
 
@@ -50,17 +87,35 @@ export const useTempPathsStore = create<TempPathsState>((set, get) => {
 
   return {
     groups: [],
+    filePath: "",
     loaded: false,
 
     load: async () => {
       try {
         const saved = await getWithRetry<TempGroup[]>(store, "groups");
         canPersist = true;
-        if (saved) set({ groups: saved });
+        if (saved) set({ groups: sanitize(saved) });
       } catch {
         // 保存なしは空のまま
       }
+      try {
+        set({ filePath: await join(await appConfigDir(), "temp-paths.json") });
+      } catch {
+        // パスが取れなければチャットへの案内だけ省く
+      }
       set({ loaded: true });
+    },
+
+    reload: async () => {
+      try {
+        await store.reload();
+        const saved = await store.get<TempGroup[]>("groups");
+        const groups = sanitize(saved);
+        // 内容が変わったときだけ更新 (アコーディオン状態の無駄な再描画を避ける)
+        if (JSON.stringify(groups) !== JSON.stringify(get().groups)) set({ groups });
+      } catch {
+        // 読めなければ現状維持
+      }
     },
 
     addGroup: (name) => {
