@@ -91,6 +91,7 @@ pub fn run() {
             clipboard::set_clipboard_text,
             undo::restore_from_trash,
             undo::read_text_preview,
+            undo::file_stat,
             watch::start_watch,
             watch::stop_watch,
             archive::zip_create,

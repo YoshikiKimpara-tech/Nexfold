@@ -19,6 +19,7 @@ import {
   previewHostStart,
   previewHostStop,
   readTextPreview,
+  fileStat,
   setClipboardText,
   type TextPreview,
 } from "../../ipc/commands";
@@ -599,7 +600,12 @@ export function PreviewOverlay() {
   };
   const editDirty = editMode && draft !== editOriginalRef.current;
   const saveEdit = () => {
-    const content = draftRef.current;
+    // textarea は改行を LF に正規化するので、元が CRLF なら戻して保存する (差分を最小に)
+    const original = editOriginalRef.current;
+    let content = draftRef.current;
+    if (original.includes("\r\n") && !content.includes("\r\n")) {
+      content = content.replace(/\n/g, "\r\n");
+    }
     void writeTextFile(path, content)
       .then(() => {
         editOriginalRef.current = content;
@@ -905,6 +911,34 @@ export function PreviewOverlay() {
       .then(setText)
       .catch(() => setText({ text: ja.preview.unsupported, truncated: false }));
   }, [isOpen, path, isText, isHtml, ext]);
+
+  // 表示中に他のアプリ (メモ帳や Copilot チャットのファイル編集) がファイルを書き換えたら、
+  // 更新日時/サイズの変化を1秒ごとに見て読み直す (編集モード中は下書きを守るため監視しない)
+  useEffect(() => {
+    if (!isOpen || !isText || editMode) return;
+    let last: { mtimeMs: number; size: number } | null = null;
+    let disposed = false;
+    const cap = isHtml ? 8_000_000 : ext === "md" ? 2_000_000 : undefined;
+    const tick = async () => {
+      try {
+        const st = await fileStat(path);
+        if (disposed) return;
+        if (last && (st.mtimeMs !== last.mtimeMs || st.size !== last.size)) {
+          const t = await readTextPreview(path, cap);
+          if (!disposed) setText(t);
+        }
+        last = st;
+      } catch {
+        // 消された/読めないときは現状維持
+      }
+    };
+    void tick();
+    const timer = setInterval(() => void tick(), 1000);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+    };
+  }, [isOpen, path, isText, isHtml, ext, editMode]);
 
   useEffect(() => {
     if (!isOpen) return;

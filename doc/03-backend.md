@@ -35,7 +35,7 @@ src-tauri/src/
     └── shell_new.rs     # レジストリShellNewの列挙・ファイル新規作成
 ```
 
-## 2. Tauriコマンド一覧 (全64個)
+## 2. Tauriコマンド一覧 (全65個)
 
 すべて戻り値は `Result<T, AppError>`(戻り値なしのキャンセル系を除く)。重い処理は `async` +
 `spawn_blocking`、またはスレッド起動 + イベントemitのストリーミング型。
@@ -103,6 +103,7 @@ src-tauri/src/
 | `take_startup_dirs()` | 起動引数で渡されたフォルダを一度だけ取り出す(StartupDirs state) |
 | `restore_from_trash(paths)` | `trash::os_limited::list()` から元パス一致を探し `restore_all`(複数候補は削除時刻が最新を採用) |
 | `read_text_preview(path, max_bytes?)` | 先頭最大200,000バイト(既定)を返す。HTMLレンダリングは8MB・md整形は2MBを指定(途中で切るとHTMLの描画が壊れるため)。上限16MB |
+| `file_stat(path)` | `{mtimeMs, size}` だけ返す軽量コマンド。プレビュー表示中に1秒ごとに呼び、外部変更を検知して読み直す |
 | `start_watch(watch_id, path)` | notify `NonRecursive` 監視。400msデバウンスで `fs:changed` をemit |
 | `stop_watch(watch_id)` | watcherをdropして停止 |
 | `list_shell_new()` | レジストリ(HKCR)の ShellNew を列挙(NullFile/Data/FileName の3形式、FileNameは %WINDIR%\ShellNew → Templates の順で解決)。Win11ストア版メモ帳で欠ける `.txt` は自前でフォールバック追加 |

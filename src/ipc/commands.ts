@@ -123,6 +123,10 @@ export interface TextPreview {
 export const readTextPreview = (path: string, maxBytes?: number) =>
   invoke<TextPreview>("read_text_preview", { path, maxBytes });
 
+/** ファイルの更新日時(ms)とサイズ。プレビュー表示中の外部変更検知用 */
+export const fileStat = (path: string) =>
+  invoke<{ mtimeMs: number; size: number }>("file_stat", { path });
+
 /** 選択項目を destDir\baseName.zip に圧縮する (衝突時は " (2)" 付与)。作成したzipのパスを返す */
 export const zipCreate = (opId: string, sources: string[], destDir: string, baseName: string) =>
   invoke<string>("zip_create", { opId, sources, destDir, baseName });

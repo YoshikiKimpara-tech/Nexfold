@@ -81,6 +81,26 @@ fn decode_preview(buf: &[u8]) -> String {
     }
 }
 
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct FileStat {
+    pub mtime_ms: f64,
+    pub size: u64,
+}
+
+/// 更新日時とサイズだけ返す (プレビュー表示中の外部変更検知用。1秒ごとに呼ばれるので軽量に)
+#[tauri::command]
+pub fn file_stat(path: String) -> Result<FileStat, AppError> {
+    let meta = std::fs::metadata(&path)?;
+    let mtime_ms = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs_f64() * 1000.0)
+        .unwrap_or(0.0);
+    Ok(FileStat { mtime_ms, size: meta.len() })
+}
+
 /// テキストプレビュー用の先頭読み出し
 #[tauri::command]
 pub async fn read_text_preview(
