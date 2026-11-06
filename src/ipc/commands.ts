@@ -245,16 +245,42 @@ export const showShellBackgroundMenu = (
 /** Copilot CLI のインストール確認。バージョン文字列を返す (exe: 空 = 自動検出) */
 export const copilotCheck = (exe: string) => invoke<string>("copilot_check", { exe });
 
-/** Copilotへ1メッセージ送信。応答は copilot:output / copilot:done イベントで届く。
+export interface CopilotModel {
+  id: string;
+  name: string;
+  description: string;
+}
+
+/** チャット用の常駐プロセス (ACPモード) を起動してセッションを作る。
+ *  resumeSessionId を渡すと過去セッションの文脈を復元する。
  *  cwd = CLIの起動フォルダ (空/UNC/存在しない → ユーザーフォルダ) */
-export const copilotSend = (
+export const copilotAcpStart = (
   chatId: string,
-  sessionId: string,
-  message: string,
   cwd: string,
-  first: boolean,
   model: string,
   exe: string,
-) => invoke<void>("copilot_send", { chatId, sessionId, message, cwd, first, model, exe });
+  resumeSessionId?: string,
+) =>
+  invoke<{ sessionId: string; models: CopilotModel[] }>("copilot_acp_start", {
+    chatId,
+    cwd,
+    model,
+    exe,
+    resumeSessionId: resumeSessionId ?? null,
+  });
 
-export const copilotCancel = (chatId: string) => invoke<void>("copilot_cancel", { chatId });
+/** 1メッセージ送信。応答は copilot:output / copilot:status / copilot:done イベントで届く。
+ *  images は画像ブロックとして一緒に送る */
+export const copilotAcpPrompt = (chatId: string, text: string, images: string[]) =>
+  invoke<void>("copilot_acp_prompt", { chatId, text, images });
+
+export const copilotAcpCancel = (chatId: string) => invoke<void>("copilot_acp_cancel", { chatId });
+
+export const copilotAcpStop = (chatId: string) => invoke<void>("copilot_acp_stop", { chatId });
+
+/** 利用可能なモデル一覧 (一時プロセスを起動して取得。数秒かかる) */
+export const copilotModels = (exe: string) => invoke<CopilotModel[]>("copilot_models", { exe });
+
+/** base64 のバイト列をファイルに保存 (貼り付け画像用) */
+export const writeFileBase64 = (path: string, data: string) =>
+  invoke<void>("write_file_base64", { path, data });

@@ -35,7 +35,7 @@ src-tauri/src/
     └── shell_new.rs     # レジストリShellNewの列挙・ファイル新規作成
 ```
 
-## 2. Tauriコマンド一覧 (全59個)
+## 2. Tauriコマンド一覧 (全63個)
 
 すべて戻り値は `Result<T, AppError>`(戻り値なしのキャンセル系を除く)。重い処理は `async` +
 `spawn_blocking`、またはスレッド起動 + イベントemitのストリーミング型。
@@ -113,8 +113,28 @@ src-tauri/src/
 | コマンド | 説明 |
 |---|---|
 | `copilot_check(exe)` | CLIの疎通確認。`--version` を実行しバージョン行(1行目)を返す。exe空=自動検出 |
-| `copilot_send(chat_id, session_id, message, cwd, first, model, exe)` | 1メッセージ送信。`copilot -s --allow-all-tools --allow-all-paths` を spawn(初回= `--session-id`、以降= `--resume`、model非空なら `--model`)。**プロンプトはstdin渡し**(引数の改行・引用符制約を回避)。stdoutをUTF-8境界を保って `copilot:output` でストリーミング、終了時 `copilot:done`。stderrは別スレッドで回収しエラー時に末尾5行を返す。cwdはチャットの対象フォルダ(設定「対象フォルダ」が固定なら新規チャットの対象=固定フォルダ。空/UNC/不存在ならUSERPROFILE)。`--resume` はセッション保存時のcwdを優先するため **`-C <cwd>` も毎回付与**(設定変更を既存チャットにも反映)。CREATE_NO_WINDOW |
-| `copilot_cancel(chat_id)` | 実行中プロセスをkill(canceledフラグを立ててからkill) |
+
+### Copilotチャット本体 — ACPサーバーモード (`copilot_acp.rs`)
+
+チャットは **`copilot --acp`**(Agent Client Protocol: stdio上のJSON-RPC、1行1メッセージ)で
+**チャットごとに1プロセスを常駐**させる。旧方式(1メッセージ=1プロセス `copilot -p`)はCLI起動に毎回5〜8秒
+かかっていたが、常駐化で2回目以降は1〜3秒程度になる。`--allow-all-tools --allow-all-paths --log-level none`、
+model非空なら `--model`。cwdはチャットの対象フォルダ(空/UNC/不存在ならUSERPROFILE)。CREATE_NO_WINDOW。
+
+| コマンド | 説明 |
+|---|---|
+| `copilot_acp_start(chat_id, cwd, model, exe, resume_session_id?)` | プロセス起動 → `initialize` → `session/new`(cwd指定)。`resume_session_id` があれば代わりに `session/load` で過去セッションの文脈を復元(履歴機能)。戻り値 `{sessionId, models[]}`。**models は `session/new` の応答 `models.availableModels`** で、設定画面のモデル一覧に使う |
+| `copilot_acp_prompt(chat_id, text, images[])` | `session/prompt` を別スレッドで送り即return。textはtextブロック、imagesはファイルを読んでbase64の **imageブロック**(png/jpg/gif/webp)にして同梱。応答は `session/update` 通知を `copilot:output`(agent_message_chunk) / `copilot:status`(tool_call のtitle、完了で空) に変換してemit。`session/prompt` の応答(stopReason)で `copilot:done`(cancelled→canceled) |
+| `copilot_acp_cancel(chat_id)` | `session/cancel` 通知(プロセスは残る) |
+| `copilot_acp_stop(chat_id)` | プロセスkill(タブを閉じたとき) |
+| `copilot_models(exe)` | 一時プロセスで `initialize`+`session/new` してモデル一覧だけ取ってkill(設定の「更新」ボタン) |
+| `write_file_base64(path, data)` | base64をファイルに書く(チャットへ貼り付けた画像を `app_cache_dir/chat-images/` に保存) |
+
+**ACPクライアントの実装メモ**: 読み取りスレッドが stdout を1行ずつパースし、`id`付き応答は `pending`(id→mpsc)へ、
+エージェントからのリクエスト `session/request_permission` は `allow_always`>`allow_once`>先頭 を自動選択して応答、
+それ以外のメソッドは -32601。`session/load` 中は履歴再生の agent_message_chunk が流れるので `loading` フラグで抑止。
+プロセス終了(EOF)時は待機中リクエストを全部エラーで起こし、プロンプト実行中なら `copilot:done(ok=false)` をemit。
+stderr末尾8行はエラーメッセージに添える。
 
 **CLIの解決順**: 設定のパス指定(.jsはnode経由) → `%APPDATA%\npm\node_modules\@github\copilot\npm-loader.js`(node直接起動。.cmdシム経由はcmd.exeの引数制約を踏むため) → PATH上の `copilot.exe`。
 
@@ -158,8 +178,9 @@ WebView2(wry)の子ウィンドウには `WS_CLIPSIBLINGS` を付与し、ホス
 | `preview:key` | `u32`(仮想キーコード) | プレビュー用キーフックが奪ったキー(Space/Esc/ナビ/Tab) |
 | `app:open-folder` | `string[]` | 2つ目の起動インスタンスから渡されたフォルダ(single-instance) |
 | `os-drop:*` | ドロップ位置・パス等 | OSからのドロップ受け入れ(drop_target.rs) |
-| `copilot:output` | `{chatId, chunk}` | Copilot応答のストリーミング(UTF-8境界で分割) |
-| `copilot:done` | `{chatId, ok, canceled, error?}` | Copilotプロセス終了 |
+| `copilot:output` | `{chatId, chunk}` | Copilot応答のストリーミング(ACPの agent_message_chunk) |
+| `copilot:status` | `{chatId, status}` | 実行中ツールのタイトル(tool_call)。完了で空文字 |
+| `copilot:done` | `{chatId, ok, canceled, error?}` | 1プロンプトの完了(session/promptの応答) / プロセス異常終了 |
 
 キャンセルは `AppError::Message("__canceled__")` を内部センチネルとして伝播し、
 `file-op:done` の `canceled: true` に変換される(コマンド自体は `Ok` を返す)。
@@ -172,7 +193,7 @@ WebView2(wry)の子ウィンドウには `WS_CLIPSIBLINGS` を付与し、ホス
 | `ScanRegistry` | `DashMap<String, Arc<AtomicBool>>` | scan_id→キャンセルフラグ。**フォルダサイズと検索で共用** |
 | `OpRegistry` | `DashMap<String, Arc<AtomicBool>>` | op_id→キャンセルフラグ(コピー/移動) |
 | `IconCache` | `DashMap<String, String>` | アイコンキャッシュ(プロセス寿命、上限なし)。キー: dir→`"\0dir"`、exe/lnk/ico/url→フルパス、その他→拡張子 |
-| `ChatRegistry` | `DashMap<String, ChatProc>` | chat_id→実行中Copilotプロセス(`Arc<Mutex<Child>>`+canceledフラグ)。終了時に自動削除 |
+| `AcpRegistry` | `DashMap<String, Arc<AcpProc>>` | chat_id→常駐Copilotプロセス(ACP)。Child/stdin/pendingリクエスト/sessionId/loading/prompt_active/stderr末尾。EOFで自動削除 |
 
 ## 5. エラー設計
 

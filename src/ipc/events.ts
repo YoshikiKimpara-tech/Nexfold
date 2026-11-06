@@ -59,3 +59,12 @@ export const onCopilotOutput = (cb: (p: CopilotChunkPayload) => void): Promise<U
 
 export const onCopilotDone = (cb: (p: CopilotDonePayload) => void): Promise<UnlistenFn> =>
   listen<CopilotDonePayload>("copilot:done", (e) => cb(e.payload));
+
+export interface CopilotStatusPayload {
+  chatId: string;
+  /** 実行中のツール名など (空 = 完了) */
+  status: string;
+}
+
+export const onCopilotStatus = (cb: (p: CopilotStatusPayload) => void): Promise<UnlistenFn> =>
+  listen<CopilotStatusPayload>("copilot:status", (e) => cb(e.payload));

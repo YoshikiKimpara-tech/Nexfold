@@ -139,6 +139,7 @@ export const ja = {
       (overwritten > 0 ? ` (${overwritten} 件を上書き)` : "") +
       (skipped > 0 ? ` (${skipped} 件をスキップ)` : ""),
     cancel: "キャンセル",
+    progressTitle: (done: number, total: number) => `ファイル操作中  ${done} / ${total} 件`,
     error: (msg: string) => `エラー: ${msg}`,
     canceled: "操作をキャンセルしました",
   },
@@ -199,17 +200,36 @@ export const ja = {
     uncContext: (dir: string) =>
       `作業対象のフォルダは「${dir}」です (ネットワークパスのため作業ディレクトリはホームになっています)。このフォルダについての質問や操作依頼は、このパスを基準にしてください。`,
     langNote: "回答は常に日本語でお願いします (作業途中のつぶやきも含めて)。",
+    starting: "Copilot を起動中...",
+    working: (what: string) => `実行中: ${what}`,
+    history: "チャット履歴",
+    historyEmpty: "履歴はありません",
+    historyOpen: (title: string) => title,
+    historyClear: "履歴をすべて削除",
+    historyClearConfirm: "チャット履歴をすべて削除しますか?",
+    historyRestored: "過去のチャットを復元しました。続きから質問できます。",
+    newChat: "新しいチャット",
+    modelLabel: (m: string) => `モデル: ${m || "auto"}`,
+    pasteImage: "画像を貼り付けました",
+    imageAttach: "画像",
     copyMsg: "回答をコピー",
     copiedMsg: "回答をコピーしました",
     saveMsg: "回答を .md で保存",
     savedMsg: (p: string) => `保存しました: ${p}`,
     attach: "ファイルを添付 (パスをCopilotに渡す)",
     attachNote: "添付ファイル (内容が必要ならツールでこのパスを読んでください):",
+    imageNote: (n: number) => `(このメッセージには画像を ${n} 枚添付しています)`,
     taskContext: (path: string) =>
-      `このアプリにはタスク管理機能があります。タスクは UTF-8 の JSON ファイル「${path}」に保存されています。` +
-      `形式は {"id": 一意な文字列, "title": 内容, "due": "YYYY-MM-DD" (期限なしは空文字), "done": 完了フラグ, "createdAt": ISO日時} の配列です。` +
-      `ユーザーがタスクについて質問・登録・変更・削除を頼んだら、このファイルを読み書きして対応してください。` +
-      `期限の判定が必要なときは現在日時をコマンドで確認してください。ファイルがなければ配列1つのJSONとして新規作成してください。`,
+      `【タスク管理のルール】このアプリにはタスク管理機能があり、タスクは JSON ファイル「${path}」に保存されています。` +
+      `ユーザーがタスクの照会・登録・変更・完了・削除を頼んだら、このファイルを読み書きして対応してください。必ず次のルールに従ってください。\n` +
+      `1. ファイル全体は「オブジェクトの配列」1つだけ。ルートがオブジェクトになったり、配列を入れ子にしたりしない。\n` +
+      `2. 各オブジェクトのキーはちょうど5つ: "id" (ランダムなUUID文字列), "title" (タスク内容の文字列), "due" (期限。"YYYY-MM-DD" 形式の文字列。期限なしは空文字 ""), "done" (真偽値 true/false), "createdAt" (登録日時のISO 8601文字列)。他のキーは追加しない。\n` +
+      `   例: {"id":"3f2a9c1e-5b7d-4e8f-9a0b-1c2d3e4f5a6b","title":"資料を送る","due":"2026-11-10","done":false,"createdAt":"2026-11-06T09:00:00.000Z"}\n` +
+      `3. 書き換えるときは、まずファイルを読み、既存の要素をすべて残したまま配列を編集して、配列全体を UTF-8 (BOMなし) で書き戻す。部分的な文字列置換 (edit/replace 系のツール) は構造を壊しやすいので使わず、必ずファイル全体を1回の書き込みで上書きする。コメントや末尾カンマは入れない。\n` +
+      `4. 登録時: title はユーザーの言葉をそのまま使い、due は「今日」「明日」「来週金曜」などを実際の日付に変換する (日付が必要なときは現在日時をコマンドで確認する)。done は false、createdAt は現在日時。\n` +
+      `5. 完了は done を true にするだけで要素は消さない。削除を頼まれたときだけ要素を取り除く。\n` +
+      `6. 書き終えたらファイルを読み直して JSON として正しいことを確認し、ユーザーには登録・変更した内容 (title と due) を短く報告する。\n` +
+      `ファイルがなければ "[]" から始めてください。`,
     notInstalled: "Copilot CLI が見つかりません",
     installHint:
       "npm install -g @github/copilot でインストールし、copilot login でログインしてください。",
@@ -360,7 +380,11 @@ export const ja = {
     sectionShortcuts: "ショートカット",
     sectionCopilot: "Copilot",
     copilotModel: "モデル",
-    copilotModelHint: "空欄 = CLIの既定 (auto)。候補から選ぶか直接入力",
+    copilotModelHint: "一覧はログイン中のアカウントで使えるモデル。「更新」で取り直す (数秒かかる)",
+    copilotModelRefresh: "更新",
+    copilotModelRefreshing: "取得中...",
+    copilotModelAuto: "auto (Copilot におまかせ)",
+    copilotModelFetchNg: (e: string) => `取得できません: ${e}`,
     copilotPath: "Copilot CLI の場所",
     copilotPathHint: "空欄 = 自動検出 (npm版 / PATH上のcopilot.exe)。見つからない端末ではパスを指定",
     copilotCwdMode: "チャットの対象フォルダ",

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { LazyStore } from "@tauri-apps/plugin-store";
 import { getWithRetry } from "../utils/storeLoad";
+import type { ChatHistoryEntry } from "./chatHistoryStore";
 import { useChatStore } from "./chatStore";
 import { useDirectoryStore } from "./directoryStore";
 import { useSettingsStore } from "./settingsStore";
@@ -16,6 +17,8 @@ export interface Tab {
   kind?: "chat";
   /** kind === "chat" のとき chatStore のセッションID */
   chatId?: string;
+  /** 仮開きタブ (サイドバーのシングルクリック)。次の仮開きで中身が置き換わる。ダブルクリック/タブ内の移動で確定 */
+  preview?: boolean;
 }
 
 export interface Pane {
@@ -30,8 +33,12 @@ interface TabsState {
   load: () => Promise<void>;
   setActivePane: (paneId: PaneId) => void;
   openTab: (paneId: PaneId, path: string) => void;
-  /** Copilotチャットタブを開く (targetDir = 対象フォルダ) */
-  openChatTab: (paneId: PaneId, targetDir: string) => void;
+  /** 仮開き: 同パスのタブがあれば切替、既存の仮開きタブがあればそれを置き換え、なければ仮開きタブを追加 */
+  openPreviewTab: (paneId: PaneId, path: string) => void;
+  /** 仮開きタブを通常タブにする (ダブルクリックで確定) */
+  pinTab: (paneId: PaneId, tabId: string) => void;
+  /** Copilotチャットタブを開く (targetDir = 対象フォルダ。restore = 履歴からの復元) */
+  openChatTab: (paneId: PaneId, targetDir: string, restore?: ChatHistoryEntry) => void;
   /** チャットタブの対象フォルダ表示を更新する (タブ名に反映) */
   setChatTabTarget: (chatId: string, path: string) => void;
   closeTab: (paneId: PaneId, tabId: string) => void;
@@ -185,8 +192,49 @@ export const useTabsStore = create<TabsState>((set, get) => {
       persist(get());
     },
 
-    openChatTab: (paneId, targetDir) => {
-      const chatId = useChatStore.getState().createChat(targetDir);
+    openPreviewTab: (paneId, path) => {
+      const s = get();
+      const pane = s.panes[paneId];
+      const norm = (p: string) => p.replace(/[\\/]+$/, "").toLowerCase();
+      const existing = pane.tabs.find((t) => t.kind !== "chat" && norm(t.path) === norm(path));
+      if (existing) {
+        s.activateTab(paneId, existing.id);
+        return;
+      }
+      // 既存の仮開きタブ、またはまっさらなアクティブタブを使い回す
+      const active = pane.tabs.find((t) => t.id === pane.activeTabId);
+      const reuse =
+        pane.tabs.find((t) => t.preview && t.kind !== "chat") ??
+        (active && active.kind !== "chat" && !active.path ? active : undefined);
+      if (reuse) {
+        updateTab(paneId, reuse.id, { path, history: [path], historyIndex: 0, preview: true });
+        set((st) => ({
+          panes: { ...st.panes, [paneId]: { ...st.panes[paneId], activeTabId: reuse.id } },
+          activePaneId: paneId,
+        }));
+        loadDir(reuse.id, path);
+        persist(get());
+        return;
+      }
+      const tab: Tab = { ...makeTab(path), preview: true };
+      set((st) => {
+        const p = st.panes[paneId];
+        return {
+          panes: { ...st.panes, [paneId]: { ...p, tabs: [...p.tabs, tab], activeTabId: tab.id } },
+          activePaneId: paneId,
+        };
+      });
+      loadDir(tab.id, path);
+      persist(get());
+    },
+
+    pinTab: (paneId, tabId) => {
+      const tab = get().panes[paneId].tabs.find((t) => t.id === tabId);
+      if (tab?.preview) updateTab(paneId, tabId, { preview: false });
+    },
+
+    openChatTab: (paneId, targetDir, restore) => {
+      const chatId = useChatStore.getState().createChat(targetDir, restore);
       const tab: Tab = {
         id: newTabId(),
         path: targetDir,
@@ -398,7 +446,8 @@ export const useTabsStore = create<TabsState>((set, get) => {
       const tab = get().activeTab(paneId);
       if (tab.kind === "chat") return;
       const history = [...tab.history.slice(0, tab.historyIndex + 1), path];
-      updateTab(paneId, tab.id, { path, history, historyIndex: history.length - 1 });
+      // タブ内で移動したら仮開きは解除 (次の仮開きで消えないように)
+      updateTab(paneId, tab.id, { path, history, historyIndex: history.length - 1, preview: false });
       loadDir(tab.id, path);
       persist(get());
     },

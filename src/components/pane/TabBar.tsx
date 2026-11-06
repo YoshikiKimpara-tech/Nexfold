@@ -59,8 +59,10 @@ function TabItem({
         drag.setNodeRef(el);
       }}
       {...drag.listeners}
-      className={clsx("tab", { active, "drop-target": drop.isOver })}
+      className={clsx("tab", { active, preview: tab.preview, "drop-target": drop.isOver })}
       onClick={() => activateTab(paneId, tab.id)}
+      // 仮開きタブはダブルクリックで確定
+      onDoubleClick={() => useTabsStore.getState().pinTab(paneId, tab.id)}
       onAuxClick={(e) => {
         if (e.button === 1) closeTab(paneId, tab.id);
       }}

@@ -32,14 +32,25 @@ import { appConfirm, useUiStore, type MenuItem } from "../../stores/uiStore";
 import type { DriveInfo } from "../../types/fs";
 import { formatBytes } from "../../utils/format";
 
-/** クリック: 同パスのタブ切替/新規タブ。Ctrl+クリック: 今開いているタブに上書き表示 */
+/** クリック: 仮開き (同パスのタブがあれば切替、なければ仮開きタブで表示。次の仮開きで置き換わる)。
+ *  Ctrl+クリック: 今開いているタブに上書き表示 */
 function openFolder(e: React.MouseEvent, path: string) {
   const s = useTabsStore.getState();
   if (e.ctrlKey) {
     s.navigate(s.activePaneId, path);
     return;
   }
-  openFolderInTab(path);
+  s.openPreviewTab(s.activePaneId, path);
+}
+
+/** ダブルクリック: 仮開きを確定して通常タブにする (シングルクリックで既に開いている) */
+function pinFolder(path: string) {
+  const s = useTabsStore.getState();
+  const pane = s.panes[s.activePaneId];
+  const norm = (p: string) => p.replace(/[\\/]+$/, "").toLowerCase();
+  const tab = pane.tabs.find((t) => t.kind !== "chat" && norm(t.path) === norm(path));
+  if (tab) s.pinTab(s.activePaneId, tab.id);
+  else openFolderInTab(path);
 }
 
 /** 同じパスのタブがあればそれに切替、なければ新しいタブで開く(既存タブを上書きしない) */
@@ -129,6 +140,7 @@ function SystemFolderItem({ path, label, icon }: { path: string; label: string; 
       className={clsx("sidebar-item", { "drop-target": drop.isOver })}
       title={path}
       onClick={(e) => openFolder(e, path)}
+      onDoubleClick={() => pinFolder(path)}
     >
       {icon}
       <span className="label">{label}</span>
@@ -205,6 +217,7 @@ function FavoriteItem({ favorite, depth = 1 }: { favorite: Favorite; depth?: num
       }}
       onDoubleClick={() => {
         if (isFile) void openFileDefault(favorite.path);
+        else pinFolder(favorite.path);
       }}
       onContextMenu={(e) => favoriteContextMenu(e, favorite)}
     >
@@ -341,6 +354,7 @@ function DriveItem({ drive }: { drive: DriveInfo }) {
       className={clsx("sidebar-item", { "drop-target": drop.isOver })}
       title={ja.sidebar.freeOf(formatBytes(drive.freeBytes), formatBytes(drive.totalBytes))}
       onClick={(e) => openFolder(e, drive.mountPoint)}
+      onDoubleClick={() => pinFolder(drive.mountPoint)}
     >
       {drive.isRemovable ? (
         <Usb size={14} color="var(--color-text-muted)" />

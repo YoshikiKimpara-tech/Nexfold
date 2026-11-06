@@ -965,6 +965,19 @@ export function PreviewOverlay() {
         void previewHostSlideDelta(delta).catch(() => {});
         return;
       }
+      // 画像: はみ出している (拡大した・縦長) ときは ↑↓/PgUp/PgDn でスクロール
+      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(e.key) && !inFindInput) {
+        const wrap = document.querySelector<HTMLElement>(".preview-image-wrap");
+        if (wrap) {
+          e.preventDefault();
+          e.stopPropagation();
+          const page = wrap.clientHeight * 0.9;
+          const delta =
+            e.key === "ArrowDown" ? 80 : e.key === "ArrowUp" ? -80 : e.key === "PageDown" ? page : -page;
+          wrap.scrollBy(0, delta);
+          return;
+        }
+      }
       // PDF (pdf.js): ↑↓/PgUp/PgDn でスクロール
       if (
         ext === "pdf" &&

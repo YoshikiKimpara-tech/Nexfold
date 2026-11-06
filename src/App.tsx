@@ -14,6 +14,7 @@ import { SettingsDialog } from "./components/dialogs/SettingsDialog";
 import { TasksDialog } from "./components/dialogs/TasksDialog";
 import { WorkspacesDialog } from "./components/dialogs/WorkspacesDialog";
 import { GlobalToolbar } from "./components/layout/GlobalToolbar";
+import { OpsPanel } from "./components/layout/OpsPanel";
 import { StatusBar } from "./components/layout/StatusBar";
 import { ContextMenu } from "./components/menu/ContextMenu";
 import { PaneContainer } from "./components/pane/PaneContainer";
@@ -24,6 +25,7 @@ import { useOsDrop } from "./hooks/useOsDrop";
 import {
   onCopilotDone,
   onCopilotOutput,
+  onCopilotStatus,
   onFileOpDone,
   onFileOpProgress,
   onFolderSizeProgress,
@@ -136,6 +138,8 @@ export default function App() {
         await useWorkspacesStore.getState().load();
         await useTabsStore.getState().load();
         await useTaskStore.getState().load();
+        const { useChatHistoryStore } = await import("./stores/chatHistoryStore");
+        await useChatHistoryStore.getState().load();
         const { useTempPathsStore } = await import("./stores/tempPathsStore");
         await useTempPathsStore.getState().load();
         // 「既定のフォルダーアプリ」としてフォルダ引数付きで起動された場合はタブで開く
@@ -154,6 +158,7 @@ export default function App() {
       onSearchDone((p) => useSearchStore.getState().finish(p.scanId, p.truncated)),
       onCopilotOutput((p) => useChatStore.getState().appendChunk(p.chatId, p.chunk)),
       onCopilotDone((p) => useChatStore.getState().finish(p.chatId, p.ok, p.canceled, p.error)),
+      onCopilotStatus((p) => useChatStore.getState().setStatus(p.chatId, p.status)),
       onFsChanged((watchId) => {
         if (watchId.startsWith("watch-")) {
           void useDirectoryStore.getState().softReload(watchId.slice("watch-".length));
@@ -199,6 +204,7 @@ export default function App() {
           </div>
         </div>
         <StatusBar />
+        <OpsPanel />
       </div>
       <ContextMenu />
       <InputDialog />

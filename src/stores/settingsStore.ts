@@ -65,6 +65,8 @@ export interface Settings {
   copilotModel: string;
   /** Copilot CLIの場所 (copilot.exe か npm-loader.js のパス。空 = 自動検出) */
   copilotPath: string;
+  /** CLIから取得したモデル一覧のキャッシュ (チャット起動時/設定の「更新」で更新) */
+  copilotModelList: { id: string; name: string; description: string }[];
   /** CLIの起動フォルダ: fixed=固定フォルダ (対象フォルダはパスとして伝える) / target=チャットの対象フォルダに追従 */
   copilotCwdMode: "fixed" | "target";
   /** fixed時の起動フォルダ (空 = ユーザーフォルダ) */
@@ -115,6 +117,7 @@ const DEFAULT_SETTINGS: Settings = {
   textColorMode: "auto",
   copilotModel: "",
   copilotPath: "",
+  copilotModelList: [],
   copilotCwdMode: "fixed",
   copilotFixedDir: "",
   chatFontFamily: "",
@@ -206,6 +209,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       textColorMode: s.textColorMode,
       copilotModel: s.copilotModel,
       copilotPath: s.copilotPath,
+      copilotModelList: s.copilotModelList,
       copilotCwdMode: s.copilotCwdMode,
       copilotFixedDir: s.copilotFixedDir,
       chatFontFamily: s.chatFontFamily,

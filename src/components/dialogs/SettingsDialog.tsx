@@ -3,7 +3,13 @@ import { openPath } from "@tauri-apps/plugin-opener";
 import { useEffect, useRef, useState, type CSSProperties, type InputHTMLAttributes } from "react";
 import clsx from "clsx";
 import { ja } from "../../i18n/ja";
-import { copilotCheck, isDefaultFolderApp, listFonts, setDefaultFolderApp } from "../../ipc/commands";
+import {
+  copilotCheck,
+  copilotModels,
+  isDefaultFolderApp,
+  listFonts,
+  setDefaultFolderApp,
+} from "../../ipc/commands";
 import { DEFAULT_KEYMAP } from "../../keymap";
 import { useDirectoryStore } from "../../stores/directoryStore";
 import { useSettingsStore, type Settings } from "../../stores/settingsStore";
@@ -58,8 +64,6 @@ function reloadAllViews() {
 type TabKey = "appearance" | "background" | "view" | "behavior" | "copilot" | "shortcuts";
 
 /** Copilot CLIが受け付ける主なモデル (自由入力も可。CLIのバージョンで増減する) */
-const COPILOT_MODELS = ["auto", "claude-sonnet-5.5", "claude-sonnet-5", "claude-fable-5.1"];
-
 /** テーマ変数の現在色を #rrggbb で得る (カラーピッカーの初期値用。失敗時はグレー) */
 function themeColorHex(cssVar: string): string {
   const el = document.createElement("span");
@@ -132,6 +136,8 @@ export function SettingsDialog() {
   const [tab, setTab] = useState<TabKey>("appearance");
   // Copilot CLIの疎通確認の結果 (null = 未実行)
   const [copilotStatus, setCopilotStatus] = useState<string | null>(null);
+  const [modelsRefreshing, setModelsRefreshing] = useState(false);
+  const [modelsError, setModelsError] = useState<string | null>(null);
   // ドラッグで動かした位置 (null = 中央)。背景画像の調整中に脇へどけられるようにする
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -622,23 +628,49 @@ export function SettingsDialog() {
                   {ja.settings.copilotModel}
                   <div className="settings-hint">{ja.settings.copilotModelHint}</div>
                 </span>
-                <input
-                  style={{ width: 200 }}
-                  list="copilot-models"
-                  defaultValue={settings.copilotModel}
-                  placeholder="auto"
-                  spellCheck={false}
-                  onBlur={(e) => settings.update({ copilotModel: e.target.value.trim() })}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-                  }}
-                />
-                <datalist id="copilot-models">
-                  {COPILOT_MODELS.map((m) => (
-                    <option key={m} value={m} />
-                  ))}
-                </datalist>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <select
+                    style={{ width: 240 }}
+                    value={settings.copilotModel}
+                    onChange={(e) => settings.update({ copilotModel: e.target.value })}
+                  >
+                    <option value="">{ja.settings.copilotModelAuto}</option>
+                    {settings.copilotModelList
+                      .filter((m) => m.id !== "auto")
+                      .map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                          {m.description ? ` — ${m.description}` : ""}
+                        </option>
+                      ))}
+                    {settings.copilotModel &&
+                      !settings.copilotModelList.some((m) => m.id === settings.copilotModel) && (
+                        <option value={settings.copilotModel}>{settings.copilotModel}</option>
+                      )}
+                  </select>
+                  <button
+                    className="button secondary"
+                    disabled={modelsRefreshing}
+                    onClick={() => {
+                      setModelsRefreshing(true);
+                      setModelsError(null);
+                      copilotModels(useSettingsStore.getState().copilotPath)
+                        .then((list) => useSettingsStore.getState().update({ copilotModelList: list }))
+                        .catch((e) => setModelsError(ja.settings.copilotModelFetchNg(String(e))))
+                        .finally(() => setModelsRefreshing(false));
+                    }}
+                  >
+                    {modelsRefreshing
+                      ? ja.settings.copilotModelRefreshing
+                      : ja.settings.copilotModelRefresh}
+                  </button>
+                </div>
               </div>
+              {modelsError && (
+                <div className="settings-hint" style={{ color: "var(--color-danger)" }}>
+                  {modelsError}
+                </div>
+              )}
 
               <div className="settings-row" style={{ alignItems: "flex-start" }}>
                 <span>

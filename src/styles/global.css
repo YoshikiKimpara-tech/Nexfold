@@ -440,6 +440,11 @@ input:focus {
   box-shadow: inset 0 2px 0 var(--color-accent);
 }
 
+/* 仮開きタブ (サイドバーのシングルクリック) は斜体で区別 */
+.tab.preview .tab-title {
+  font-style: italic;
+}
+
 .tab .tab-title {
   flex: 1;
   min-width: 0;
@@ -2021,23 +2026,80 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   color: var(--color-text-muted);
 }
 
-.status-bar .progress {
+/* ---------- ファイル操作の進捗カード (右下に浮かせる) ---------- */
+.ops-panel {
+  position: fixed;
+  right: 16px;
+  bottom: 36px;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  pointer-events: none;
+}
+
+.ops-card {
+  pointer-events: auto;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-accent);
+  border-radius: 10px;
+  padding: 10px 12px 9px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  color: var(--color-text);
+}
+
+.ops-card-head {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.status-bar .progress-track {
-  width: 140px;
-  height: 4px;
+.ops-card-title {
+  font-weight: 600;
+  flex: 1;
+  min-width: 0;
+}
+
+.ops-card-pct {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.ops-card-cancel {
+  width: 22px;
+  height: 22px;
+}
+
+.ops-card-name {
+  margin-top: 2px;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ops-track {
+  height: 8px;
+  margin: 6px 0 4px;
   background: var(--color-bg-tertiary);
-  border-radius: 2px;
+  border-radius: 4px;
   overflow: hidden;
 }
 
-.status-bar .progress-track > div {
+.ops-track > div {
   height: 100%;
   background: var(--color-accent);
+  transition: width 0.15s linear;
+}
+
+.ops-card-bytes {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- Command palette (Ctrl+P) ---------- */
@@ -2203,16 +2265,97 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   min-height: 0;
 }
 
+/* ヘッダは2段。上段 = パスバー (.path-bar) と同じ余白/部品高さ、下段 = 列ヘッダ (.file-list-header) と同じ高さ。
+   デュアルペインでフォルダと並べたときに境界線の段が揃う */
 .chat-header {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.chat-header-main {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
+  padding: 4px 6px;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-bg-secondary);
+}
+
+.chat-header-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-secondary);
+  line-height: 15px;
+}
+
+.chat-header-model {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-sub-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  height: 15px;
+  border-radius: var(--radius);
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
+  line-height: 15px;
+}
+
+.chat-sub-button:hover {
+  color: var(--color-text);
+  background: var(--color-bg-hover);
+}
+
+.chat-status-line {
+  margin: 4px 0 0 12px;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  animation: chat-pulse 1.2s ease-in-out infinite;
+}
+
+/* 画像添付: チップのサムネイルと、送信後の吹き出し内プレビュー */
+.chat-attach-thumb {
+  width: 22px;
+  height: 22px;
+  object-fit: cover;
+  border-radius: 4px;
   flex: none;
+}
+
+.chat-attach-chip.image {
+  padding-left: 3px;
+}
+
+.chat-attach-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-bubble-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.chat-bubble-image {
+  max-width: min(320px, 100%);
+  max-height: 240px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  cursor: zoom-in;
+  display: block;
 }
 
 .chat-header-icon {
