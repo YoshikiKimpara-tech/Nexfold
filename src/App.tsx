@@ -61,6 +61,9 @@ if (import.meta.env.DEV) {
   void import("./stores/tempPathsStore").then((m) => {
     Object.assign(window as object, { __tempPaths: m.useTempPathsStore });
   });
+  void import("./stores/chatHistoryStore").then((m) => {
+    Object.assign(window as object, { __chatHistory: m.useChatHistoryStore });
+  });
   Object.assign(window as object, {
     __stores: {
       dir: useDirectoryStore,

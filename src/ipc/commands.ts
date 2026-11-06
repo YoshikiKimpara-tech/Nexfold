@@ -281,6 +281,10 @@ export const copilotAcpStop = (chatId: string) => invoke<void>("copilot_acp_stop
 /** 利用可能なモデル一覧 (一時プロセスを起動して取得。数秒かかる) */
 export const copilotModels = (exe: string) => invoke<CopilotModel[]>("copilot_models", { exe });
 
+/** チャット履歴の物理削除: Copilot CLI側のセッションデータ (フォルダ + sqliteの行) と貼り付け画像 */
+export const chatHistoryPurge = (sessionIds: string[], files: string[]) =>
+  invoke<void>("chat_history_purge", { sessionIds, files });
+
 /** base64 のバイト列をファイルに保存 (貼り付け画像用) */
 export const writeFileBase64 = (path: string, data: string) =>
   invoke<void>("write_file_base64", { path, data });

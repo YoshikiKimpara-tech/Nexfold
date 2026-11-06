@@ -43,4 +43,6 @@ winreg = "0.55"
 notify = "8.2.0"
 zip = { version = "2", default-features = false, features = ["deflate", "deflate64"] }
 encoding_rs = "0.8"
+# Copilot CLI のセッションストア (sqlite) からチャット履歴を物理削除するため
+rusqlite = { version = "0.32", features = ["bundled"] }
 

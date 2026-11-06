@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import { appConfigDir, join } from "@tauri-apps/api/path";
-import { readTextFile, writeTextFile } from "../ipc/commands";
+import { chatHistoryPurge, readTextFile, writeTextFile } from "../ipc/commands";
 import type { ChatMessage } from "./chatStore";
+import { useFileOpsStore } from "./fileOpsStore";
 
 /** 保存される過去チャット1件。Copilot側のセッション (sessionId) と対応し、再開時は session/load で文脈を戻す */
 export interface ChatHistoryEntry {
@@ -54,6 +55,16 @@ function sanitize(raw: unknown): ChatHistoryEntry[] {
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
+/** 履歴を消すときは Copilot CLI 側の会話データと貼り付け画像も物理削除する (失敗はステータスバーに) */
+function purge(entries: ChatHistoryEntry[]) {
+  if (entries.length === 0) return;
+  const sessionIds = entries.map((e) => e.sessionId);
+  const files = entries.flatMap((e) => e.messages.flatMap((m) => m.attachments ?? []));
+  void chatHistoryPurge(sessionIds, files).catch((err) =>
+    useFileOpsStore.getState().finishOp("", String(err)),
+  );
+}
+
 export const useChatHistoryStore = create<ChatHistoryState>((set, get) => {
   const persist = (entries: ChatHistoryEntry[]) => {
     set({ entries });
@@ -88,8 +99,15 @@ export const useChatHistoryStore = create<ChatHistoryState>((set, get) => {
       persist([entry, ...rest].slice(0, MAX_ENTRIES));
     },
 
-    remove: (id) => persist(get().entries.filter((e) => e.id !== id)),
+    remove: (id) => {
+      const target = get().entries.filter((e) => e.id === id);
+      purge(target);
+      persist(get().entries.filter((e) => e.id !== id));
+    },
 
-    clear: () => persist([]),
+    clear: () => {
+      purge(get().entries);
+      persist([]);
+    },
   };
 });

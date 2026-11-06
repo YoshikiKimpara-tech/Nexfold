@@ -541,6 +541,87 @@ pub fn copilot_models(app: AppHandle, exe: String) -> Result<Vec<ModelInfo>, App
     res
 }
 
+fn is_uuid_like(s: &str) -> bool {
+    s.len() >= 8 && s.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
+}
+
+/// チャット履歴の物理削除。アプリ側の保存分 (chat-history.json) はフロントが消し、ここでは
+/// Copilot CLI 側に残る会話データ (`~/.copilot/session-state/<id>` と `session-store.db` の行) と、
+/// 貼り付け画像 (app_cache_dir/chat-images 配下のみ) を削除する
+#[tauri::command]
+pub fn chat_history_purge(session_ids: Vec<String>, files: Vec<String>) -> Result<(), AppError> {
+    let home = std::env::var("USERPROFILE").map_err(|_| AppError::msg("USERPROFILE が取得できません"))?;
+    let copilot = std::path::Path::new(&home).join(".copilot");
+    let ids: Vec<&String> = session_ids.iter().filter(|s| is_uuid_like(s)).collect();
+    let mut errors: Vec<String> = Vec::new();
+
+    // セッションごとのフォルダ (履歴・チェックポイント・ファイル断片)
+    for id in &ids {
+        for sub in ["session-state", "chats", "sidebar-sessions-state"] {
+            let dir = copilot.join(sub).join(id);
+            if dir.is_dir() {
+                if let Err(e) = std::fs::remove_dir_all(&dir) {
+                    errors.push(format!("{}: {e}", dir.display()));
+                }
+            }
+        }
+    }
+
+    // sqlite のセッションストア: session_id 列を持つ全テーブルと sessions 本体から行を消す
+    // (スキーマはCLIのバージョンで変わるので列名で動的に判定する)
+    let db = copilot.join("session-store.db");
+    if db.exists() && !ids.is_empty() {
+        let res = (|| -> rusqlite::Result<()> {
+            let conn = rusqlite::Connection::open(&db)?;
+            conn.busy_timeout(Duration::from_secs(5))?;
+            let tables: Vec<String> = conn
+                .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")?
+                .query_map([], |r| r.get::<_, String>(0))?
+                .filter_map(|r| r.ok())
+                .collect();
+            for table in &tables {
+                let has_session_id = conn
+                    .prepare(&format!("PRAGMA table_info(\"{table}\")"))?
+                    .query_map([], |r| r.get::<_, String>(1))?
+                    .filter_map(|r| r.ok())
+                    .any(|c| c == "session_id");
+                if has_session_id {
+                    let mut stmt = conn.prepare(&format!("DELETE FROM \"{table}\" WHERE session_id = ?1"))?;
+                    for id in &ids {
+                        stmt.execute([id.as_str()])?;
+                    }
+                }
+            }
+            if tables.iter().any(|t| t == "sessions") {
+                let mut stmt = conn.prepare("DELETE FROM sessions WHERE id = ?1")?;
+                for id in &ids {
+                    stmt.execute([id.as_str()])?;
+                }
+            }
+            Ok(())
+        })();
+        if let Err(e) = res {
+            errors.push(format!("session-store.db: {e}"));
+        }
+    }
+
+    // 貼り付け画像 (安全のため chat-images 配下だけ)
+    for f in &files {
+        let lower = f.replace('/', "\\").to_ascii_lowercase();
+        if lower.contains("\\chat-images\\") && std::path::Path::new(f).is_file() {
+            if let Err(e) = std::fs::remove_file(f) {
+                errors.push(format!("{f}: {e}"));
+            }
+        }
+    }
+
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(AppError::msg(errors.join("\n")))
+    }
+}
+
 /// base64 のバイト列をファイルに書く (チャットへ貼り付けた画像の保存用)
 #[tauri::command]
 pub fn write_file_base64(path: String, data: String) -> Result<(), AppError> {

@@ -115,6 +115,7 @@ pub fn run() {
             copilot_acp::copilot_acp_stop,
             copilot_acp::copilot_models,
             copilot_acp::write_file_base64,
+            copilot_acp::chat_history_purge,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

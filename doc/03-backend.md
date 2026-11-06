@@ -35,7 +35,7 @@ src-tauri/src/
     └── shell_new.rs     # レジストリShellNewの列挙・ファイル新規作成
 ```
 
-## 2. Tauriコマンド一覧 (全63個)
+## 2. Tauriコマンド一覧 (全64個)
 
 すべて戻り値は `Result<T, AppError>`(戻り値なしのキャンセル系を除く)。重い処理は `async` +
 `spawn_blocking`、またはスレッド起動 + イベントemitのストリーミング型。
@@ -129,6 +129,7 @@ model非空なら `--model`。cwdはチャットの対象フォルダ(空/UNC/�
 | `copilot_acp_stop(chat_id)` | プロセスkill(タブを閉じたとき) |
 | `copilot_models(exe)` | 一時プロセスで `initialize`+`session/new` してモデル一覧だけ取ってkill(設定の「更新」ボタン) |
 | `write_file_base64(path, data)` | base64をファイルに書く(チャットへ貼り付けた画像を `app_cache_dir/chat-images/` に保存) |
+| `chat_history_purge(session_ids[], files[])` | 履歴の物理削除。`~/.copilot/{session-state,chats,sidebar-sessions-state}/<id>` を削除し、`~/.copilot/session-store.db`(sqlite、**rusqlite bundled**)の `session_id` 列を持つ全テーブル+`sessions` から該当行を削除(スキーマ差異に備えて列名で動的判定)。files は `\chat-images\` 配下のみ削除。idはUUID様の文字列のみ受け付ける |
 
 **ACPクライアントの実装メモ**: 読み取りスレッドが stdout を1行ずつパースし、`id`付き応答は `pending`(id→mpsc)へ、
 エージェントからのリクエスト `session/request_permission` は `allow_always`>`allow_once`>先頭 を自動選択して応答、

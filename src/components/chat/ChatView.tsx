@@ -207,6 +207,20 @@ export function ChatView({ chatId }: Props) {
     inputRef.current?.focus();
   }, [chatId]);
 
+  // 入力欄にフォーカスがあるとファイル一覧側のショートカット (Space/Ctrl+C/Ctrl+Shift+N...) が
+  // TEXTAREA扱いで無効になる。ファイル一覧はmousedownでフォーカス移動を抑止しているので、
+  // チャット外をクリックしたら明示的にフォーカスを外す
+  useEffect(() => {
+    const onMouseDown = (e: MouseEvent) => {
+      const ta = inputRef.current;
+      if (!ta || document.activeElement !== ta) return;
+      if ((e.target as HTMLElement | null)?.closest(".chat-view")) return;
+      ta.blur();
+    };
+    document.addEventListener("mousedown", onMouseDown, true);
+    return () => document.removeEventListener("mousedown", onMouseDown, true);
+  }, []);
+
   if (!session) return null;
 
   const doSend = () => {

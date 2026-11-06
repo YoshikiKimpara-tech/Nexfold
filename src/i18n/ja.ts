@@ -206,7 +206,8 @@ export const ja = {
     historyEmpty: "履歴はありません",
     historyOpen: (title: string) => title,
     historyClear: "履歴をすべて削除",
-    historyClearConfirm: "チャット履歴をすべて削除しますか?",
+    historyClearConfirm:
+      "チャット履歴をすべて削除しますか?\nこのアプリの保存分だけでなく、Copilot CLI 側に残っている会話データ (~/.copilot のセッション) と貼り付けた画像も物理削除します。元に戻せません。",
     historyRestored: "過去のチャットを復元しました。続きから質問できます。",
     newChat: "新しいチャット",
     modelLabel: (m: string) => `モデル: ${m || "auto"}`,
