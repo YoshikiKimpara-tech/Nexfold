@@ -6,8 +6,10 @@ import {
   FolderInput,
   Globe,
   SquareArrowOutUpRight,
+  StickyNote,
   Trash2,
 } from "lucide-react";
+import clsx from "clsx";
 import { useEffect, useState } from "react";
 import { ja } from "../../i18n/ja";
 import { openPathShell, pathKind, setClipboardText } from "../../ipc/commands";
@@ -28,15 +30,26 @@ function todayStr(): string {
 function TasksColumn() {
   const tasks = useTaskStore((s) => s.tasks);
   const [title, setTitle] = useState("");
+  const [note, setNote] = useState("");
   const [due, setDue] = useState("");
+  /** メモを開いているタスクのid */
+  const [openNotes, setOpenNotes] = useState<Set<string>>(() => new Set());
 
   const today = todayStr();
   const add = () => {
     if (!title.trim()) return;
-    useTaskStore.getState().add(title, due);
+    useTaskStore.getState().add(title, note, due);
     setTitle("");
+    setNote("");
     setDue("");
   };
+  const toggleNote = (id: string) =>
+    setOpenNotes((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   return (
     <div className="tasks-col">
@@ -45,15 +58,31 @@ function TasksColumn() {
         <div className="cleanup-hint tasks-col-body">{ja.tasks.empty}</div>
       ) : (
         <div className="cleanup-list tasks-col-body">
-          {sortTasks(tasks).map((t) => (
-            <div key={t.id} className="cleanup-row task-row">
+          {sortTasks(tasks).map((t) => {
+            const hasNote = !!t.note;
+            const open = hasNote && openNotes.has(t.id);
+            return (
+            <div key={t.id} className={open ? "task-item open" : "task-item"}>
+            <div className="cleanup-row task-row">
               <input
                 type="checkbox"
                 checked={t.done}
                 onChange={() => useTaskStore.getState().toggle(t.id)}
               />
-              <span className={t.done ? "label task-title task-done" : "label task-title"}>
+              {/* メモ付きはタイトルをクリックで開閉 (一覧にはタイトルだけ出す) */}
+              <span
+                className={clsx("label task-title", t.done && "task-done", hasNote && "has-note")}
+                title={hasNote ? (open ? ja.tasks.hideNote : ja.tasks.showNote) : t.title}
+                onClick={hasNote ? () => toggleNote(t.id) : undefined}
+              >
+                {hasNote &&
+                  (open ? (
+                    <ChevronDown size={13} className="task-note-chevron" />
+                  ) : (
+                    <ChevronRight size={13} className="task-note-chevron" />
+                  ))}
                 {t.title}
+                {hasNote && !open && <StickyNote size={12} className="task-note-mark" />}
               </span>
               {t.due && (
                 <span
@@ -78,26 +107,24 @@ function TasksColumn() {
                 <Trash2 size={14} />
               </button>
             </div>
-          ))}
+            {open && <div className="task-note">{t.note}</div>}
+            </div>
+            );
+          })}
         </div>
       )}
 
       <div className="field">
         {ja.tasks.add}
-        <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-          {/* メモ的に使えるよう複数行OK。Enterで追加、Shift+Enterで改行 (チャット入力欄と同じ操作感) */}
-          <textarea
-            className="task-input"
+        <div style={{ display: "flex", gap: 8 }}>
+          <input
             value={title}
             placeholder={ja.tasks.titlePlaceholder}
             spellCheck={false}
-            rows={Math.min(6, Math.max(1, title.split("\n").length))}
+            style={{ flex: 1, minWidth: 0 }}
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                add();
-              }
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) add();
             }}
           />
           <input
@@ -110,6 +137,21 @@ function TasksColumn() {
             {ja.tasks.addButton}
           </button>
         </div>
+        {/* メモ・詳細 (任意、複数行)。Ctrl+Enterで追加 */}
+        <textarea
+          className="task-input"
+          value={note}
+          placeholder={ja.tasks.notePlaceholder}
+          spellCheck={false}
+          rows={Math.min(8, Math.max(2, note.split("\n").length))}
+          onChange={(e) => setNote(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && e.ctrlKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              add();
+            }
+          }}
+        />
       </div>
     </div>
   );

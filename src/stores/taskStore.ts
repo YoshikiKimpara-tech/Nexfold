@@ -5,7 +5,10 @@ import { readTextFile, writeTextFile } from "../ipc/commands";
 /** タスク1件。tasks.json にそのまま保存される (Copilotも同じファイルを読み書きする) */
 export interface TaskItem {
   id: string;
+  /** 1行のタイトル (一覧に出るのはこれだけ) */
   title: string;
+  /** メモ・詳細 (複数行OK。なし = 空文字)。一覧ではタイトルをクリックすると開く */
+  note: string;
   /** 期限 YYYY-MM-DD (なし = 空文字) */
   due: string;
   done: boolean;
@@ -21,7 +24,7 @@ interface TaskState {
   load: () => Promise<void>;
   /** ファイルから読み直す (Copilotがチャット経由で書き換えた後の反映用) */
   reload: () => Promise<void>;
-  add: (title: string, due: string) => void;
+  add: (title: string, note: string, due: string) => void;
   toggle: (id: string) => void;
   remove: (id: string) => void;
 }
@@ -33,11 +36,21 @@ function sanitize(raw: unknown): TaskItem[] {
   for (const t of raw) {
     if (!t || typeof t !== "object") continue;
     const o = t as Record<string, unknown>;
-    const title = typeof o.title === "string" ? o.title.trim() : "";
-    if (!title) continue;
+    const rawTitle = typeof o.title === "string" ? o.title.replace(/\r\n?/g, "\n").trim() : "";
+    if (!rawTitle) continue;
+    let note = typeof o.note === "string" ? o.note.replace(/\r\n?/g, "\n").trim() : "";
+    // タイトルに改行が入っていたら (旧データ / Copilotが複数行で書いた場合) 1行目だけをタイトルにし、残りはメモへ
+    let title = rawTitle;
+    const nl = rawTitle.indexOf("\n");
+    if (nl >= 0) {
+      title = rawTitle.slice(0, nl).trim();
+      const rest = rawTitle.slice(nl + 1).trim();
+      if (rest) note = note ? `${rest}\n${note}` : rest;
+    }
     out.push({
       id: typeof o.id === "string" && o.id ? o.id : crypto.randomUUID(),
       title,
+      note,
       due: typeof o.due === "string" ? o.due : "",
       done: o.done === true,
       createdAt: typeof o.createdAt === "string" ? o.createdAt : new Date().toISOString(),
@@ -93,15 +106,16 @@ export const useTaskStore = create<TaskState>((set, get) => {
       }
     },
 
-    add: (title, due) => {
-      // 複数行OK (メモ用途)。改行コードは LF に揃える
-      const t = title.replace(/\r\n?/g, "\n").trim();
+    add: (title, note, due) => {
+      const t = title.replace(/\s+/g, " ").trim();
       if (!t) return;
       save([
         ...get().tasks,
         {
           id: crypto.randomUUID(),
           title: t,
+          // メモは複数行OK。改行コードは LF に揃える
+          note: note.replace(/\r\n?/g, "\n").trim(),
           due,
           done: false,
           createdAt: new Date().toISOString(),

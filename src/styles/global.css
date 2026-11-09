@@ -2668,32 +2668,49 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 }
 
 /* ===== タスクダイアログ ===== */
-/* タスク行: 複数行のタイトル (メモ用途) を折り返して全文表示。チェック/期限/削除は1行目に揃える */
-.task-row {
-  align-items: flex-start;
-}
-
+/* タスク行: 一覧にはタイトルだけ。メモ付きはタイトルをクリックで下にメモを開く */
 .task-row input[type="checkbox"] {
   flex: none;
-  margin-top: 3px;
 }
 
 .task-row .task-title {
-  white-space: pre-wrap;
-  overflow: visible;
-  text-overflow: clip;
-  word-break: break-word;
-  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
-.task-row .task-due,
-.task-row .icon-button {
-  margin-top: 1px;
+.task-row .task-title.has-note {
+  cursor: pointer;
+}
+
+.task-note-chevron,
+.task-note-mark {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.task-item.open > .task-row {
+  background: var(--color-bg-hover);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.task-note {
+  margin: 0 8px 4px 30px;
+  padding: 6px 10px;
+  border-left: 2px solid var(--color-border);
+  background: var(--color-bg-hover);
+  border-radius: 0 0 var(--radius) var(--radius);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .task-input {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
   min-height: 30px;
   padding: 5px 8px;
   resize: none;
