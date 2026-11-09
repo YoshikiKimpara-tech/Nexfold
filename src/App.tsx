@@ -22,18 +22,8 @@ import { Sidebar, SidebarResizer } from "./components/sidebar/Sidebar";
 import { DndProvider } from "./dnd/DndProvider";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useOsDrop } from "./hooks/useOsDrop";
-import {
-  onCopilotDone,
-  onCopilotOutput,
-  onCopilotStatus,
-  onFileOpDone,
-  onFileOpProgress,
-  onFolderSizeProgress,
-  onFsChanged,
-  onOpenFolder,
-  onSearchDone,
-  onSearchResult,
-} from "./ipc/events";
+// Rustイベント → store の配線 (モジュール読み込み時に購読。HMRで store が差し替わっても追従する)
+import "./ipc/eventWiring";
 import { takeStartupDirs } from "./ipc/commands";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
@@ -118,7 +108,7 @@ export default function App() {
   }, [loaded, quickOpenHotkey]);
 
   useEffect(() => {
-    // 初期ロードは一度だけ。イベント購読はStrictModeの再マウントでも毎回張り直す
+    // 初期ロードは一度だけ (StrictModeの二重マウント対策)。イベント購読は ipc/eventWiring.ts 側
     if (!initialized.current) {
       initialized.current = true;
       void (async () => {
@@ -151,39 +141,6 @@ export default function App() {
         for (const d of dirs) tabs.openTab(tabs.activePaneId, d);
       })();
     }
-
-    const unlisteners = [
-      onFolderSizeProgress((p) =>
-        useDirectoryStore.getState().applySizeProgress(p.scanId, p.path, p.bytes, p.done),
-      ),
-      onFileOpProgress((p) => useFileOpsStore.getState().applyProgress(p)),
-      onSearchResult((p) => useSearchStore.getState().append(p.scanId, p.entries)),
-      onSearchDone((p) => useSearchStore.getState().finish(p.scanId, p.truncated)),
-      onCopilotOutput((p) => useChatStore.getState().appendChunk(p.chatId, p.chunk)),
-      onCopilotDone((p) => useChatStore.getState().finish(p.chatId, p.ok, p.canceled, p.error)),
-      onCopilotStatus((p) => useChatStore.getState().setStatus(p.chatId, p.status)),
-      onFsChanged((watchId) => {
-        if (watchId.startsWith("watch-")) {
-          void useDirectoryStore.getState().softReload(watchId.slice("watch-".length));
-        }
-      }),
-      // 2つ目のインスタンスに渡されたフォルダを既存ウィンドウのタブで開く
-      onOpenFolder((dirs) => {
-        const tabs = useTabsStore.getState();
-        for (const d of dirs) tabs.openTab(tabs.activePaneId, d);
-      }),
-      onFileOpDone((p) => {
-        useFileOpsStore
-          .getState()
-          .finishOp(
-            p.opId,
-            p.canceled ? ja.fileOp.canceled : p.error ? ja.fileOp.error(p.error) : null,
-          );
-      }),
-    ];
-    return () => {
-      for (const u of unlisteners) void u.then((f) => f());
-    };
   }, []);
 
   useKeyboardShortcuts();

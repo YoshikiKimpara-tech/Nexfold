@@ -8,7 +8,7 @@
 
 ```
 src/
-├── App.tsx              # ルート: 初期ロード・イベント購読・レイアウト組み立て・DEVフック公開
+├── App.tsx              # ルート: 初期ロード・レイアウト組み立て・DEVフック公開
 ├── main.tsx             # ReactDOM.createRoot / StrictMode
 ├── keymap.ts            # ActionId / DEFAULT_KEYMAP / eventToChord / resolveKeymap
 ├── actions/fileActions.ts   # ファイル操作のユースケース層(ストア横断処理)
@@ -23,7 +23,7 @@ src/
 │                        # CommandPalette/NewItem/FavPort(エクスポート・インポート)
 ├── dnd/DndProvider.tsx  # DndContext + DragOverlay + OSドラッグ昇格
 ├── hooks/               # useFileIcon, useKeyboardShortcuts, useOsDrop
-├── ipc/                 # commands.ts (invoke), events.ts (listen) の型付きラッパー
+├── ipc/                 # commands.ts (invoke), events.ts (listen) の型付きラッパー, eventWiring.ts (イベント→store配線)
 ├── actions/             # fileActions.ts, favPortActions.ts
 ├── stores/              # Zustandストア 10本
 ├── styles/              # variables.css (トークン), global.css
@@ -68,11 +68,14 @@ src/
 
 - `ipc/commands.ts`: 全56 Rustコマンドの `invoke<T>` ラッパー(camelCase引数、型付き戻り値)
 - `ipc/events.ts`: `listen` ラッパー(`app:open-folder`, `preview:key`, `os-drop:*` 含む)
-- App.tsx がマウント時に全イベントを購読し、各ストアへディスパッチする
+- `ipc/eventWiring.ts` がモジュール読み込み時に全イベントを購読し、各ストアへディスパッチする
   (`folder-size:progress`→directoryStore、`file-op:*`→fileOpsStore、`search:*`→searchStore、
-  `fs:changed`→softReload)
-- **注意**: React StrictMode の二重マウントでリスナーが外れる事故があったため、
-  購読はマウントごとに行い、初期化処理のみガードする
+  `copilot:*`→chatStore、`fs:changed`→softReload、`app:open-folder`→tabsStore)。App.tsx は副作用importするだけ
+- **注意**: 以前は App.tsx の `useEffect(..., [])` で購読していたが、開発中の HMR で store モジュール
+  (や store が import する `i18n/ja.ts`) だけが差し替わると、新しい store が作られる一方で effect は
+  再実行されず、購読が古い store を掴んだままになる事故があった (Copilot の返答が画面に出ている store に
+  届かず「考え中」のまま止まる。リリースビルドでは起きない)。
+  eventWiring.ts は `import.meta.hot.accept()` で自身を HMR 境界にし、`dispose` で旧購読を外して張り直す
 
 ## 4. アクション層 (`actions/fileActions.ts`)
 
