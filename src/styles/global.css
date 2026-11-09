@@ -2323,20 +2323,16 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   gap: 5px;
   margin: 4px 0 0 12px;
   font-size: var(--font-size-small);
-  color: var(--color-accent);
+  color: var(--color-text-muted);
 }
 
-/* 生成中の吹き出し: 本文末尾に点滅カーソル、左端をアクセント色で脈動させて「まだ途中」を示す */
-.chat-bubble.streaming {
-  box-shadow: inset 3px 0 0 var(--color-accent);
-  animation: chat-edge-pulse 1.2s ease-in-out infinite;
-}
-
+/* 生成中の吹き出し: 本文末尾に点滅カーソルで「まだ途中」を示す。
+   吹き出し自体の色・枠は変えない (設定で吹き出し色を変えられるので、枠に別の色を足すと合わなくなる) */
 .chat-bubble.streaming > :last-child::after {
   content: "▍";
   display: inline-block;
   margin-left: 2px;
-  color: var(--color-accent);
+  color: currentColor;
   animation: chat-caret 0.9s steps(1) infinite;
 }
 
@@ -2352,16 +2348,6 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   }
   50% {
     opacity: 0;
-  }
-}
-
-@keyframes chat-edge-pulse {
-  0%,
-  100% {
-    box-shadow: inset 3px 0 0 var(--color-accent);
-  }
-  50% {
-    box-shadow: inset 3px 0 0 transparent;
   }
 }
 
