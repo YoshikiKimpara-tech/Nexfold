@@ -52,7 +52,7 @@ function TasksColumn() {
                 checked={t.done}
                 onChange={() => useTaskStore.getState().toggle(t.id)}
               />
-              <span className={t.done ? "label task-done" : "label"} title={t.title}>
+              <span className={t.done ? "label task-title task-done" : "label task-title"}>
                 {t.title}
               </span>
               {t.due && (
@@ -84,15 +84,20 @@ function TasksColumn() {
 
       <div className="field">
         {ja.tasks.add}
-        <div style={{ display: "flex", gap: 8 }}>
-          <input
+        <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+          {/* メモ的に使えるよう複数行OK。Enterで追加、Shift+Enterで改行 (チャット入力欄と同じ操作感) */}
+          <textarea
+            className="task-input"
             value={title}
             placeholder={ja.tasks.titlePlaceholder}
             spellCheck={false}
-            style={{ flex: 1, minWidth: 0 }}
+            rows={Math.min(6, Math.max(1, title.split("\n").length))}
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.nativeEvent.isComposing) add();
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                add();
+              }
             }}
           />
           <input

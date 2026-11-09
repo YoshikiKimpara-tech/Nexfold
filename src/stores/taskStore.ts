@@ -94,7 +94,8 @@ export const useTaskStore = create<TaskState>((set, get) => {
     },
 
     add: (title, due) => {
-      const t = title.trim();
+      // 複数行OK (メモ用途)。改行コードは LF に揃える
+      const t = title.replace(/\r\n?/g, "\n").trim();
       if (!t) return;
       save([
         ...get().tasks,
