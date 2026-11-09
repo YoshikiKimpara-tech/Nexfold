@@ -100,9 +100,16 @@ function AssistantMessage({
     [msg.text],
   );
   if (!msg.text && thinking) {
+    // 本文が来るまでの表示: スピナー + 状態テキスト + 動く「…」(末尾の "..." はCSS側で動かすので外す)
     return (
       <div className="chat-message assistant">
-        <div className="chat-bubble thinking">{thinkingText}</div>
+        <div className="chat-bubble thinking">
+          <Loader2 size={15} className="spin chat-thinking-spinner" />
+          <span>
+            {thinkingText.replace(/\.{3}$/, "")}
+            <span className="chat-dots" />
+          </span>
+        </div>
       </div>
     );
   }
@@ -139,8 +146,11 @@ function AssistantMessage({
         {thinking ? (
           // 生成中は常に「何をしているか」を出す (本文が流れてきていても途中だと分かるように)
           <div className="chat-status-line">
-            <Loader2 size={12} className="spin" />
-            {status ? ja.chat.working(status) : ja.chat.responding}
+            <Loader2 size={13} className="spin" />
+            <span>
+              {(status ? ja.chat.working(status) : ja.chat.responding).replace(/\.{3}$/, "")}
+              <span className="chat-dots" />
+            </span>
           </div>
         ) : (
           <div className="chat-msg-footer">
