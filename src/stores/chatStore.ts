@@ -20,6 +20,10 @@ export interface ChatMessage {
   error?: boolean;
   /** 添付ファイルのパス (userのみ。画像はプロンプトに画像ブロックとして、他はパスとして渡される) */
   attachments?: string[];
+  /** 応答が終わった時刻 (assistantのみ。「回答完了 hh:mm」の表示用) */
+  doneAt?: number;
+  /** ユーザーが停止した応答 (assistantのみ) */
+  canceled?: boolean;
 }
 
 export interface ChatSession {
@@ -331,9 +335,13 @@ export const useChatStore = create<ChatState>((set, get) => {
       const last = messages[messages.length - 1];
       if (last && last.role === "assistant") {
         if (canceled) {
+          // CLIが末尾に流してくる "Info: Operation cancelled by user" は自前の表示と重複するので落とす
+          const text = last.text.replace(/\n?-? ?Info: Operation cancelled by user\s*$/i, "").trimEnd();
           messages[messages.length - 1] = {
             ...last,
-            text: last.text ? `${last.text}\n\n${ja.chat.canceled}` : ja.chat.canceled,
+            text: text ? `${text}\n\n${ja.chat.canceled}` : ja.chat.canceled,
+            doneAt: Date.now(),
+            canceled: true,
           };
         } else if (!ok) {
           messages[messages.length - 1] = {
@@ -341,6 +349,8 @@ export const useChatStore = create<ChatState>((set, get) => {
             text: last.text || error || ja.chat.failed,
             error: true,
           };
+        } else {
+          messages[messages.length - 1] = { ...last, doneAt: Date.now() };
         }
       }
       patch(chatId, { messages, running: false, status: "" });

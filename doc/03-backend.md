@@ -127,7 +127,7 @@ model非空なら `--model`。cwdはチャットの対象フォルダ(空/UNC/�
 | `copilot_acp_start(chat_id, cwd, model, exe, resume_session_id?)` | プロセス起動 → `initialize` → `session/new`(cwd指定)。`resume_session_id` があれば代わりに `session/load` で過去セッションの文脈を復元(履歴機能)。戻り値 `{sessionId, models[]}`。**models は `session/new` の応答 `models.availableModels`** で、設定画面のモデル一覧に使う |
 | `copilot_acp_prompt(chat_id, text, images[])` | `session/prompt` を別スレッドで送り即return。textはtextブロック、imagesはファイルを読んでbase64の **imageブロック**(png/jpg/gif/webp)にして同梱。応答は `session/update` 通知を `copilot:output`(agent_message_chunk) / `copilot:status`(tool_call のtitle、完了で空) に変換してemit。`session/prompt` の応答(stopReason)で `copilot:done`(cancelled→canceled) |
 | `copilot_acp_cancel(chat_id)` | `session/cancel` 通知(プロセスは残る) |
-| `copilot_acp_stop(chat_id)` | プロセスkill(タブを閉じたとき) |
+| `copilot_acp_stop(chat_id)` | プロセスkill(タブを閉じたとき)。`taskkill /T /F` で**ツリーごと**落とす(node ローダー経由だと copilot.exe が孫プロセスで、node だけ kill すると生き残るため) |
 | `copilot_models(exe)` | 一時プロセスで `initialize`+`session/new` してモデル一覧だけ取ってkill(設定の「更新」ボタン) |
 | `write_file_base64(path, data)` | base64をファイルに書く(チャットへ貼り付けた画像を `app_cache_dir/chat-images/` に保存) |
 | `chat_history_purge(session_ids[], files[])` | 履歴の物理削除。`~/.copilot/{session-state,chats,sidebar-sessions-state}/<id>` を削除し、`~/.copilot/session-store.db`(sqlite、**rusqlite bundled**)の `session_id` 列を持つ全テーブル+`sessions` から該当行を削除(スキーマ差異に備えて列名で動的判定)。files は `\chat-images\` 配下のみ削除。idはUUID様の文字列のみ受け付ける |
@@ -136,7 +136,8 @@ model非空なら `--model`。cwdはチャットの対象フォルダ(空/UNC/�
 エージェントからのリクエスト `session/request_permission` は `allow_always`>`allow_once`>先頭 を自動選択して応答、
 それ以外のメソッドは -32601。`session/load` 中は履歴再生の agent_message_chunk が流れるので `loading` フラグで抑止。
 プロセス終了(EOF)時は待機中リクエストを全部エラーで起こし、プロンプト実行中なら `copilot:done(ok=false)` をemit。
-stderr末尾8行はエラーメッセージに添える。
+stderr末尾8行はエラーメッセージに添える。debugビルドでは送受信の各行(先頭160文字)と KILL-OLD / SPAWNED / EOF を
+`[acp <chat_id>]` 付きで stderr に出す(`pnpm tauri dev` のコンソールで見える。releaseビルドでは何も出さない)。
 
 **CLIの解決順**: 設定のパス指定(.jsはnode経由) → `%APPDATA%\npm\node_modules\@github\copilot\npm-loader.js`(node直接起動。.cmdシム経由はcmd.exeの引数制約を踏むため) → PATH上の `copilot.exe`。
 

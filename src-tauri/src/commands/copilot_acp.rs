@@ -19,6 +19,19 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+/// ACP の送受信を debug ビルドのときだけ stderr に出す (長い行は先頭だけ)
+fn acp_trace(chat_id: &str, dir: &str, line: &str) {
+    #[cfg(debug_assertions)]
+    {
+        let head: String = line.chars().take(160).collect();
+        eprintln!("[acp {chat_id}] {dir} {head}");
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        let _ = (chat_id, dir, line);
+    }
+}
+
 /// chat_id -> 常駐プロセス
 #[derive(Default)]
 pub struct AcpRegistry(pub DashMap<String, Arc<AcpProc>>);
@@ -147,9 +160,11 @@ impl AcpProc {
                 if text.is_empty() {
                     continue;
                 }
+                acp_trace(&p.chat_id, "<-", text);
                 let Ok(msg) = serde_json::from_str::<Value>(text) else { continue };
                 p.handle_message(&app, msg);
             }
+            acp_trace(&p.chat_id, "EOF", "");
             // EOF = プロセス終了。待っているリクエストをすべてエラーで起こす
             p.fail_all_pending("Copilot CLI が終了しました");
             if p.prompt_active.swap(false, Ordering::SeqCst) {
@@ -192,6 +207,7 @@ impl AcpProc {
 
     fn write_line(&self, v: &Value) -> Result<(), AppError> {
         let mut s = serde_json::to_string(v).map_err(|e| AppError::msg(e.to_string()))?;
+        acp_trace(&self.chat_id, "->", &s);
         s.push('\n');
         let mut stdin = self.stdin.lock().map_err(|_| AppError::msg("stdin lock"))?;
         stdin
@@ -338,8 +354,22 @@ impl AcpProc {
         }
     }
 
+    /// プロセスツリーごと終了する。
+    /// node ローダー経由で起動したときは copilot.exe が孫プロセスになるので、
+    /// node だけ kill すると copilot.exe が (パイプを握ったまま) 生き残ってしまう
     fn kill(&self) {
         if let Ok(mut c) = self.child.lock() {
+            let pid = c.id();
+            {
+                use std::os::windows::process::CommandExt;
+                let _ = std::process::Command::new("taskkill")
+                    .args(["/T", "/F", "/PID", &pid.to_string()])
+                    .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status();
+            }
             let _ = c.kill();
             let _ = c.wait();
         }
@@ -389,10 +419,12 @@ pub fn copilot_acp_start(
     resume_session_id: Option<String>,
 ) -> Result<AcpStartResult, AppError> {
     if let Some((_, old)) = state.0.remove(&chat_id) {
+        acp_trace(&chat_id, "KILL-OLD", "");
         old.kill();
     }
     let cwd = resolve_cwd(&cwd);
     let proc = AcpProc::spawn(app, chat_id.clone(), &cwd, &model, &exe)?;
+    acp_trace(&chat_id, "SPAWNED", &format!("pid={}", proc.child.lock().map(|c| c.id()).unwrap_or(0)));
     state.0.insert(chat_id.clone(), proc.clone());
 
     let started = (|| -> Result<AcpStartResult, AppError> {

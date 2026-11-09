@@ -2318,10 +2318,80 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 }
 
 .chat-status-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   margin: 4px 0 0 12px;
   font-size: var(--font-size-small);
+  color: var(--color-accent);
+}
+
+/* 生成中の吹き出し: 本文末尾に点滅カーソル、左端をアクセント色で脈動させて「まだ途中」を示す */
+.chat-bubble.streaming {
+  box-shadow: inset 3px 0 0 var(--color-accent);
+  animation: chat-edge-pulse 1.2s ease-in-out infinite;
+}
+
+.chat-bubble.streaming > :last-child::after {
+  content: "▍";
+  display: inline-block;
+  margin-left: 2px;
+  color: var(--color-accent);
+  animation: chat-caret 0.9s steps(1) infinite;
+}
+
+/* コードブロック内はカーソルを出さない (preの中で改行がズレるため) */
+.chat-bubble.streaming > pre:last-child::after {
+  content: none;
+}
+
+@keyframes chat-caret {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes chat-edge-pulse {
+  0%,
+  100% {
+    box-shadow: inset 3px 0 0 var(--color-accent);
+  }
+  50% {
+    box-shadow: inset 3px 0 0 transparent;
+  }
+}
+
+/* 回答完了の行: 「✓ 回答完了 hh:mm」は常時表示、コピー/保存ボタンはホバーで */
+.chat-msg-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 3px 0 0 12px;
+  min-height: 20px;
+}
+
+.chat-msg-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px 1px 6px;
+  border-radius: 999px;
+  font-size: var(--font-size-small);
+  color: var(--color-text);
+  /* 壁紙の上でも読めるように薄い下地を敷く */
+  background: color-mix(in srgb, var(--color-bg) 70%, transparent);
+}
+
+.chat-msg-done svg {
+  color: var(--color-success, #3a9d5d);
+}
+
+.chat-msg-done.canceled svg {
   color: var(--color-text-muted);
-  animation: chat-pulse 1.2s ease-in-out infinite;
 }
 
 /* 画像添付: チップのサムネイルと、送信後の吹き出し内プレビュー */
@@ -2746,7 +2816,6 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 .chat-msg-actions {
   display: flex;
   gap: 2px;
-  margin-top: 2px;
   opacity: 0;
   transition: opacity 0.15s;
 }

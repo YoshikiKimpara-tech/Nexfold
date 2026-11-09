@@ -5,11 +5,14 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import clsx from "clsx";
 import DOMPurify from "dompurify";
 import {
+  Ban,
+  Check,
   CircleStop,
   Copy,
   Download,
   FolderOpen,
   History,
+  Loader2,
   Paperclip,
   SendHorizontal,
   X,
@@ -69,6 +72,13 @@ interface Props {
   chatId: string;
 }
 
+function formatClock(ms: number): string {
+  const d = new Date(ms);
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
 /** 応答メッセージ (Markdown描画) */
 function AssistantMessage({
   msg,
@@ -103,11 +113,19 @@ function AssistantMessage({
       </div>
     );
   }
+  const doneTime = msg.doneAt ? formatClock(msg.doneAt) : "";
+  const doneLabel = msg.canceled
+    ? doneTime
+      ? ja.chat.stoppedAt(doneTime)
+      : ja.chat.stopped
+    : doneTime
+      ? ja.chat.doneAt(doneTime)
+      : ja.chat.done;
   return (
     <div className="chat-message assistant">
-      <div className="chat-assistant-block">
+      <div className={clsx("chat-assistant-block", thinking && "streaming")}>
         <div
-          className="chat-bubble preview-markdown chat-markdown"
+          className={clsx("chat-bubble preview-markdown chat-markdown", thinking && "streaming")}
           // marked + DOMPurify でサニタイズ済み。リンクは既定ブラウザで開く
           dangerouslySetInnerHTML={{ __html: html }}
           onClick={(e) => {
@@ -118,28 +136,37 @@ function AssistantMessage({
             }
           }}
         />
-        {thinking && status && (
-          <div className="chat-status-line">{ja.chat.working(status)}</div>
-        )}
-        {!thinking && (
-          <div className="chat-msg-actions">
-            <button
-              className="icon-button"
-              title={ja.chat.copyMsg}
-              onClick={() => {
-                void setClipboardText(msg.text);
-                useFileOpsStore.getState().finishOp("", ja.chat.copiedMsg);
-              }}
-            >
-              <Copy size={13} />
-            </button>
-            <button
-              className="icon-button"
-              title={ja.chat.saveMsg}
-              onClick={() => void saveAsMarkdown(msg.text, targetDir).catch(() => {})}
-            >
-              <Download size={13} />
-            </button>
+        {thinking ? (
+          // 生成中は常に「何をしているか」を出す (本文が流れてきていても途中だと分かるように)
+          <div className="chat-status-line">
+            <Loader2 size={12} className="spin" />
+            {status ? ja.chat.working(status) : ja.chat.responding}
+          </div>
+        ) : (
+          <div className="chat-msg-footer">
+            <span className={clsx("chat-msg-done", msg.canceled && "canceled")}>
+              {msg.canceled ? <Ban size={11} /> : <Check size={12} />}
+              {doneLabel}
+            </span>
+            <div className="chat-msg-actions">
+              <button
+                className="icon-button"
+                title={ja.chat.copyMsg}
+                onClick={() => {
+                  void setClipboardText(msg.text);
+                  useFileOpsStore.getState().finishOp("", ja.chat.copiedMsg);
+                }}
+              >
+                <Copy size={13} />
+              </button>
+              <button
+                className="icon-button"
+                title={ja.chat.saveMsg}
+                onClick={() => void saveAsMarkdown(msg.text, targetDir).catch(() => {})}
+              >
+                <Download size={13} />
+              </button>
+            </div>
           </div>
         )}
       </div>
