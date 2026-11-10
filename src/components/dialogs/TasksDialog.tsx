@@ -34,6 +34,26 @@ function TasksColumn() {
   const [due, setDue] = useState("");
   /** メモを開いているタスクのid */
   const [openNotes, setOpenNotes] = useState<Set<string>>(() => new Set());
+  /** 選択中のタスク (Ctrl+C でコピーする対象) */
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  // Ctrl+C: 選択中のタスクを「タイトル(+改行+メモ)」でクリップボードへ。
+  // 入力欄にフォーカスがあるときや文字列を範囲選択しているときは通常のコピーに任せる
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "c" || e.shiftKey || e.altKey) return;
+      const el = document.activeElement;
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return;
+      if (window.getSelection()?.toString()) return;
+      const t = selectedId ? useTaskStore.getState().tasks.find((x) => x.id === selectedId) : undefined;
+      if (!t) return;
+      e.preventDefault();
+      void setClipboardText(t.note ? `${t.title}\n${t.note}` : t.title);
+      useFileOpsStore.getState().finishOp("", ja.tasks.copied);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedId]);
 
   const today = todayStr();
   const add = () => {
@@ -62,8 +82,12 @@ function TasksColumn() {
             const hasNote = !!t.note;
             const open = hasNote && openNotes.has(t.id);
             return (
-            <div key={t.id} className={open ? "task-item open" : "task-item"}>
-            <div className="cleanup-row task-row">
+            <div
+              key={t.id}
+              className={clsx("task-item", open && "open", selectedId === t.id && "selected")}
+            >
+            {/* 行クリックで選択 (Ctrl+C のコピー対象)。チェック・削除のクリックも選択にはなるが害はない */}
+            <div className="cleanup-row task-row" onClick={() => setSelectedId(t.id)}>
               <input
                 type="checkbox"
                 checked={t.done}
@@ -111,6 +135,7 @@ function TasksColumn() {
             </div>
             );
           })}
+          <div className="tasks-copy-hint">{ja.tasks.copyHint}</div>
         </div>
       )}
 

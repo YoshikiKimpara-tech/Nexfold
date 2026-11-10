@@ -185,6 +185,8 @@ export const ja = {
     dueLabel: "期限 (任意)",
     remove: "削除",
     today: "今日",
+    copyHint: "行をクリックで選択、Ctrl+C でタイトルとメモをコピー",
+    copied: "タスクをコピーしました",
   },
   chat: {
     open: "Copilot チャット",

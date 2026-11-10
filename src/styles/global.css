@@ -2695,6 +2695,22 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   border-bottom-right-radius: 0;
 }
 
+/* 選択中 (Ctrl+C のコピー対象)。アクセント色を薄く敷く */
+.task-item.selected > .task-row,
+.task-item.selected.open > .task-row {
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+}
+
+.task-item.selected.open > .task-note {
+  border-left-color: var(--color-accent);
+}
+
+.tasks-copy-hint {
+  margin: 4px 8px 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
 .task-note {
   margin: 0 8px 4px 30px;
   padding: 6px 10px;
