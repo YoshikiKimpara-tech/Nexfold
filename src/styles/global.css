@@ -2828,35 +2828,23 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   padding-bottom: 2px;
 }
 
-/* タスクダイアログはテーマ色から切り離した無彩色のグレー。ダイアログ内だけ色変数を上書きする
-   (dark/light は applyTheme が <html data-theme-type> に入れる値で切替)。アクセント・danger はテーマのまま */
+/* タスクダイアログはテーマ色から切り離した明るいグレー + 黒文字 (テーマが dark でも同じ)。
+   ダイアログ内だけ色変数を上書きする。アクセント・danger はテーマのまま */
 .dialog.tasks-dialog {
-  --color-bg: #262626;
-  --color-bg-secondary: #2c2c2c;
-  --color-bg-tertiary: #383838;
-  --color-bg-hover: #424242;
-  --color-bg-selected: #4a4a4a;
-  --color-border: #4e4e4e;
-  --color-text: #e8e8e8;
-  --color-text-muted: #a3a3a3;
-  --card-bg: #353535;
-  --card-border: #4e4e4e;
-  --card-border-hover: #7c7c7c;
+  --color-bg: #dedede;
+  --color-bg-secondary: #e4e4e4;
+  --color-bg-tertiary: #f4f4f4;
+  --color-bg-hover: #d6d6d6;
+  --color-bg-selected: #cfcfcf;
+  --color-border: #c2c2c2;
+  --color-text: #111111;
+  --color-text-muted: #555555;
+  --card-bg: #f3f3f3;
+  --card-border: #c8c8c8;
+  --card-border-hover: #8a8a8a;
   color: var(--color-text);
-}
-
-:root[data-theme-type="light"] .dialog.tasks-dialog {
-  --color-bg: #f2f2f2;
-  --color-bg-secondary: #f6f6f6;
-  --color-bg-tertiary: #ffffff;
-  --color-bg-hover: #ebebeb;
-  --color-bg-selected: #e2e2e2;
-  --color-border: #d4d4d4;
-  --color-text: #222222;
-  --color-text-muted: #6b6b6b;
-  --card-bg: #ffffff;
-  --card-border: #d6d6d6;
-  --card-border-hover: #9c9c9c;
+  /* チェックボックスや日付入力などのネイティブ部品も明るい配色で描く */
+  color-scheme: light;
 }
 
 .task-item {
