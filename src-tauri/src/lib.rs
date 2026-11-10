@@ -3,7 +3,7 @@ mod error;
 mod state;
 
 use commands::{
-    archive, cleanup, clipboard, copilot_acp, copilot_chat, default_app, drag_out, drives, drop_target,
+    archive, cleanup, clipboard, copilot_acp, copilot_chat, copilot_skills, default_app, drag_out, drives, drop_target,
     folder_size, fonts,
     fs_list, fs_ops, icons, preview_host, rename_batch, search, shell_menu, shell_new, shell_open,
     themes, undo, watch,
@@ -117,6 +117,10 @@ pub fn run() {
             copilot_acp::copilot_models,
             copilot_acp::write_file_base64,
             copilot_acp::chat_history_purge,
+            copilot_skills::copilot_skills_list,
+            copilot_skills::copilot_skill_inspect,
+            copilot_skills::copilot_skill_add,
+            copilot_skills::copilot_skill_remove,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

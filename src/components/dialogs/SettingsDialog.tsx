@@ -1,5 +1,6 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { openPath } from "@tauri-apps/plugin-opener";
+import { FolderOpen, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type InputHTMLAttributes } from "react";
 import clsx from "clsx";
 import { ja } from "../../i18n/ja";
@@ -8,12 +9,15 @@ import {
   copilotModels,
   isDefaultFolderApp,
   listFonts,
+  openPathShell,
   setDefaultFolderApp,
 } from "../../ipc/commands";
 import { DEFAULT_KEYMAP } from "../../keymap";
 import { useDirectoryStore } from "../../stores/directoryStore";
+import { useFileOpsStore } from "../../stores/fileOpsStore";
 import { useSettingsStore, type Settings } from "../../stores/settingsStore";
-import { useUiStore } from "../../stores/uiStore";
+import { useSkillsStore } from "../../stores/skillsStore";
+import { appConfirm, useUiStore } from "../../stores/uiStore";
 import {
   applyBackground,
   applyFont,
@@ -61,7 +65,145 @@ function reloadAllViews() {
   }
 }
 
-type TabKey = "appearance" | "background" | "view" | "behavior" | "copilot" | "shortcuts";
+type TabKey = "appearance" | "background" | "view" | "behavior" | "copilot" | "skills" | "shortcuts";
+
+/** 設定 > スキル: Copilot に渡すスキル (SKILL.md + スクリプト) の一覧・追加・削除 */
+function SkillsTab() {
+  const root = useSkillsStore((s) => s.root);
+  const skills = useSkillsStore((s) => s.skills);
+  const loading = useSkillsStore((s) => s.loading);
+  const loaded = useSkillsStore((s) => s.loaded);
+  const error = useSkillsStore((s) => s.error);
+  const [busy, setBusy] = useState(false);
+
+  // 開くたびに読み直す (フォルダを直接いじった後も反映されるように)
+  useEffect(() => {
+    void useSkillsStore.getState().reload();
+  }, []);
+
+  const notify = (m: string) => useFileOpsStore.getState().finishOp("", m);
+
+  const addFrom = async (source: string) => {
+    setBusy(true);
+    try {
+      const store = useSkillsStore.getState();
+      const info = await store.inspect(source);
+      if (store.skills.some((s) => s.name === info.name && !s.builtin)) {
+        const ok = await appConfirm(ja.settings.skillsOverwriteConfirm(info.name), {
+          title: ja.settings.sectionSkills,
+        });
+        if (!ok) return;
+      }
+      await store.add(source, true);
+      notify(ja.settings.skillsAdded(info.name));
+    } catch (e) {
+      notify(ja.settings.skillsError(String(e)));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pickFile = () =>
+    void open({ filters: [{ name: "SKILL.md", extensions: ["md"] }] }).then((p) => {
+      if (typeof p === "string" && p) void addFrom(p);
+    });
+  const pickDir = () =>
+    void open({ directory: true }).then((p) => {
+      if (typeof p === "string" && p) void addFrom(p);
+    });
+
+  const remove = (name: string) =>
+    void appConfirm(ja.settings.skillsRemoveConfirm(name), {
+      title: ja.settings.sectionSkills,
+      danger: true,
+    }).then(async (ok) => {
+      if (!ok) return;
+      try {
+        await useSkillsStore.getState().remove(name);
+        notify(ja.settings.skillsRemoved(name));
+      } catch (e) {
+        notify(ja.settings.skillsError(String(e)));
+      }
+    });
+
+  return (
+    <>
+      <div className="settings-hint" style={{ lineHeight: 1.6 }}>
+        {ja.settings.skillsIntro}
+      </div>
+      <div className="skills-list">
+        {skills.map((s) => (
+          <div key={s.dir} className="skill-row">
+            <div className="skill-main">
+              <div className="skill-name">
+                /{s.name}
+                {s.builtin && <span className="palette-badge">{ja.settings.skillsBuiltin}</span>}
+              </div>
+              {s.description && (
+                <div className="skill-desc" title={s.description}>
+                  {s.description}
+                </div>
+              )}
+            </div>
+            <button
+              className="icon-button"
+              title={ja.settings.skillsOpenDir}
+              onClick={() => void openPathShell(s.dir).catch(() => {})}
+            >
+              <FolderOpen size={14} />
+            </button>
+            {!s.builtin && (
+              <button
+                className="icon-button danger"
+                title={ja.settings.skillsRemove}
+                onClick={() => remove(s.name)}
+              >
+                <Trash2 size={14} />
+              </button>
+            )}
+          </div>
+        ))}
+        {skills.length === 0 && (
+          <div className="skill-empty">
+            {loaded && !loading ? ja.settings.skillsEmpty : ja.settings.skillsLoading}
+          </div>
+        )}
+      </div>
+      <div className="skills-actions">
+        <button className="button secondary" disabled={busy} onClick={pickFile}>
+          {ja.settings.skillsAddFile}
+        </button>
+        <button className="button secondary" disabled={busy} onClick={pickDir}>
+          {ja.settings.skillsAddDir}
+        </button>
+        <span style={{ flex: 1 }} />
+        <button
+          className="button secondary"
+          disabled={!root}
+          onClick={() => void openPathShell(root).catch(() => {})}
+        >
+          {ja.settings.skillsOpenRoot}
+        </button>
+        <button
+          className="button secondary"
+          disabled={loading}
+          onClick={() => void useSkillsStore.getState().reload()}
+        >
+          {ja.settings.skillsReload}
+        </button>
+      </div>
+      <div className="settings-hint">{ja.settings.skillsAddHint}</div>
+      {error && (
+        <div className="settings-hint" style={{ color: "var(--color-danger)" }}>
+          {ja.settings.skillsError(error)}
+        </div>
+      )}
+      <div className="settings-hint" style={{ lineHeight: 1.6 }}>
+        {ja.settings.skillsNote}
+      </div>
+    </>
+  );
+}
 
 /** Copilot CLIが受け付ける主なモデル (自由入力も可。CLIのバージョンで増減する) */
 /** テーマ変数の現在色を #rrggbb で得る (カラーピッカーの初期値用。失敗時はグレー) */
@@ -148,6 +290,7 @@ export function SettingsDialog() {
     { key: "view", label: ja.settings.sectionView },
     { key: "behavior", label: ja.settings.sectionBehavior },
     { key: "copilot", label: ja.settings.sectionCopilot },
+    { key: "skills", label: ja.settings.sectionSkills },
     { key: "shortcuts", label: ja.settings.sectionShortcuts },
   ];
 
@@ -826,6 +969,8 @@ export function SettingsDialog() {
               </div>
             </>
           )}
+
+          {tab === "skills" && <SkillsTab />}
 
           {tab === "shortcuts" && (
             <div className="shortcut-list" style={{ width: "auto" }}>

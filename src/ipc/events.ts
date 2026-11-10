@@ -68,3 +68,19 @@ export interface CopilotStatusPayload {
 
 export const onCopilotStatus = (cb: (p: CopilotStatusPayload) => void): Promise<UnlistenFn> =>
   listen<CopilotStatusPayload>("copilot:status", (e) => cb(e.payload));
+
+/** Copilot が広告するスラッシュコマンド (ACP の available_commands_update)。スキルも `/スキル名` として含まれる */
+export interface CopilotCommand {
+  name: string;
+  description: string;
+  /** 引数の説明 (input.hint)。スキルは "instructions for the skill" */
+  hint: string;
+}
+
+export interface CopilotCommandsPayload {
+  chatId: string;
+  commands: CopilotCommand[];
+}
+
+export const onCopilotCommands = (cb: (p: CopilotCommandsPayload) => void): Promise<UnlistenFn> =>
+  listen<CopilotCommandsPayload>("copilot:commands", (e) => cb(e.payload));

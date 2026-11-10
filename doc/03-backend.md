@@ -122,16 +122,26 @@ src-tauri/src/
 かかっていたが、常駐化で2回目以降は1〜3秒程度になる。`--allow-all-tools --allow-all-paths --log-level none`、
 model非空なら `--model`。cwdはチャットの対象フォルダ(空/UNC/不存在ならUSERPROFILE)。CREATE_NO_WINDOW。
 
-**Copilotスキル (`copilot_skills.rs`)**: タスク/一時パスの JSON を Copilot が手で編集すると形式を壊しやすいため、
-操作は **スキル同梱の PowerShell スクリプト** にやらせる。`src-tauri/skills/<name>/{SKILL.md, scripts/*.ps1}` を
-`include_str!` で埋め込み、`copilot_acp_start` のたびに `ensure_installed` が Copilot の個人スキルフォルダ
-**`~/.copilot/skills/<name>/`** へ書き出す(テンプレート+パスの FNV ハッシュをスキルフォルダ内の `.version` に保存し、
-一致すれば何もしない = 通常起動は小ファイル1回読むだけ)。`{{TASKS_JSON}}` / `{{TEMP_PATHS_JSON}}` / `{{SCRIPT}}` を
-絶対パスに置換するので、SKILL.md には実行コマンドがフルパスで書かれる。
-`--add-dir <dir>` の `.github/skills` は ACP サーバーモードでは読み込まれなかった(Copilot がスキルを探し回って
-2分近く浪費した)ため、標準の個人スキル置き場を使う。さらにフロント側(chatStore)が初回メッセージに
-**スクリプトと SKILL.md のフルパス**(同じ `~/.copilot/skills/<name>` 規則で算出)を書くので、
-スキルとして認識されない環境でもパス指定でそのまま実行できる。
+**Copilotスキル (`copilot_skills.rs`)**: スキル(SKILL.md + 任意のスクリプト)は **アプリのスキルフォルダ
+`app_config_dir/skills/<name>/`** に置き、このフォルダを Copilot の **`~/.copilot/settings.json` の
+`skillDirectories`** に登録する(`copilot skill add <dir>` が書くのと同じ設定。JSON を自前で読めない形式なら
+CLI にフォールバック)。登録フォルダのスキルは ACP サーバーモードでも読み込まれ、`available_commands_update` で
+`/スキル名` のスラッシュコマンドとして広告される(→ `copilot:commands` イベントでフロントへ)。
+`--add-dir <dir>` の `.github/skills` は ACP では読み込まれず、以前使っていた個人スキル置き場
+`~/.copilot/skills/` は「アプリのものをユーザーのホームに散らす」形だったので、この方式に変えた
+(旧配置の `.version` 付きフォルダは見つけ次第消す)。
+- **同梱スキル**(タスク/一時パス): JSON を Copilot が手で編集すると形式を壊しやすいため、操作は
+  **スキル同梱の PowerShell スクリプト** にやらせる。`src-tauri/skills/<name>/{SKILL.md, scripts/*.ps1}` を
+  `include_str!` で埋め込み、`ensure_installed`(`copilot_acp_start` と `copilot_skills_list` のたび)が
+  テンプレート+パスの FNV ハッシュを `<skill>/.version` と比べて違うときだけ書き出す(通常は小ファイルを読むだけ)。
+  `{{TASKS_JSON}}` / `{{TEMP_PATHS_JSON}}` / `{{SCRIPT}}` を絶対パスに置換するので SKILL.md の実行コマンドはフルパス。
+  フロント側(chatStore)も初回メッセージにスクリプトと SKILL.md のフルパスを書くので、Copilot は探し回らない。
+  削除・上書き不可(`builtin: true`)
+- **ユーザースキル**: `copilot_skill_inspect(source)`(取り込んだ場合の name/dir を返す。同名の上書き確認用)/
+  `copilot_skill_add(source, overwrite)`(SKILL.md を選んだらそのフォルダごと、他の .md は単体を SKILL.md として
+  コピー。`.git`/`node_modules` は除外、深さ8まで)/ `copilot_skill_remove(name)`(フォルダごと削除、スキルフォルダ配下のみ)/
+  `copilot_skills_list(exe)`(`{root, skills[{name, description, dir, builtin}]}`)。name は SKILL.md の frontmatter
+  (`---` 囲み、引用符除去、`>` 折り返し対応)から取り、フォルダ名に使えない文字は `-` に置換
 - `custom-explorer-tasks` / `scripts/tasks.ps1`: `list [-All]` / `add -Title -Note -Due` / `done|undone|remove (-Id|-Find)` /
   `update ...`。出力は1行JSON(`ok`, `today`, `task(s)`, `error`)。期限の形式検証、タイトル1行化、`\n`→改行、LF統一、
   配列全体の書き戻し(UTF-8 BOMなし)をスクリプト側で保証。PS 5.1互換・ASCIIのみ

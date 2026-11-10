@@ -54,6 +54,7 @@ src/
 | `uiStore` | — | コンテキストメニュー / ダイアログ(判別ユニオン `DialogState`)/ ドラッグ状態 / dropMode(move⇔copy) |
 | `searchStore` | — | 検索セッション(searchId発番、結果ストリーミング追記、キャンセル) |
 | `undoStore` | — | Undoスタック(上限20)。copy/move/rename/delete/newFolder の5バリアント |
+| `skillsStore` | —(実体は Rust 側 `app_config_dir/skills/`) | Copilot に渡すスキル一覧(`{root, skills[]}`)。`reload`/`ensureLoaded`/`inspect`/`add`/`remove`。設定「スキル」タブとチャットの「/」候補、初回メッセージのスクリプトパス算出が使う |
 
 ### DirView(1タブ=1ビュー)の要点
 
@@ -70,7 +71,8 @@ src/
 - `ipc/events.ts`: `listen` ラッパー(`app:open-folder`, `preview:key`, `os-drop:*` 含む)
 - `ipc/eventWiring.ts` がモジュール読み込み時に全イベントを購読し、各ストアへディスパッチする
   (`folder-size:progress`→directoryStore、`file-op:*`→fileOpsStore、`search:*`→searchStore、
-  `copilot:*`→chatStore、`fs:changed`→softReload、`app:open-folder`→tabsStore)。App.tsx は副作用importするだけ
+  `copilot:*`→chatStore(`output`/`status`/`done`/`commands`)、`fs:changed`→softReload、`app:open-folder`→tabsStore)。
+  App.tsx は副作用importするだけ
 - **注意**: 以前は App.tsx の `useEffect(..., [])` で購読していたが、開発中の HMR で store モジュール
   (や store が import する `i18n/ja.ts`) だけが差し替わると、新しい store が作られる一方で effect は
   再実行されず、購読が古い store を掴んだままになる事故があった (Copilot の返答が画面に出ている store に

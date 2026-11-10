@@ -31,6 +31,7 @@ import { useChatHistoryStore } from "../../stores/chatHistoryStore";
 import { isImagePath, useChatStore, type ChatMessage } from "../../stores/chatStore";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
 import { useSettingsStore } from "../../stores/settingsStore";
+import { useSkillsStore } from "../../stores/skillsStore";
 import { useTabsStore, type PaneId } from "../../stores/tabsStore";
 import { appConfirm, useUiStore } from "../../stores/uiStore";
 
@@ -227,6 +228,45 @@ export function ChatView({ chatId }: Props) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const attachments = session?.pendingAttachments ?? [];
+  // 入力欄の「/」候補 (スキル)。アプリのスキル一覧 + Copilot が広告するスキル (起動後に届く)
+  const skills = useSkillsStore((s) => s.skills);
+  const skillsLoaded = useSkillsStore((s) => s.loaded);
+  const sessionCommands = session?.commands;
+  const [slashIdx, setSlashIdx] = useState(0);
+  // Esc で閉じた (入力が変わるまで出さない)
+  const [slashClosed, setSlashClosed] = useState(false);
+  useEffect(() => {
+    void useSkillsStore.getState().ensureLoaded();
+  }, []);
+  const slashItems = useMemo(() => {
+    const m = /^\/([^\s]*)$/.exec(input);
+    if (!m || slashClosed) return null;
+    const q = m[1].toLowerCase();
+    const seen = new Set<string>();
+    const all: { name: string; description: string }[] = [];
+    for (const s of skills) {
+      seen.add(s.name);
+      all.push({ name: s.name, description: s.description });
+    }
+    // Copilot 側のコマンド一覧にはスラッシュコマンド全般が入っているので、スキル (input.hint で判別) だけ足す
+    for (const c of sessionCommands ?? []) {
+      if (c.hint === "instructions for the skill" && !seen.has(c.name)) {
+        seen.add(c.name);
+        all.push({ name: c.name, description: c.description });
+      }
+    }
+    return all.filter(
+      (it) => it.name.toLowerCase().includes(q) || it.description.toLowerCase().includes(q),
+    );
+  }, [input, slashClosed, skills, sessionCommands]);
+  useEffect(() => {
+    setSlashIdx(0);
+  }, [input]);
+  useEffect(() => {
+    document
+      .querySelector(".chat-slash-item.selected")
+      ?.scrollIntoView({ block: "nearest" });
+  }, [slashIdx, slashItems]);
   // デュアルペインの反対側からファイルをドロップして添付できるようにする
   const drop = useDroppable({ id: `chat:${chatId}`, data: { type: "chat", chatId } });
 
@@ -266,6 +306,13 @@ export function ChatView({ chatId }: Props) {
     send(chatId, input);
     setInput("");
   };
+
+  /** 候補からスキルを選ぶ → 入力欄を「/名前 」にして指示の続きを書けるようにする */
+  const pickSlash = (name: string) => {
+    setInput(`/${name} `);
+    inputRef.current?.focus();
+  };
+  const slashOpen = slashItems !== null && (slashItems.length > 0 || (skillsLoaded && input === "/"));
 
   const pickAttachments = () => {
     void open({ multiple: true }).then((picked) => {
@@ -460,6 +507,31 @@ export function ChatView({ chatId }: Props) {
         </div>
       )}
       <div className="chat-input-row">
+        {slashOpen && slashItems && (
+          <div className="chat-slash-menu">
+            {slashItems.length === 0 ? (
+              <div className="chat-slash-empty">{ja.chat.slashEmpty}</div>
+            ) : (
+              <div className="chat-slash-list">
+                {slashItems.map((it, i) => (
+                  <button
+                    key={it.name}
+                    className={clsx("chat-slash-item", i === slashIdx && "selected")}
+                    // 入力欄のフォーカスを奪わない
+                    onMouseDown={(e) => e.preventDefault()}
+                    onMouseEnter={() => setSlashIdx(i)}
+                    onClick={() => pickSlash(it.name)}
+                    title={it.description}
+                  >
+                    <span className="chat-slash-name">/{it.name}</span>
+                    <span className="chat-slash-desc">{it.description}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="chat-slash-hint">{ja.chat.slashHint}</div>
+          </div>
+        )}
         <button
           className="icon-button chat-attach-button"
           title={ja.chat.attach}
@@ -474,9 +546,36 @@ export function ChatView({ chatId }: Props) {
           placeholder={ja.chat.placeholder}
           value={input}
           rows={Math.min(6, Math.max(1, input.split("\n").length))}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => {
+            setInput(e.target.value);
+            setSlashClosed(false);
+          }}
           onPaste={onPaste}
           onKeyDown={(e) => {
+            // 「/」候補が出ている間は ↑↓ / Enter / Tab / Esc を候補の操作に使う
+            if (slashOpen && slashItems && slashItems.length > 0) {
+              const n = slashItems.length;
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setSlashIdx((i) => (i + 1) % n);
+                return;
+              }
+              if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setSlashIdx((i) => (i - 1 + n) % n);
+                return;
+              }
+              if ((e.key === "Enter" && !e.nativeEvent.isComposing) || e.key === "Tab") {
+                e.preventDefault();
+                pickSlash(slashItems[Math.min(slashIdx, n - 1)].name);
+                return;
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setSlashClosed(true);
+                return;
+              }
+            }
             // IME変換確定のEnterでは送信しない
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();

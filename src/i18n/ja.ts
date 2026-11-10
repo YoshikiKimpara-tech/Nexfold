@@ -231,7 +231,7 @@ export const ja = {
     imageNote: (n: number) => `(このメッセージには画像を ${n} 枚添付しています)`,
     // 詳しい手順はスキル (custom-explorer-tasks / custom-explorer-temp-paths) 側にあるので、
     // 初回メッセージでは「必ずスキルのスクリプトを使う」ことだけ短く伝える (トークン節約)
-    // skillDir = ~/.copilot/skills/<name> (Rust 側 copilot_skills.rs が書き出す)。スキルとして認識されなくても
+    // skillDir = <app_config_dir>/skills/<name> (Rust 側 copilot_skills.rs が書き出す)。スキルとして認識されなくても
     // スクリプトのフルパスを伝えてあるので、探し回らずにそのまま実行できる
     taskContext: (path: string, skillDir: string) =>
       `【タスク】このアプリにはタスク (TODO) 機能があります。ユーザーがタスクの照会・登録・完了・削除・変更を頼んだら、` +
@@ -242,6 +242,9 @@ export const ja = {
       `【一時パス】「一時パス」(グループごとのフォルダ/URL置き場) の操作を頼まれたら、` +
       `必ずスキル custom-explorer-temp-paths のスクリプト "${skillDir}\\scripts\\temp-paths.ps1" で操作してください (使い方は "${skillDir}\\SKILL.md")。` +
       `${path} を直接読み書きしないでください。`,
+    // 入力欄で「/」を打ったときのスキル候補
+    slashHint: "↑↓ で選択、Enter / Tab で確定、Esc で閉じる",
+    slashEmpty: "スキルがありません。設定 > スキル から追加できます",
     notInstalled: "Copilot CLI が見つかりません",
     installHint:
       "npm install -g @github/copilot でインストールし、copilot login でログインしてください。",
@@ -391,6 +394,27 @@ export const ja = {
     sectionBehavior: "操作",
     sectionShortcuts: "ショートカット",
     sectionCopilot: "Copilot",
+    sectionSkills: "スキル",
+    skillsIntro:
+      "Copilot に渡すスキル (SKILL.md + 任意のスクリプト)。ここに置いたスキルは Copilot が依頼の内容に応じて自動で使うほか、チャットの入力欄で「/」を打つと候補に出て、「/スキル名 指示」の形で直接呼び出せます。",
+    skillsBuiltin: "同梱",
+    skillsOpenDir: "フォルダを開く",
+    skillsRemove: "削除",
+    skillsRemoveConfirm: (name: string) => `スキル「${name}」を削除しますか?\nフォルダごと削除します。`,
+    skillsAddFile: "SKILL.md を追加...",
+    skillsAddDir: "フォルダを追加...",
+    skillsAddHint:
+      "SKILL.md を選ぶとそのフォルダごと (scripts などを含めて) 取り込みます。名前は SKILL.md 先頭の name です",
+    skillsOverwriteConfirm: (name: string) => `スキル「${name}」は既にあります。上書きしますか?`,
+    skillsAdded: (name: string) => `スキル「${name}」を追加しました`,
+    skillsRemoved: (name: string) => `スキル「${name}」を削除しました`,
+    skillsOpenRoot: "スキルフォルダを開く",
+    skillsReload: "再読込",
+    skillsEmpty: "スキルはありません",
+    skillsLoading: "読み込み中...",
+    skillsNote:
+      "※ スキルフォルダは Copilot CLI の設定 (~/.copilot/settings.json の skillDirectories) に登録されます。追加・削除は次に起動するチャット (新しいタブ) から反映されます。",
+    skillsError: (e: string) => `エラー: ${e}`,
     copilotModel: "モデル",
     copilotModelHint: "一覧はログイン中のアカウントで使えるモデル。「更新」で取り直す (数秒かかる)",
     copilotModelRefresh: "更新",

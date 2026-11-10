@@ -81,6 +81,23 @@ struct ChatStatus {
     status: String,
 }
 
+/// Copilot が広告するスラッシュコマンド (available_commands_update)。スキルも `/スキル名` として含まれる
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct ChatCommand {
+    name: String,
+    description: String,
+    /// 引数の説明 (input.hint)。スキルは "instructions for the skill"
+    hint: String,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct ChatCommands {
+    chat_id: String,
+    commands: Vec<ChatCommand>,
+}
+
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 struct ChatDone {
@@ -350,6 +367,39 @@ impl AcpProc {
                     );
                 }
             }
+            // 使えるスラッシュコマンド (セッション作成直後と、スキルの再読込時に届く)。チャットの「/」候補に使う
+            "available_commands_update" => {
+                let commands = update
+                    .get("availableCommands")
+                    .and_then(|c| c.as_array())
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|c| {
+                                Some(ChatCommand {
+                                    name: c.get("name")?.as_str()?.to_string(),
+                                    description: c
+                                        .get("description")
+                                        .and_then(|d| d.as_str())
+                                        .unwrap_or("")
+                                        .to_string(),
+                                    hint: c
+                                        .pointer("/input/hint")
+                                        .and_then(|h| h.as_str())
+                                        .unwrap_or("")
+                                        .to_string(),
+                                })
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let _ = app.emit(
+                    "copilot:commands",
+                    ChatCommands {
+                        chat_id: self.chat_id.clone(),
+                        commands,
+                    },
+                );
+            }
             _ => {}
         }
     }
@@ -423,8 +473,8 @@ pub fn copilot_acp_start(
         old.kill();
     }
     let cwd = resolve_cwd(&cwd);
-    // タスク/一時パス操作スキル (SKILL.md + スクリプト) を ~/.copilot/skills に用意しておく (差分があるときだけ書く)
-    crate::commands::copilot_skills::ensure_installed(&app);
+    // 同梱スキル (タスク/一時パス) の書き出しと、アプリのスキルフォルダの Copilot への登録 (差分があるときだけ書く)
+    crate::commands::copilot_skills::ensure_installed(&app, &exe);
     let proc = AcpProc::spawn(app, chat_id.clone(), &cwd, &model, &exe)?;
     acp_trace(&chat_id, "SPAWNED", &format!("pid={}", proc.child.lock().map(|c| c.id()).unwrap_or(0)));
     state.0.insert(chat_id.clone(), proc.clone());

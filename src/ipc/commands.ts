@@ -285,6 +285,33 @@ export const copilotAcpStop = (chatId: string) => invoke<void>("copilot_acp_stop
 /** 利用可能なモデル一覧 (一時プロセスを起動して取得。数秒かかる) */
 export const copilotModels = (exe: string) => invoke<CopilotModel[]>("copilot_models", { exe });
 
+/** Copilot に渡すスキル (アプリの設定フォルダ skills/<name>/SKILL.md)。Rust 側 copilot_skills.rs が管理 */
+export interface SkillInfo {
+  /** SKILL.md の name (無ければフォルダ名)。`/name 指示` で呼べる */
+  name: string;
+  description: string;
+  /** スキルフォルダのフルパス */
+  dir: string;
+  /** アプリ同梱 (タスク/一時パス)。削除不可 */
+  builtin: boolean;
+}
+
+/** スキル一覧。同梱スキルの書き出しと Copilot への登録もここで済む (exe: Copilot CLI の場所、空 = 自動検出) */
+export const copilotSkillsList = (exe: string) =>
+  invoke<{ root: string; skills: SkillInfo[] }>("copilot_skills_list", { exe });
+
+/** 追加元 (SKILL.md かフォルダ) を調べて、取り込んだ場合のスキル情報を返す (コピーはしない) */
+export const copilotSkillInspect = (source: string) =>
+  invoke<SkillInfo>("copilot_skill_inspect", { source });
+
+/** スキルを取り込む (SKILL.md を選んだらそのフォルダごと)。overwrite=false で同名があればエラー */
+export const copilotSkillAdd = (source: string, overwrite: boolean) =>
+  invoke<SkillInfo>("copilot_skill_add", { source, overwrite });
+
+/** ユーザースキルをフォルダごと削除 (同梱スキルは不可) */
+export const copilotSkillRemove = (name: string) =>
+  invoke<void>("copilot_skill_remove", { name });
+
 /** チャット履歴の物理削除: Copilot CLI側のセッションデータ (フォルダ + sqliteの行) と貼り付け画像 */
 export const chatHistoryPurge = (sessionIds: string[], files: string[]) =>
   invoke<void>("chat_history_purge", { sessionIds, files });

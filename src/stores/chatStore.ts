@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { homeDir, join } from "@tauri-apps/api/path";
 import { ja } from "../i18n/ja";
 import {
   copilotAcpCancel,
@@ -8,8 +7,10 @@ import {
   copilotAcpStop,
   copilotCheck,
 } from "../ipc/commands";
+import type { CopilotCommand } from "../ipc/events";
 import { useChatHistoryStore, type ChatHistoryEntry } from "./chatHistoryStore";
 import { useSettingsStore } from "./settingsStore";
+import { useSkillsStore } from "./skillsStore";
 import { useTaskStore } from "./taskStore";
 import { useTempPathsStore } from "./tempPathsStore";
 
@@ -54,6 +55,8 @@ export interface ChatSession {
   pendingDirNote?: boolean;
   /** 送信待ちの添付ファイル (📎ボタン / ペインからのD&D / 画像の貼り付け) */
   pendingAttachments: string[];
+  /** Copilot が広告するスラッシュコマンド (起動後に届く。スキルも含む)。入力欄の「/」候補に使う */
+  commands: CopilotCommand[];
 }
 
 interface ChatState {
@@ -75,6 +78,8 @@ interface ChatState {
   appendChunk: (chatId: string, chunk: string) => void;
   /** イベント受信: ツール実行などの状態 (空 = 解除) */
   setStatus: (chatId: string, status: string) => void;
+  /** イベント受信: 使えるスラッシュコマンド一覧 */
+  setCommands: (chatId: string, commands: CopilotCommand[]) => void;
   /** イベント受信: 応答完了 */
   finish: (chatId: string, ok: boolean, canceled: boolean, error: string | null) => void;
 }
@@ -93,16 +98,8 @@ function titleOf(messages: ChatMessage[]): string {
   return line.length > 40 ? `${line.slice(0, 40)}…` : line;
 }
 
-/** Copilot の個人スキルフォルダ (~/.copilot/skills)。Rust 側 (copilot_skills.rs) が同じ場所へスキルを書き出す */
-let skillsRootPromise: Promise<string | null> | null = null;
-function copilotSkillsRoot(): Promise<string | null> {
-  if (!skillsRootPromise) {
-    skillsRootPromise = homeDir()
-      .then((h) => join(h, ".copilot", "skills"))
-      .catch(() => null);
-  }
-  return skillsRootPromise;
-}
+/** 先頭が `/スキル名` のメッセージか (Copilot がプロンプト先頭のスラッシュコマンドをネイティブに展開する) */
+export const isSlashCommand = (text: string) => /^\/[^\s/\\]+/.test(text.trimStart());
 
 export const useChatStore = create<ChatState>((set, get) => {
   const patch = (chatId: string, p: Partial<ChatSession>) =>
@@ -210,6 +207,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         restored: !!restore,
         createdAt: restore?.createdAt || new Date().toISOString(),
         pendingAttachments: [],
+        commands: [],
       };
       set((s) => ({ sessions: { ...s.sessions, [chatId]: session } }));
       // CLIの有無を確認 (成功するまでは新規チャットのたびに再確認。設定変更後のリトライを兼ねる)
@@ -286,7 +284,8 @@ export const useChatStore = create<ChatState>((set, get) => {
         }
         // タスク/一時パスの案内 (操作はスキルのスクリプトで行う) は初回のみ
         if (!s.contextSent) {
-          const skills = await copilotSkillsRoot();
+          await useSkillsStore.getState().ensureLoaded();
+          const skills = useSkillsStore.getState().root;
           const taskPath = useTaskStore.getState().filePath;
           if (taskPath && skills) {
             parts.push(ja.chat.taskContext(taskPath, `${skills}\\custom-explorer-tasks`));
@@ -296,7 +295,10 @@ export const useChatStore = create<ChatState>((set, get) => {
             parts.push(ja.chat.tempPathsContext(tempPath, `${skills}\\custom-explorer-temp-paths`));
           }
         }
-        parts.push(text);
+        // 「/スキル名 指示」は Copilot がプロンプト先頭にあるときだけネイティブに展開する
+        // (後ろにあるとスキルを探すツール呼び出しが1往復増える) ので、文脈の案内より前に置く
+        if (isSlashCommand(text)) parts.unshift(text.trimStart());
+        else parts.push(text);
         const images = attachments.filter(isImagePath);
         const files = attachments.filter((p) => !isImagePath(p));
         if (files.length) {
@@ -343,6 +345,10 @@ export const useChatStore = create<ChatState>((set, get) => {
 
     setStatus: (chatId, status) => {
       if (get().sessions[chatId]) patch(chatId, { status });
+    },
+
+    setCommands: (chatId, commands) => {
+      if (get().sessions[chatId]) patch(chatId, { commands });
     },
 
     finish: (chatId, ok, canceled, error) => {

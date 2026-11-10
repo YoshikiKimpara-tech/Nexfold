@@ -18,6 +18,7 @@ import { useFileOpsStore } from "../stores/fileOpsStore";
 import { useSearchStore } from "../stores/searchStore";
 import { useTabsStore } from "../stores/tabsStore";
 import {
+  onCopilotCommands,
   onCopilotDone,
   onCopilotOutput,
   onCopilotStatus,
@@ -41,6 +42,7 @@ function wire(): Promise<() => void> {
     onCopilotOutput((p) => useChatStore.getState().appendChunk(p.chatId, p.chunk)),
     onCopilotDone((p) => useChatStore.getState().finish(p.chatId, p.ok, p.canceled, p.error)),
     onCopilotStatus((p) => useChatStore.getState().setStatus(p.chatId, p.status)),
+    onCopilotCommands((p) => useChatStore.getState().setCommands(p.chatId, p.commands)),
     onFsChanged((watchId) => {
       if (watchId.startsWith("watch-")) {
         void useDirectoryStore.getState().softReload(watchId.slice("watch-".length));
