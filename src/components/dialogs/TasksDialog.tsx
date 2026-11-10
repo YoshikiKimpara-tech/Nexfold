@@ -7,7 +7,6 @@ import {
   Globe,
   Pencil,
   SquareArrowOutUpRight,
-  StickyNote,
   Trash2,
 } from "lucide-react";
 import clsx from "clsx";
@@ -163,7 +162,6 @@ function TasksColumn() {
                     <ChevronRight size={13} className="task-note-chevron" />
                   ))}
                 {t.title}
-                {hasNote && !open && <StickyNote size={12} className="task-note-mark" />}
               </span>
               {t.due && (
                 <span

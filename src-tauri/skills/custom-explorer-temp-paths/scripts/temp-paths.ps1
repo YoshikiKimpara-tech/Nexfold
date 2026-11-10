@@ -99,7 +99,7 @@ switch ($Command.ToLower()) {
     if (-not $n) { Fail "-Name is required" }
     $existing = @($groups | Where-Object { $_.name -eq $n })
     if ($existing.Count -gt 0) { Out-Json @{ ok = $true; action = "exists"; group = (Group-View $existing[0]) }; break }
-    $g = [pscustomobject][ordered]@{ id = (NewId); name = $n; entries = @(); createdAt = (NowIso); collapsed = $false }
+    $g = [pscustomobject][ordered]@{ id = (NewId); name = $n; entries = @(); createdAt = (NowIso); collapsed = $true }
     $root.groups = @($g) + $groups
     Save-Root $root
     Out-Json @{ ok = $true; action = "group-added"; group = (Group-View $g) }
@@ -129,7 +129,7 @@ switch ($Command.ToLower()) {
     $g = Find-Group $groups $key
     $created = $false
     if ($g -eq $null) {
-      $g = [pscustomobject][ordered]@{ id = (NewId); name = $key; entries = @(); createdAt = (NowIso); collapsed = $false }
+      $g = [pscustomobject][ordered]@{ id = (NewId); name = $key; entries = @(); createdAt = (NowIso); collapsed = $true }
       $root.groups = @($g) + $groups
       $created = $true
     }

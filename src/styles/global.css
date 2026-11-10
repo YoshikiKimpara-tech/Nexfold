@@ -2815,8 +2815,7 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   cursor: pointer;
 }
 
-.task-note-chevron,
-.task-note-mark {
+.task-note-chevron {
   flex: none;
   color: var(--color-text-muted);
 }

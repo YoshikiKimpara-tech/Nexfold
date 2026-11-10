@@ -63,7 +63,8 @@ function sanitize(raw: unknown): TempGroup[] {
       name,
       entries,
       createdAt: typeof o.createdAt === "string" ? o.createdAt : new Date().toISOString(),
-      collapsed: o.collapsed === true,
+      // 読み込んだグループは常に畳んだ状態で始める (開閉はそのセッション内だけ)
+      collapsed: true,
     });
   }
   return out;
@@ -122,7 +123,14 @@ export const useTempPathsStore = create<TempPathsState>((set, get) => {
       const n = name.trim();
       if (!n) return;
       update([
-        { id: crypto.randomUUID(), name: n, entries: [], createdAt: new Date().toISOString() },
+        // 作ったばかりのグループだけ開いておく (すぐパスを追加できるように)
+        {
+          id: crypto.randomUUID(),
+          name: n,
+          entries: [],
+          createdAt: new Date().toISOString(),
+          collapsed: false,
+        },
         ...get().groups,
       ]);
     },
