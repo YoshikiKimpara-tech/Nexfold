@@ -3,6 +3,7 @@ pub mod cleanup;
 pub mod clipboard;
 pub mod copilot_acp;
 pub mod copilot_chat;
+pub mod copilot_skills;
 pub mod default_app;
 pub mod drag_out;
 pub mod drives;

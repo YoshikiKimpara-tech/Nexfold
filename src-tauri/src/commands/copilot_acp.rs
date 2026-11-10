@@ -423,6 +423,8 @@ pub fn copilot_acp_start(
         old.kill();
     }
     let cwd = resolve_cwd(&cwd);
+    // タスク/一時パス操作スキル (SKILL.md + スクリプト) を ~/.copilot/skills に用意しておく (差分があるときだけ書く)
+    crate::commands::copilot_skills::ensure_installed(&app);
     let proc = AcpProc::spawn(app, chat_id.clone(), &cwd, &model, &exe)?;
     acp_trace(&chat_id, "SPAWNED", &format!("pid={}", proc.child.lock().map(|c| c.id()).unwrap_or(0)));
     state.0.insert(chat_id.clone(), proc.clone());

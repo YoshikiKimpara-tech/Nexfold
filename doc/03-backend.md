@@ -122,6 +122,23 @@ src-tauri/src/
 かかっていたが、常駐化で2回目以降は1〜3秒程度になる。`--allow-all-tools --allow-all-paths --log-level none`、
 model非空なら `--model`。cwdはチャットの対象フォルダ(空/UNC/不存在ならUSERPROFILE)。CREATE_NO_WINDOW。
 
+**Copilotスキル (`copilot_skills.rs`)**: タスク/一時パスの JSON を Copilot が手で編集すると形式を壊しやすいため、
+操作は **スキル同梱の PowerShell スクリプト** にやらせる。`src-tauri/skills/<name>/{SKILL.md, scripts/*.ps1}` を
+`include_str!` で埋め込み、`copilot_acp_start` のたびに `ensure_installed` が Copilot の個人スキルフォルダ
+**`~/.copilot/skills/<name>/`** へ書き出す(テンプレート+パスの FNV ハッシュをスキルフォルダ内の `.version` に保存し、
+一致すれば何もしない = 通常起動は小ファイル1回読むだけ)。`{{TASKS_JSON}}` / `{{TEMP_PATHS_JSON}}` / `{{SCRIPT}}` を
+絶対パスに置換するので、SKILL.md には実行コマンドがフルパスで書かれる。
+`--add-dir <dir>` の `.github/skills` は ACP サーバーモードでは読み込まれなかった(Copilot がスキルを探し回って
+2分近く浪費した)ため、標準の個人スキル置き場を使う。さらにフロント側(chatStore)が初回メッセージに
+**スクリプトと SKILL.md のフルパス**(同じ `~/.copilot/skills/<name>` 規則で算出)を書くので、
+スキルとして認識されない環境でもパス指定でそのまま実行できる。
+- `custom-explorer-tasks` / `scripts/tasks.ps1`: `list [-All]` / `add -Title -Note -Due` / `done|undone|remove (-Id|-Find)` /
+  `update ...`。出力は1行JSON(`ok`, `today`, `task(s)`, `error`)。期限の形式検証、タイトル1行化、`\n`→改行、LF統一、
+  配列全体の書き戻し(UTF-8 BOMなし)をスクリプト側で保証。PS 5.1互換・ASCIIのみ
+- `custom-explorer-temp-paths` / `scripts/temp-paths.ps1`: `list` / `add-group` / `rename-group` / `remove-group` /
+  `add -Group -Value` / `remove`。value はフルパスか http(s) URL のみ受け付け、root の他キーは保持
+- 書き出しに失敗してもチャットは起動する(stderr にログのみ)
+
 | コマンド | 説明 |
 |---|---|
 | `copilot_acp_start(chat_id, cwd, model, exe, resume_session_id?)` | プロセス起動 → `initialize` → `session/new`(cwd指定)。`resume_session_id` があれば代わりに `session/load` で過去セッションの文脈を復元(履歴機能)。戻り値 `{sessionId, models[]}`。**models は `session/new` の応答 `models.availableModels`** で、設定画面のモデル一覧に使う |

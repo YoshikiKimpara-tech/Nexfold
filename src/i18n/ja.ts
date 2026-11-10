@@ -229,26 +229,19 @@ export const ja = {
     attach: "ファイルを添付 (パスをCopilotに渡す)",
     attachNote: "添付ファイル (内容が必要ならツールでこのパスを読んでください):",
     imageNote: (n: number) => `(このメッセージには画像を ${n} 枚添付しています)`,
-    taskContext: (path: string) =>
-      `【タスク管理のルール】このアプリにはタスク管理機能があり、タスクは JSON ファイル「${path}」に保存されています。` +
-      `ユーザーがタスクの照会・登録・変更・完了・削除を頼んだら、このファイルを読み書きして対応してください。必ず次のルールに従ってください。\n` +
-      `1. ファイル全体は「オブジェクトの配列」1つだけ。ルートがオブジェクトになったり、配列を入れ子にしたりしない。\n` +
-      `2. 各オブジェクトのキーはちょうど6つ: "id" (ランダムなUUID文字列), "title" (1行のタイトル文字列。改行は入れない), "note" (メモ・詳細の文字列。複数行なら改行を \\n で含める。なければ空文字 ""), "due" (期限。"YYYY-MM-DD" 形式の文字列。期限なしは空文字 ""), "done" (真偽値 true/false), "createdAt" (登録日時のISO 8601文字列)。他のキーは追加しない。\n` +
-      `   例: {"id":"3f2a9c1e-5b7d-4e8f-9a0b-1c2d3e4f5a6b","title":"資料を送る","note":"宛先: 田中さん\\n添付: 見積書v2","due":"2026-11-10","done":false,"createdAt":"2026-11-06T09:00:00.000Z"}\n` +
-      `3. 書き換えるときは、まずファイルを読み、既存の要素をすべて残したまま配列を編集して、配列全体を UTF-8 (BOMなし) で書き戻す。部分的な文字列置換 (edit/replace 系のツール) は構造を壊しやすいので使わず、必ずファイル全体を1回の書き込みで上書きする。コメントや末尾カンマは入れない。\n` +
-      `4. 登録時: title はユーザーの言葉を短い1行にまとめ、詳細・補足・箇条書きがあれば note に入れる (なければ "")。due は「今日」「明日」「来週金曜」などを実際の日付に変換する (日付が必要なときは現在日時をコマンドで確認する)。done は false、createdAt は現在日時。\n` +
-      `5. 完了は done を true にするだけで要素は消さない。削除を頼まれたときだけ要素を取り除く。\n` +
-      `6. 書き終えたらファイルを読み直して JSON として正しいことを確認し、ユーザーには登録・変更した内容 (title と due) を短く報告する。\n` +
-      `ファイルがなければ "[]" から始めてください。`,
-    tempPathsContext: (path: string) =>
-      `【一時パスのルール】このアプリには「一時パス」機能もあります (お気に入りほどではない、作業単位のパスやURLの置き場)。` +
-      `データは JSON ファイル「${path}」に保存されています。ルートはオブジェクトで、キー "groups" がグループの配列です (他のキーがあってもそのまま残す)。\n` +
-      `グループ: {"id": ランダムなUUID, "name": グループ名, "entries": 項目の配列, "createdAt": ISO日時, "collapsed": 真偽値 (省略可)}\n` +
-      `項目: {"id": ランダムなUUID, "value": フォルダ/ファイルのフルパス または http(s) のURL, "createdAt": ISO日時}\n` +
-      `例: {"groups":[{"id":"9c1e...","name":"2026/11/06の作業","entries":[{"id":"5b7d...","value":"C:\\\\work\\\\report","createdAt":"2026-11-06T09:00:00.000Z"}],"createdAt":"2026-11-06T09:00:00.000Z","collapsed":false}]}\n` +
-      `ユーザーが「グループを作って」「〜をグループXに登録して」「グループXのパスを開いて/教えて」のように頼んだら、このファイルを読み書きして対応してください。` +
-      `タスクと同じく、必ずファイルを読んでから既存の内容を残して編集し、ファイル全体を1回の書き込みで上書きし、部分置換は使わず、書いた後に読み直して JSON として正しいことを確認してください。` +
-      `同名のグループがあればそのグループに追加し、なければ新しいグループを配列の先頭に作ってください。`,
+    // 詳しい手順はスキル (custom-explorer-tasks / custom-explorer-temp-paths) 側にあるので、
+    // 初回メッセージでは「必ずスキルのスクリプトを使う」ことだけ短く伝える (トークン節約)
+    // skillDir = ~/.copilot/skills/<name> (Rust 側 copilot_skills.rs が書き出す)。スキルとして認識されなくても
+    // スクリプトのフルパスを伝えてあるので、探し回らずにそのまま実行できる
+    taskContext: (path: string, skillDir: string) =>
+      `【タスク】このアプリにはタスク (TODO) 機能があります。ユーザーがタスクの照会・登録・完了・削除・変更を頼んだら、` +
+      `必ずスキル custom-explorer-tasks のスクリプト "${skillDir}\\scripts\\tasks.ps1" (powershell -NoProfile -ExecutionPolicy Bypass -File で実行。` +
+      `list / add / done / undone / remove / update) で操作してください。使い方は "${skillDir}\\SKILL.md" にあります。` +
+      `保存先 ${path} を直接読み書きしないでください。`,
+    tempPathsContext: (path: string, skillDir: string) =>
+      `【一時パス】「一時パス」(グループごとのフォルダ/URL置き場) の操作を頼まれたら、` +
+      `必ずスキル custom-explorer-temp-paths のスクリプト "${skillDir}\\scripts\\temp-paths.ps1" で操作してください (使い方は "${skillDir}\\SKILL.md")。` +
+      `${path} を直接読み書きしないでください。`,
     notInstalled: "Copilot CLI が見つかりません",
     installHint:
       "npm install -g @github/copilot でインストールし、copilot login でログインしてください。",

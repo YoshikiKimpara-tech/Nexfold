@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { homeDir, join } from "@tauri-apps/api/path";
 import { ja } from "../i18n/ja";
 import {
   copilotAcpCancel,
@@ -90,6 +91,17 @@ function titleOf(messages: ChatMessage[]): string {
   const first = messages.find((m) => m.role === "user")?.text ?? "";
   const line = first.split("\n").find((l) => l.trim()) ?? "";
   return line.length > 40 ? `${line.slice(0, 40)}…` : line;
+}
+
+/** Copilot の個人スキルフォルダ (~/.copilot/skills)。Rust 側 (copilot_skills.rs) が同じ場所へスキルを書き出す */
+let skillsRootPromise: Promise<string | null> | null = null;
+function copilotSkillsRoot(): Promise<string | null> {
+  if (!skillsRootPromise) {
+    skillsRootPromise = homeDir()
+      .then((h) => join(h, ".copilot", "skills"))
+      .catch(() => null);
+  }
+  return skillsRootPromise;
 }
 
 export const useChatStore = create<ChatState>((set, get) => {
@@ -272,12 +284,17 @@ export const useChatStore = create<ChatState>((set, get) => {
             s.isUnc ? ja.chat.uncContext(s.targetDir) : ja.chat.dirChanged(s.targetDir),
           );
         }
-        // タスク管理の案内 (tasks.json の場所と形式) は初回のみ
+        // タスク/一時パスの案内 (操作はスキルのスクリプトで行う) は初回のみ
         if (!s.contextSent) {
+          const skills = await copilotSkillsRoot();
           const taskPath = useTaskStore.getState().filePath;
-          if (taskPath) parts.push(ja.chat.taskContext(taskPath));
+          if (taskPath && skills) {
+            parts.push(ja.chat.taskContext(taskPath, `${skills}\\custom-explorer-tasks`));
+          }
           const tempPath = useTempPathsStore.getState().filePath;
-          if (tempPath) parts.push(ja.chat.tempPathsContext(tempPath));
+          if (tempPath && skills) {
+            parts.push(ja.chat.tempPathsContext(tempPath, `${skills}\\custom-explorer-temp-paths`));
+          }
         }
         parts.push(text);
         const images = attachments.filter(isImagePath);
