@@ -2828,15 +2828,28 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   padding-bottom: 2px;
 }
 
+/* カードの色はテーマ色を混ぜない薄いグレー (背景に白/黒を薄く重ねる)。dark/light は applyTheme の data-theme-type で切替 */
+.tasks-dialog {
+  --card-bg: rgba(255, 255, 255, 0.09);
+  --card-border: rgba(255, 255, 255, 0.16);
+  --card-border-hover: rgba(255, 255, 255, 0.32);
+}
+
+:root[data-theme-type="light"] .tasks-dialog {
+  --card-bg: rgba(0, 0, 0, 0.04);
+  --card-border: rgba(0, 0, 0, 0.1);
+  --card-border-hover: rgba(0, 0, 0, 0.28);
+}
+
 .task-item {
-  background: var(--color-bg-tertiary);
-  border: 1px solid var(--color-border);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
   border-radius: var(--radius);
   flex: none;
 }
 
 .task-item:hover {
-  border-color: var(--color-text-muted);
+  border-color: var(--card-border-hover);
 }
 
 .task-item.done {
@@ -3006,8 +3019,8 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 }
 
 .temp-group {
-  background: var(--color-bg-tertiary);
-  border: 1px solid var(--color-border);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
   border-radius: var(--radius);
   padding: 6px 8px 8px;
   display: flex;
@@ -3029,11 +3042,17 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   user-select: none;
 }
 
-/* 畳んだ状態 (ヘッダーだけ) のときは仕切り線を消す */
+/* 畳んだ状態 (ヘッダーだけ) のときは仕切り線を消し、隣のタスクカード (6px + 30px + 6px) と同じ高さに揃える */
+.temp-group:has(> .temp-group-header:last-child) {
+  padding: 6px 8px;
+}
+
 .temp-group > .temp-group-header:last-child {
   border-bottom: none;
   margin-bottom: 0;
-  padding-bottom: 2px;
+  padding-top: 0;
+  padding-bottom: 0;
+  min-height: 30px;
 }
 
 .temp-group-header .label {

@@ -309,4 +309,6 @@ export function applyTheme(name: string, vividness?: number) {
     root.style.setProperty(`--color-${key}`, applied);
   }
   root.style.setProperty("color-scheme", theme.type);
+  // CSS 側で dark/light を分けたいとき用 (例: タスクダイアログのカード色)
+  root.dataset.themeType = theme.type;
 }
