@@ -227,11 +227,6 @@ export const ja = {
     saveMsg: "回答を .md で保存",
     savedMsg: (p: string) => `保存しました: ${p}`,
     attach: "ファイルを添付 (パスをCopilotに渡す)",
-    attachSelected: (n: number) =>
-      n
-        ? `フォルダペインで選択中の ${n} 件を添付`
-        : "フォルダペインで選択中のファイルを添付 (選択がありません)",
-    attachedSelected: (n: number) => `選択中の ${n} 件を添付しました`,
     attachNote: "添付ファイル (内容が必要ならツールでこのパスを読んでください):",
     imageNote: (n: number) => `(このメッセージには画像を ${n} 枚添付しています)`,
     // 詳しい手順はスキル (custom-explorer-tasks / custom-explorer-temp-paths) 側にあるので、
