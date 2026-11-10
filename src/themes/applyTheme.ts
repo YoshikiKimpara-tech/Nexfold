@@ -54,11 +54,14 @@ export function userThemesDir(): string {
   return themesDir;
 }
 
-/** %APPDATA%のユーザーテーマとcustom.cssを読み込んで反映する */
-export async function loadUserThemes(): Promise<void> {
+/** %APPDATA%のユーザーテーマとcustom.cssを読み込んで反映する。
+ *  戻り値の apply は Copilot のテーマスキルが「切り替えてほしい」と残したテーマ名 (無ければ null) */
+export async function loadUserThemes(): Promise<{ apply: string | null }> {
+  let apply: string | null = null;
   try {
     const result = await readUserThemes();
     themesDir = result.themesDir;
+    apply = result.apply ?? null;
     const users = (result.themes as Theme[]).filter(
       (t) => t.name && t.colors && !BUILTIN_THEMES.some((b) => b.name === t.name),
     );
@@ -78,6 +81,18 @@ export async function loadUserThemes(): Promise<void> {
   } catch {
     // テーマ読込失敗は組み込みテーマで続行
   }
+  return { apply };
+}
+
+/** Copilot の応答完了後に呼ぶ: ユーザーテーマを読み直し、スキルが `-Apply` で指定したテーマがあればそれに切り替える。
+ *  指定が無くても (今のテーマが書き換えられたかもしれないので) 現在のテーマを当て直す */
+export async function refreshUserThemesFromChat(): Promise<void> {
+  const { apply } = await loadUserThemes();
+  const settings = useSettingsStore.getState();
+  if (apply && available.some((t) => t.name === apply) && apply !== settings.theme) {
+    settings.update({ theme: apply });
+  }
+  applyTheme(useSettingsStore.getState().theme);
 }
 
 /** フォント行の高さ: 既定13px→28px、文字サイズに合わせて広げる */

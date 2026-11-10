@@ -29,7 +29,29 @@ struct BuiltinSkill {
     skill_md: &'static str,
     script_name: &'static str,
     script: &'static str,
+    /// スキルフォルダに一緒に置く参照ファイル (相対パス, 内容)。置換はしない
+    extra: &'static [(&'static str, &'static str)],
 }
+
+/// テーマスキルが「○○をベースに」できるよう、組み込みテーマの JSON を参照用に同梱する
+const THEME_REFERENCE: &[(&str, &str)] = &[
+    ("reference/dark.json", include_str!("../../../src/themes/dark.json")),
+    ("reference/midnight.json", include_str!("../../../src/themes/midnight.json")),
+    ("reference/azure.json", include_str!("../../../src/themes/azure.json")),
+    ("reference/violet.json", include_str!("../../../src/themes/violet.json")),
+    ("reference/crimson.json", include_str!("../../../src/themes/crimson.json")),
+    ("reference/amber.json", include_str!("../../../src/themes/amber.json")),
+    ("reference/nord.json", include_str!("../../../src/themes/nord.json")),
+    ("reference/dracula.json", include_str!("../../../src/themes/dracula.json")),
+    ("reference/gruvbox.json", include_str!("../../../src/themes/gruvbox.json")),
+    ("reference/monokai.json", include_str!("../../../src/themes/monokai.json")),
+    ("reference/forest.json", include_str!("../../../src/themes/forest.json")),
+    ("reference/solarized-dark.json", include_str!("../../../src/themes/solarized-dark.json")),
+    ("reference/light.json", include_str!("../../../src/themes/light.json")),
+    ("reference/latte.json", include_str!("../../../src/themes/latte.json")),
+    ("reference/sakura.json", include_str!("../../../src/themes/sakura.json")),
+    ("reference/solarized-light.json", include_str!("../../../src/themes/solarized-light.json")),
+];
 
 const BUILTIN: &[BuiltinSkill] = &[
     BuiltinSkill {
@@ -37,12 +59,21 @@ const BUILTIN: &[BuiltinSkill] = &[
         skill_md: include_str!("../../skills/custom-explorer-tasks/SKILL.md"),
         script_name: "tasks.ps1",
         script: include_str!("../../skills/custom-explorer-tasks/scripts/tasks.ps1"),
+        extra: &[],
     },
     BuiltinSkill {
         dir: "custom-explorer-temp-paths",
         skill_md: include_str!("../../skills/custom-explorer-temp-paths/SKILL.md"),
         script_name: "temp-paths.ps1",
         script: include_str!("../../skills/custom-explorer-temp-paths/scripts/temp-paths.ps1"),
+        extra: &[],
+    },
+    BuiltinSkill {
+        dir: "custom-explorer-themes",
+        skill_md: include_str!("../../skills/custom-explorer-themes/SKILL.md"),
+        script_name: "themes.ps1",
+        script: include_str!("../../skills/custom-explorer-themes/scripts/themes.ps1"),
+        extra: THEME_REFERENCE,
     },
 ];
 
@@ -106,6 +137,7 @@ pub fn ensure_installed(app: &AppHandle, exe: &str) {
 fn install_builtin(root: &Path, config_dir: &Path) -> std::io::Result<()> {
     let tasks_json = config_dir.join("tasks.json").to_string_lossy().into_owned();
     let temp_json = config_dir.join("temp-paths.json").to_string_lossy().into_owned();
+    let themes_dir = config_dir.join("themes").to_string_lossy().into_owned();
 
     for s in BUILTIN {
         let dir = root.join(s.dir);
@@ -114,8 +146,12 @@ fn install_builtin(root: &Path, config_dir: &Path) -> std::io::Result<()> {
 
         // テンプレート + 設置先/データのパスのハッシュ。どれかが変わったときだけ書き直す
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-        for part in [s.dir, s.skill_md, s.script_name, s.script, &tasks_json, &temp_json] {
+        for part in [s.dir, s.skill_md, s.script_name, s.script, &tasks_json, &temp_json, &themes_dir] {
             fnv1a(&mut h, part);
+        }
+        for (name, text) in s.extra {
+            fnv1a(&mut h, name);
+            fnv1a(&mut h, text);
         }
         fnv1a(&mut h, &script_path.to_string_lossy());
         let version = format!("{h:016x}");
@@ -131,10 +167,19 @@ fn install_builtin(root: &Path, config_dir: &Path) -> std::io::Result<()> {
         let fill = |text: &str| {
             text.replace("{{TASKS_JSON}}", &tasks_json)
                 .replace("{{TEMP_PATHS_JSON}}", &temp_json)
+                .replace("{{THEMES_DIR}}", &themes_dir)
+                .replace("{{SKILL_DIR}}", &dir.to_string_lossy())
                 .replace("{{SCRIPT}}", &script_path.to_string_lossy())
         };
         std::fs::write(dir.join("SKILL.md"), fill(s.skill_md))?;
         std::fs::write(&script_path, fill(s.script))?;
+        for (name, text) in s.extra {
+            let path = dir.join(name);
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(path, text)?;
+        }
         std::fs::write(&version_file, version)?;
     }
     Ok(())

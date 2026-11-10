@@ -8,6 +8,9 @@ pub struct UserThemes {
     pub themes: Vec<serde_json::Value>,
     pub custom_css: Option<String>,
     pub themes_dir: String,
+    /// Copilot のテーマスキル (`themes.ps1 save -Apply`) が `.apply` に書いた「切り替えてほしいテーマ名」。
+    /// 読んだら消す (1回だけ適用する)
+    pub apply: Option<String>,
 }
 
 /// %APPDATA%\<identifier>\themes の *.json と custom.css を読む。フォルダがなければ作る
@@ -39,9 +42,19 @@ pub fn read_user_themes(app: AppHandle) -> Result<UserThemes, AppError> {
 
     let custom_css = std::fs::read_to_string(dir.join("custom.css")).ok();
 
+    let apply_file = dir.join(".apply");
+    let apply = std::fs::read_to_string(&apply_file)
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    if apply_file.exists() {
+        let _ = std::fs::remove_file(&apply_file);
+    }
+
     Ok(UserThemes {
         themes,
         custom_css,
         themes_dir: dir.to_string_lossy().into_owned(),
+        apply,
     })
 }

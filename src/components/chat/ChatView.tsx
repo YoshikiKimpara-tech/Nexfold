@@ -12,6 +12,7 @@ import {
   Download,
   FolderOpen,
   History,
+  ListChecks,
   Loader2,
   Paperclip,
   SendHorizontal,
@@ -29,6 +30,7 @@ import {
 } from "../../ipc/commands";
 import { useChatHistoryStore } from "../../stores/chatHistoryStore";
 import { isImagePath, useChatStore, type ChatMessage } from "../../stores/chatStore";
+import { useDirectoryStore, type DirView } from "../../stores/directoryStore";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useSkillsStore } from "../../stores/skillsStore";
@@ -204,6 +206,29 @@ async function savePastedImages(files: File[]): Promise<string[]> {
   return paths;
 }
 
+/** フォルダペインで選択中のパス。反対側ペインのアクティブなフォルダタブ → チャットと同じペインのフォルダタブ、の順で
+ *  選択のあるタブを探す (チャットタブ自身はフォルダを持たないので、隣で選んでいるものを「これ」として渡せるように) */
+function selectedPathsFor(
+  chatId: string,
+  panes: Record<PaneId, { tabs: { id: string; chatId?: string }[]; activeTabId: string }>,
+  views: Record<string, DirView>,
+): string[] {
+  const myPane: PaneId = panes.right?.tabs.some((t) => t.chatId === chatId) ? "right" : "left";
+  const other: PaneId = myPane === "left" ? "right" : "left";
+  const candidates: { id: string; chatId?: string }[] = [];
+  const otherPane = panes[other];
+  if (otherPane) {
+    const active = otherPane.tabs.find((t) => t.id === otherPane.activeTabId);
+    if (active && !active.chatId) candidates.push(active);
+  }
+  for (const t of panes[myPane]?.tabs ?? []) if (!t.chatId) candidates.push(t);
+  for (const t of candidates) {
+    const sel = views[t.id]?.selection;
+    if (sel && sel.size > 0) return [...sel];
+  }
+  return [];
+}
+
 const fmtDate = (iso: string) => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
@@ -228,6 +253,13 @@ export function ChatView({ chatId }: Props) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const attachments = session?.pendingAttachments ?? [];
+  // 「フォルダペインで選択中のファイルを添付」ボタン用 (件数表示と無効化)
+  const panes = useTabsStore((s) => s.panes);
+  const views = useDirectoryStore((s) => s.views);
+  const selectedPaths = useMemo(
+    () => selectedPathsFor(chatId, panes, views),
+    [chatId, panes, views],
+  );
   // 入力欄の「/」候補 (スキル)。アプリのスキル一覧 + Copilot が広告するスキル (起動後に届く)
   const skills = useSkillsStore((s) => s.skills);
   const skillsLoaded = useSkillsStore((s) => s.loaded);
@@ -320,6 +352,14 @@ export function ChatView({ chatId }: Props) {
       const list = Array.isArray(picked) ? picked : [picked];
       useChatStore.getState().addAttachments(chatId, list);
     });
+  };
+
+  /** フォルダペインで選択中のファイル/フォルダを添付に追加 */
+  const attachSelected = () => {
+    if (!selectedPaths.length) return;
+    useChatStore.getState().addAttachments(chatId, selectedPaths);
+    useFileOpsStore.getState().finishOp("", ja.chat.attachedSelected(selectedPaths.length));
+    inputRef.current?.focus();
   };
 
   /** 入力欄への画像の貼り付け → 添付に追加 (テキストの貼り付けは通常どおり) */
@@ -539,6 +579,14 @@ export function ChatView({ chatId }: Props) {
           onClick={pickAttachments}
         >
           <Paperclip size={15} />
+        </button>
+        <button
+          className="icon-button chat-attach-button"
+          title={ja.chat.attachSelected(selectedPaths.length)}
+          disabled={busy || selectedPaths.length === 0}
+          onClick={attachSelected}
+        >
+          <ListChecks size={15} />
         </button>
         <textarea
           ref={inputRef}

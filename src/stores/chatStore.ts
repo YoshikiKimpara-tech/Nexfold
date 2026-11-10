@@ -8,6 +8,7 @@ import {
   copilotCheck,
 } from "../ipc/commands";
 import type { CopilotCommand } from "../ipc/events";
+import { refreshUserThemesFromChat } from "../themes/applyTheme";
 import { useChatHistoryStore, type ChatHistoryEntry } from "./chatHistoryStore";
 import { useSettingsStore } from "./settingsStore";
 import { useSkillsStore } from "./skillsStore";
@@ -378,9 +379,10 @@ export const useChatStore = create<ChatState>((set, get) => {
       }
       patch(chatId, { messages, running: false, status: "" });
       saveHistory(chatId);
-      // Copilotがチャット経由でタスク/一時パスを書き換えた可能性があるので読み直す
+      // Copilotがチャット経由でタスク/一時パス/テーマを書き換えた可能性があるので読み直す
       void useTaskStore.getState().reload();
       void useTempPathsStore.getState().reload();
+      void refreshUserThemesFromChat();
     },
   };
 });

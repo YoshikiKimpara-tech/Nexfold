@@ -75,6 +75,8 @@ export interface UserThemesResult {
   themes: unknown[];
   customCss: string | null;
   themesDir: string;
+  /** Copilot のテーマスキルが「切り替えてほしい」と残したテーマ名 (読んだら Rust 側で消える) */
+  apply: string | null;
 }
 
 export const readUserThemes = () => invoke<UserThemesResult>("read_user_themes");

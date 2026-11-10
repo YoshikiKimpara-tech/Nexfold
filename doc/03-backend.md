@@ -147,6 +147,13 @@ CLI にフォールバック)。登録フォルダのスキルは ACP サーバ�
   配列全体の書き戻し(UTF-8 BOMなし)をスクリプト側で保証。PS 5.1互換・ASCIIのみ
 - `custom-explorer-temp-paths` / `scripts/temp-paths.ps1`: `list` / `add-group` / `rename-group` / `remove-group` /
   `add -Group -Value` / `remove`。value はフルパスか http(s) URL のみ受け付け、root の他キーは保持
+- `custom-explorer-themes` / `scripts/themes.ps1`: 配色テーマの `list` / `show -Name` / `save -Name [-From <ベース>] [-Type]
+  [-Bg -BgSecondary ... 12色] [-Apply]` / `remove -Name`。`-From` (組み込み可) か同名の既存テーマの色を引き継いで指定分だけ
+  上書きするので、「もっと青く」のような差分指示で破綻しにくい。色は `#rgb/#rrggbb/#rrggbbaa` か `rgba()` のみ、
+  組み込みと同名は拒否。保存先は `app_config_dir/themes/<name>.json`。`-Apply` は `themes/.apply` にテーマ名を書き、
+  `read_user_themes`(themes.rs)がそれを読んで `apply` として返し即削除 → フロント(`refreshUserThemesFromChat`)が
+  応答完了時に切り替える。組み込みテーマ JSON は `src/themes/*.json` を `include_str!` でスキルの `reference/` に同梱
+  (`BuiltinSkill.extra`)し、Copilot が「nord をベースに」と読める。プレースホルダ `{{THEMES_DIR}}` / `{{SKILL_DIR}}`
 - 書き出しに失敗してもチャットは起動する(stderr にログのみ)
 
 | コマンド | 説明 |
