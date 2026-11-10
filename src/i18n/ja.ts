@@ -174,6 +174,7 @@ export const ja = {
   tasks: {
     open: "タスクと一時パス",
     dialogTitle: "タスクと一時パス",
+    resizeHint: "右下のつまみで大きさを変えられます (タイトルをダブルクリックで既定に戻す)",
     title: "タスク",
     empty: "タスクはありません",
     add: "タスクを追加",

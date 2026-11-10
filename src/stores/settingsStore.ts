@@ -63,6 +63,8 @@ export interface Settings {
   textColorMode: "auto" | "black" | "white";
   /** タスクダイアログの配色: 明るいグレー固定 / テーマに合わせる */
   tasksDialogColor: "gray" | "theme";
+  /** タスクダイアログの大きさ (右下のつまみで変えた値。null = 既定の CSS サイズ) */
+  tasksDialogSize: { width: number; height: number } | null;
   /** Copilotチャットのモデル (空 = CLIの既定/auto) */
   copilotModel: string;
   /** Copilot CLIの場所 (copilot.exe か npm-loader.js のパス。空 = 自動検出) */
@@ -118,6 +120,7 @@ const DEFAULT_SETTINGS: Settings = {
   quickOpenHotkey: "Ctrl+Shift+Space",
   textColorMode: "auto",
   tasksDialogColor: "gray",
+  tasksDialogSize: null,
   copilotModel: "",
   copilotPath: "",
   copilotModelList: [],
@@ -211,6 +214,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       quickOpenHotkey: s.quickOpenHotkey,
       textColorMode: s.textColorMode,
       tasksDialogColor: s.tasksDialogColor,
+      tasksDialogSize: s.tasksDialogSize,
       copilotModel: s.copilotModel,
       copilotPath: s.copilotPath,
       copilotModelList: s.copilotModelList,

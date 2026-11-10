@@ -10,7 +10,7 @@ import {
   Trash2,
 } from "lucide-react";
 import clsx from "clsx";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ja } from "../../i18n/ja";
 import { openPathShell, pathKind, setClipboardText } from "../../ipc/commands";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
@@ -440,6 +440,37 @@ export function TasksDialog() {
   const isOpen = dialog?.kind === "tasks";
   // 配色: 明るいグレー固定 (gray) / テーマに合わせる (theme)
   const colorMode = useSettingsStore((s) => s.tasksDialogColor);
+  // 大きさ: 右下のつまみ (CSS resize) で変えた値を設定に保存し、次回も同じ大きさで開く
+  const savedSize = useSettingsStore((s) => s.tasksDialogSize);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const sizeAtPointerDown = useRef<{ w: number; h: number } | null>(null);
+  const onPointerDown = () => {
+    const el = dialogRef.current;
+    if (el) sizeAtPointerDown.current = { w: el.offsetWidth, h: el.offsetHeight };
+  };
+  // つまみのドラッグが終わった (pointerup) 時点で大きさが変わっていれば保存する
+  useEffect(() => {
+    if (!isOpen) return;
+    const onUp = () => {
+      const el = dialogRef.current;
+      const before = sizeAtPointerDown.current;
+      sizeAtPointerDown.current = null;
+      if (!el || !before) return;
+      if (el.offsetWidth === before.w && el.offsetHeight === before.h) return;
+      useSettingsStore
+        .getState()
+        .update({ tasksDialogSize: { width: el.offsetWidth, height: el.offsetHeight } });
+    };
+    window.addEventListener("pointerup", onUp);
+    return () => window.removeEventListener("pointerup", onUp);
+  }, [isOpen]);
+  // 保存値は今のウィンドウに収まるように詰める (別の画面サイズで保存した場合)
+  const sizeStyle: CSSProperties | undefined = savedSize
+    ? {
+        width: Math.max(640, Math.min(savedSize.width, window.innerWidth - 24)),
+        height: Math.max(420, Math.min(savedSize.height, window.innerHeight - 24)),
+      }
+    : undefined;
 
   // Copilotがチャット経由で書き換えている可能性があるので、開くたびに読み直す
   useEffect(() => {
@@ -463,10 +494,19 @@ export function TasksDialog() {
   return (
     <div className="dialog-backdrop" onMouseDown={closeDialog}>
       <div
+        ref={dialogRef}
         className={clsx("dialog tasks-dialog", colorMode === "gray" && "gray")}
+        style={sizeStyle}
         onMouseDown={(e) => e.stopPropagation()}
+        onPointerDown={onPointerDown}
       >
-        <div className="dialog-title">{ja.tasks.dialogTitle}</div>
+        <div
+          className="dialog-title"
+          title={ja.tasks.resizeHint}
+          onDoubleClick={() => useSettingsStore.getState().update({ tasksDialogSize: null })}
+        >
+          {ja.tasks.dialogTitle}
+        </div>
 
         <div className="tasks-columns">
           <TasksColumn />
