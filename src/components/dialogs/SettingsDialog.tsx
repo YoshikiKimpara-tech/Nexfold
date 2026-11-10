@@ -439,6 +439,21 @@ export function SettingsDialog() {
               </div>
 
               <div className="settings-row">
+                <span>{ja.settings.tasksDialogColor}</span>
+                <select
+                  value={settings.tasksDialogColor}
+                  onChange={(e) =>
+                    settings.update({
+                      tasksDialogColor: e.target.value as Settings["tasksDialogColor"],
+                    })
+                  }
+                >
+                  <option value="gray">{ja.settings.tasksDialogColorGray}</option>
+                  <option value="theme">{ja.settings.tasksDialogColorTheme}</option>
+                </select>
+              </div>
+
+              <div className="settings-row">
                 <span>{ja.settings.userThemes}</span>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button

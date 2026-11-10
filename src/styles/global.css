@@ -2828,9 +2828,16 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   padding-bottom: 2px;
 }
 
-/* タスクダイアログはテーマ色から切り離した明るいグレー + 黒文字 (テーマが dark でも同じ)。
-   ダイアログ内だけ色変数を上書きする。アクセント・danger はテーマのまま */
+/* タスクダイアログの配色は設定 (tasksDialogColor) で選ぶ。
+   "theme" = テーマの色のまま (カードは bg-tertiary)、"gray" = テーマ色から切り離した明るいグレー + 黒文字 */
 .dialog.tasks-dialog {
+  --card-bg: var(--color-bg-tertiary);
+  --card-border: var(--color-border);
+  --card-border-hover: var(--color-text-muted);
+}
+
+/* 明るいグレー + 黒文字 (テーマが dark でも同じ)。ダイアログ内だけ色変数を上書きする。アクセント・danger はテーマのまま */
+.dialog.tasks-dialog.gray {
   --color-bg: #dedede;
   --color-bg-secondary: #e4e4e4;
   --color-bg-tertiary: #f4f4f4;
@@ -2969,10 +2976,12 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   border-color: var(--color-danger);
 }
 
-/* タスク/一時パスの大型ダイアログ (アプリ画面に近いサイズ) */
+/* タスク/一時パスの大型ダイアログ (アプリ画面いっぱいから少し内側) */
 .dialog.tasks-dialog {
-  width: min(1000px, 94vw);
-  height: min(760px, 90vh);
+  width: calc(100vw - 40px);
+  height: calc(100vh - 40px);
+  max-width: none;
+  max-height: none;
 }
 
 .tasks-columns {
@@ -3008,13 +3017,11 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   align-items: center;
 }
 
-/* パス/URLは末尾優先で省略 (どのフォルダ・ページかが分かるように) */
+/* パス/URLは先頭から見せて末尾を省略 (ドライブ/http から読めるように)。全文はツールチップ */
 .temp-path-path {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  direction: rtl;
-  text-align: left;
 }
 
 /* 一時パスのグループ表示 */

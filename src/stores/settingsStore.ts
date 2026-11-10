@@ -61,6 +61,8 @@ export interface Settings {
   quickOpenHotkey: string;
   /** 文字色: auto=テーマの明暗から白/黒を自動選択、black/white=固定 */
   textColorMode: "auto" | "black" | "white";
+  /** タスクダイアログの配色: 明るいグレー固定 / テーマに合わせる */
+  tasksDialogColor: "gray" | "theme";
   /** Copilotチャットのモデル (空 = CLIの既定/auto) */
   copilotModel: string;
   /** Copilot CLIの場所 (copilot.exe か npm-loader.js のパス。空 = 自動検出) */
@@ -115,6 +117,7 @@ const DEFAULT_SETTINGS: Settings = {
   themeVividness: 1,
   quickOpenHotkey: "Ctrl+Shift+Space",
   textColorMode: "auto",
+  tasksDialogColor: "gray",
   copilotModel: "",
   copilotPath: "",
   copilotModelList: [],
@@ -207,6 +210,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       themeVividness: s.themeVividness,
       quickOpenHotkey: s.quickOpenHotkey,
       textColorMode: s.textColorMode,
+      tasksDialogColor: s.tasksDialogColor,
       copilotModel: s.copilotModel,
       copilotPath: s.copilotPath,
       copilotModelList: s.copilotModelList,

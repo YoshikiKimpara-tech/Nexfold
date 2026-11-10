@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
 import { openPathShell, pathKind, setClipboardText } from "../../ipc/commands";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
+import { useSettingsStore } from "../../stores/settingsStore";
 import { sortTasks, useTaskStore, type TaskItem } from "../../stores/taskStore";
 import { useTabsStore } from "../../stores/tabsStore";
 import { isUrl, useTempPathsStore, type TempGroup } from "../../stores/tempPathsStore";
@@ -437,6 +438,8 @@ export function TasksDialog() {
   const dialog = useUiStore((s) => s.dialog);
   const closeDialog = useUiStore((s) => s.closeDialog);
   const isOpen = dialog?.kind === "tasks";
+  // 配色: 明るいグレー固定 (gray) / テーマに合わせる (theme)
+  const colorMode = useSettingsStore((s) => s.tasksDialogColor);
 
   // Copilotがチャット経由で書き換えている可能性があるので、開くたびに読み直す
   useEffect(() => {
@@ -459,7 +462,10 @@ export function TasksDialog() {
 
   return (
     <div className="dialog-backdrop" onMouseDown={closeDialog}>
-      <div className="dialog tasks-dialog" onMouseDown={(e) => e.stopPropagation()}>
+      <div
+        className={clsx("dialog tasks-dialog", colorMode === "gray" && "gray")}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         <div className="dialog-title">{ja.tasks.dialogTitle}</div>
 
         <div className="tasks-columns">
