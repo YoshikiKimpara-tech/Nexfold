@@ -2821,10 +2821,62 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   color: var(--color-text-muted);
 }
 
-.task-item.open > .task-row {
-  background: var(--color-bg-hover);
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
+/* タスク1件はカード (ダイアログ背景より少し明るい)。行ホバーの色はカード側で出す */
+.tasks-col-body.cleanup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 2px;
+}
+
+.task-item {
+  background: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  flex: none;
+}
+
+.task-item:hover {
+  border-color: var(--color-text-muted);
+}
+
+.task-item.done {
+  opacity: 0.7;
+}
+
+.task-item > .task-row {
+  padding: 6px 8px;
+}
+
+.task-item > .task-row:hover {
+  background: none;
+}
+
+/* 編集フォーム (タイトル+期限 / メモ / 保存・キャンセル) */
+.task-item.editing {
+  border-color: var(--color-accent);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.task-edit-row {
+  display: flex;
+  gap: 8px;
+}
+
+.task-edit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.task-edit-hint {
+  margin-right: auto;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
 }
 
 /* タイトル・メモの文字はマウスで範囲選択→Ctrl+Cでコピーできるようにする (全体のuser-select:noneを打ち消す) */
@@ -2845,10 +2897,9 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 }
 
 .task-note {
-  margin: 0 8px 4px 30px;
-  padding: 6px 10px;
-  border-left: 2px solid var(--color-border);
-  background: var(--color-bg-hover);
+  margin: 0;
+  padding: 6px 10px 8px 32px;
+  border-top: 1px solid var(--color-border);
   border-radius: 0 0 var(--radius) var(--radius);
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
@@ -2956,6 +3007,7 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 }
 
 .temp-group {
+  background: var(--color-bg-tertiary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   padding: 6px 8px 8px;

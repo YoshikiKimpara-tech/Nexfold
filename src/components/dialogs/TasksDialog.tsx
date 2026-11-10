@@ -5,16 +5,17 @@ import {
   Folder,
   FolderInput,
   Globe,
+  Pencil,
   SquareArrowOutUpRight,
   StickyNote,
   Trash2,
 } from "lucide-react";
 import clsx from "clsx";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
 import { openPathShell, pathKind, setClipboardText } from "../../ipc/commands";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
-import { sortTasks, useTaskStore } from "../../stores/taskStore";
+import { sortTasks, useTaskStore, type TaskItem } from "../../stores/taskStore";
 import { useTabsStore } from "../../stores/tabsStore";
 import { isUrl, useTempPathsStore, type TempGroup } from "../../stores/tempPathsStore";
 import { appConfirm, useUiStore } from "../../stores/uiStore";
@@ -27,6 +28,74 @@ function todayStr(): string {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
+/** タスク1件の編集フォーム (タイトル / 期限 / メモ)。Enter で保存 (メモは Ctrl+Enter)、Esc でやめる */
+function TaskEditor({ task, onDone }: { task: TaskItem; onDone: () => void }) {
+  const [title, setTitle] = useState(task.title);
+  const [note, setNote] = useState(task.note);
+  const [due, setDue] = useState(task.due);
+  const titleRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    titleRef.current?.focus();
+    titleRef.current?.select();
+  }, []);
+  const save = () => {
+    if (!title.trim()) return;
+    useTaskStore.getState().update(task.id, title, note, due);
+    onDone();
+  };
+  // Esc はダイアログを閉じる window のリスナーより先に受けて、編集の取りやめに使う
+  const onKey = (e: React.KeyboardEvent, enterSaves: boolean) => {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      onDone();
+    } else if (e.key === "Enter" && (enterSaves || e.ctrlKey)) {
+      e.preventDefault();
+      save();
+    }
+  };
+  return (
+    <div className="task-item editing">
+      <div className="task-edit-row">
+        <input
+          ref={titleRef}
+          value={title}
+          placeholder={ja.tasks.titlePlaceholder}
+          spellCheck={false}
+          style={{ flex: 1, minWidth: 0 }}
+          onChange={(e) => setTitle(e.target.value)}
+          onKeyDown={(e) => onKey(e, true)}
+        />
+        <input
+          type="date"
+          value={due}
+          title={ja.tasks.dueLabel}
+          onChange={(e) => setDue(e.target.value)}
+          onKeyDown={(e) => onKey(e, true)}
+        />
+      </div>
+      <textarea
+        className="task-input"
+        value={note}
+        placeholder={ja.tasks.editNotePlaceholder}
+        spellCheck={false}
+        rows={Math.min(8, Math.max(2, note.split("\n").length))}
+        onChange={(e) => setNote(e.target.value)}
+        onKeyDown={(e) => onKey(e, false)}
+      />
+      <div className="task-edit-actions">
+        <span className="task-edit-hint">{ja.tasks.editHint}</span>
+        <button className="button secondary" onClick={onDone}>
+          {ja.tasks.cancel}
+        </button>
+        <button className="button primary" disabled={!title.trim()} onClick={save}>
+          {ja.tasks.save}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function TasksColumn() {
   const tasks = useTaskStore((s) => s.tasks);
   const [title, setTitle] = useState("");
@@ -34,6 +103,8 @@ function TasksColumn() {
   const [due, setDue] = useState("");
   /** メモを開いているタスクのid */
   const [openNotes, setOpenNotes] = useState<Set<string>>(() => new Set());
+  /** 編集中のタスクのid (一度に1件) */
+  const [editingId, setEditingId] = useState<string | null>(null);
   const today = todayStr();
   const add = () => {
     if (!title.trim()) return;
@@ -60,8 +131,11 @@ function TasksColumn() {
           {sortTasks(tasks).map((t) => {
             const hasNote = !!t.note;
             const open = hasNote && openNotes.has(t.id);
+            if (editingId === t.id) {
+              return <TaskEditor key={t.id} task={t} onDone={() => setEditingId(null)} />;
+            }
             return (
-            <div key={t.id} className={open ? "task-item open" : "task-item"}>
+            <div key={t.id} className={clsx("task-item", open && "open", t.done && "done")}>
             <div className="cleanup-row task-row">
               <input
                 type="checkbox"
@@ -106,6 +180,13 @@ function TasksColumn() {
                   {t.due === today && !t.done ? ja.tasks.today : t.due}
                 </span>
               )}
+              <button
+                className="icon-button"
+                title={ja.tasks.edit}
+                onClick={() => setEditingId(t.id)}
+              >
+                <Pencil size={14} />
+              </button>
               <button
                 className="icon-button"
                 title={ja.tasks.remove}

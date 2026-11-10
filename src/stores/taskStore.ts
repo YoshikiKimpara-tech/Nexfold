@@ -25,6 +25,8 @@ interface TaskState {
   /** ファイルから読み直す (Copilotがチャット経由で書き換えた後の反映用) */
   reload: () => Promise<void>;
   add: (title: string, note: string, due: string) => void;
+  /** タイトル・メモ・期限を書き換える (タイトルが空なら何もしない) */
+  update: (id: string, title: string, note: string, due: string) => void;
   toggle: (id: string) => void;
   remove: (id: string) => void;
 }
@@ -72,6 +74,11 @@ export function sortTasks(tasks: TaskItem[]): TaskItem[] {
   });
 }
 
+/** タイトルは1行に潰す */
+const normTitle = (title: string) => title.replace(/\s+/g, " ").trim();
+/** メモは複数行OK。改行コードは LF に揃える */
+const normNote = (note: string) => note.replace(/\r\n?/g, "\n").trim();
+
 export const useTaskStore = create<TaskState>((set, get) => {
   const save = (tasks: TaskItem[]) => {
     set({ tasks });
@@ -107,20 +114,27 @@ export const useTaskStore = create<TaskState>((set, get) => {
     },
 
     add: (title, note, due) => {
-      const t = title.replace(/\s+/g, " ").trim();
+      const t = normTitle(title);
       if (!t) return;
       save([
         ...get().tasks,
         {
           id: crypto.randomUUID(),
           title: t,
-          // メモは複数行OK。改行コードは LF に揃える
-          note: note.replace(/\r\n?/g, "\n").trim(),
+          note: normNote(note),
           due,
           done: false,
           createdAt: new Date().toISOString(),
         },
       ]);
+    },
+
+    update: (id, title, note, due) => {
+      const t = normTitle(title);
+      if (!t) return;
+      save(
+        get().tasks.map((x) => (x.id === id ? { ...x, title: t, note: normNote(note), due } : x)),
+      );
     },
 
     toggle: (id) => {
