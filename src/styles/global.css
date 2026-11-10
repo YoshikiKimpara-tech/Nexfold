@@ -2695,14 +2695,15 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   border-bottom-right-radius: 0;
 }
 
-/* 選択中 (Ctrl+C のコピー対象)。アクセント色を薄く敷く */
-.task-item.selected > .task-row,
-.task-item.selected.open > .task-row {
-  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+/* タイトル・メモの文字はマウスで範囲選択→Ctrl+Cでコピーできるようにする (全体のuser-select:noneを打ち消す) */
+.task-row .task-title,
+.task-note {
+  user-select: text;
+  cursor: text;
 }
 
-.task-item.selected.open > .task-note {
-  border-left-color: var(--color-accent);
+.task-row .task-title.has-note {
+  cursor: pointer;
 }
 
 .tasks-copy-hint {
