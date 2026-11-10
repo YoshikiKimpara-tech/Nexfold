@@ -56,6 +56,8 @@ export interface ChatSession {
   pendingDirNote?: boolean;
   /** 送信待ちの添付ファイル (📎ボタン / ペインからのD&D / 画像の貼り付け) */
   pendingAttachments: string[];
+  /** 入力欄の下書き (タブを切り替えて ChatView が外れても消えないようセッション側に持つ) */
+  draft: string;
   /** Copilot が広告するスラッシュコマンド (起動後に届く。スキルも含む)。入力欄の「/」候補に使う */
   commands: CopilotCommand[];
 }
@@ -73,6 +75,7 @@ interface ChatState {
   /** 添付候補を追加する (重複は無視) */
   addAttachments: (chatId: string, paths: string[]) => void;
   removeAttachment: (chatId: string, path: string) => void;
+  setDraft: (chatId: string, text: string) => void;
   cancel: (chatId: string) => void;
   dispose: (chatId: string) => void;
   /** イベント受信: 応答チャンク追記 */
@@ -208,6 +211,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         restored: !!restore,
         createdAt: restore?.createdAt || new Date().toISOString(),
         pendingAttachments: [],
+        draft: "",
         commands: [],
       };
       set((s) => ({ sessions: { ...s.sessions, [chatId]: session } }));
@@ -247,6 +251,10 @@ export const useChatStore = create<ChatState>((set, get) => {
       patch(chatId, {
         pendingAttachments: session.pendingAttachments.filter((p) => p !== path),
       });
+    },
+
+    setDraft: (chatId, text) => {
+      if (get().sessions[chatId]) patch(chatId, { draft: text });
     },
 
     send: (chatId, text) => {

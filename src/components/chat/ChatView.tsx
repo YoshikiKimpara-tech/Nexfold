@@ -224,7 +224,9 @@ export function ChatView({ chatId }: Props) {
   const chatBotBg = useSettingsStore((s) => s.chatBotBg);
   const chatBotFg = useSettingsStore((s) => s.chatBotFg);
   const settingsModel = useSettingsStore((s) => s.copilotModel);
-  const [input, setInput] = useState("");
+  // 下書きはセッション (chatStore) に持つ。タブを切り替えて ChatView が外れても消えない
+  const input = useChatStore((s) => s.sessions[chatId]?.draft ?? "");
+  const setInput = (text: string) => useChatStore.getState().setDraft(chatId, text);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const attachments = session?.pendingAttachments ?? [];
