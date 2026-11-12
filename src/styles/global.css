@@ -3102,6 +3102,66 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   height: 26px;
 }
 
+/* 別名付きの項目: 別名を主に、パス/URLは後ろに小さく薄く */
+.temp-path-label {
+  font-weight: 600;
+}
+
+.temp-path-sub {
+  margin-left: 8px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+/* 項目の編集フォーム (別名 / パス・URL / メモ)。タスクの編集と同じ見た目 */
+.temp-entry-editing {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  margin: 2px 0;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius);
+}
+
+.temp-entry-editing input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* メモのポップアップ: ボタンに寄せて固定表示 (スクロール領域に切られないよう fixed)。文字は選択してコピーできる */
+.temp-note-pop {
+  position: fixed;
+  z-index: 10;
+  width: 320px;
+  max-width: calc(100vw - 16px);
+  display: flex;
+  flex-direction: column;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border-hover);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+}
+
+.temp-note-text {
+  padding: 8px 10px;
+  max-height: 200px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  line-height: 1.5;
+  user-select: text;
+  cursor: text;
+}
+
+.temp-note-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 2px 4px;
+  border-top: 1px solid var(--color-border);
+}
+
 /* チャット: 回答のアクション (ホバーで表示) */
 .chat-assistant-block {
   max-width: 86%;

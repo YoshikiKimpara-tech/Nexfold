@@ -14,12 +14,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "{{SCRIPT}}" <command> [opti
 
 ## コマンド
 
-- `list` — 全グループと中身 (id, name, entries[].value)
+- `list` — 全グループと中身 (id, name, entries[].value / label / note)
 - `add-group -Name "<グループ名>"` — グループを作る (同名があればそれを返す)
 - `rename-group (-Id <id> | -Find "<名前>") -Name "<新しい名前>"`
 - `remove-group (-Id <id> | -Find "<名前>")` — グループを中身ごと削除
-- `add -Group "<グループ名 または id>" -Value "<フルパス または http(s) URL>"` — 項目を登録 (グループがなければ作る)
-- `remove (-Id <項目id または先頭8文字> | -Find "<パス/URLの一部>")` — 項目を削除
+- `add -Group "<グループ名 または id>" -Value "<フルパス または http(s) URL>" [-Label "<別名>"] [-Note "<メモ>"]`
+  — 項目を登録 (グループがなければ作る)。同じ value が既にあれば、別名・メモだけ補う
+- `set (-Id <項目id または先頭8文字> | -Find "<パス/URL/別名の一部>") [-Label "<別名>" | -ClearLabel] [-Note "<メモ>" | -ClearNote] [-Value "<新しいパス/URL>"]`
+  — 項目の別名・メモ・パスを変える
+- `remove (-Id <項目id または先頭8文字> | -Find "<パス/URL/別名の一部>")` — 項目を削除
+
+項目には **別名 (label)** と **メモ (note)** を付けられる。別名はお気に入りの表示名と同じ役割で、一覧ではパスの代わりに表示される。
+メモは行の付箋ボタンで小さなポップアップに出る自由テキスト (ID やアカウント名の控えなど。複数行可)。
+ユーザーが「○○という名前で」「△△と呼んで」と言ったら `-Label`、「メモに〜と書いて」「〜を控えておいて」と言ったら `-Note` を使う。
 
 ## 手順
 
@@ -27,4 +34,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "{{SCRIPT}}" <command> [opti
 2. `-Value` にはフォルダ/ファイルの**フルパス**か URL を入れる。相対パスや名前だけ (例: "report") は登録しない。
    ユーザーが名前しか言っていないときは、フルパスか URL を聞き返す
 3. 「グループXのパスを開いて」と言われたら `list` で value を調べ、フォルダ/ファイルは shell で `explorer`、URL は `start` で開く
-4. `ok` が false なら `error` を読んで直して再実行する。成功したら何をしたかを短く報告する
+4. 「○○のメモを教えて」と言われたら `list` の note を答える (別名でも探せる)
+5. `ok` が false なら `error` を読んで直して再実行する。成功したら何をしたかを短く報告する

@@ -7,17 +7,23 @@ import {
   Globe,
   Pencil,
   SquareArrowOutUpRight,
+  StickyNote,
   Trash2,
 } from "lucide-react";
 import clsx from "clsx";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { ja } from "../../i18n/ja";
 import { openPathShell, pathKind, setClipboardText } from "../../ipc/commands";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { sortTasks, useTaskStore, type TaskItem } from "../../stores/taskStore";
 import { useTabsStore } from "../../stores/tabsStore";
-import { isUrl, useTempPathsStore, type TempGroup } from "../../stores/tempPathsStore";
+import {
+  isUrl,
+  useTempPathsStore,
+  type TempEntry,
+  type TempGroup,
+} from "../../stores/tempPathsStore";
 import { appConfirm, useUiStore } from "../../stores/uiStore";
 
 /** ローカル日付の YYYY-MM-DD (期限比較用。UTCずれを避けるため toISOString は使わない) */
@@ -264,9 +270,153 @@ function openEntry(value: string, closeDialog: () => void) {
   });
 }
 
+/** 一時パス1件の編集フォーム (別名 / パス・URL / メモ)。Enter で保存 (メモは Ctrl+Enter)、Esc でやめる */
+function TempEntryEditor({
+  groupId,
+  entry,
+  onDone,
+}: {
+  groupId: string;
+  entry: TempEntry;
+  onDone: () => void;
+}) {
+  const [label, setLabel] = useState(entry.label ?? "");
+  const [value, setValue] = useState(entry.value);
+  const [note, setNote] = useState(entry.note ?? "");
+  const labelRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    labelRef.current?.focus();
+    labelRef.current?.select();
+  }, []);
+  const save = () => {
+    if (!value.trim()) return;
+    useTempPathsStore.getState().updateEntry(groupId, entry.id, { value, label, note });
+    onDone();
+  };
+  // Esc はダイアログを閉じる window のリスナーより先に受けて、編集の取りやめに使う
+  const onKey = (e: React.KeyboardEvent, enterSaves: boolean) => {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      onDone();
+    } else if (e.key === "Enter" && (enterSaves || e.ctrlKey)) {
+      e.preventDefault();
+      save();
+    }
+  };
+  return (
+    <div className="temp-entry-editing">
+      <input
+        ref={labelRef}
+        value={label}
+        placeholder={ja.tempPaths.labelPlaceholder}
+        spellCheck={false}
+        onChange={(e) => setLabel(e.target.value)}
+        onKeyDown={(e) => onKey(e, true)}
+      />
+      <input
+        value={value}
+        placeholder={ja.tempPaths.valuePlaceholder}
+        spellCheck={false}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => onKey(e, true)}
+      />
+      <textarea
+        className="task-input"
+        value={note}
+        placeholder={ja.tempPaths.notePlaceholder}
+        rows={3}
+        spellCheck={false}
+        onChange={(e) => setNote(e.target.value)}
+        onKeyDown={(e) => onKey(e, false)}
+      />
+      <div className="task-edit-actions">
+        <span className="task-edit-hint">{ja.tempPaths.editHint}</span>
+        <button className="button secondary" onClick={onDone}>
+          {ja.tempPaths.cancel}
+        </button>
+        <button className="button primary" disabled={!value.trim()} onClick={save}>
+          {ja.tempPaths.save}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** メモの小さなポップアップ。ボタンの下 (入らなければ上) に固定表示し、外側クリック / Esc で閉じる */
+function TempNotePopover({
+  anchor,
+  note,
+  onClose,
+  onEdit,
+}: {
+  anchor: HTMLElement;
+  note: string;
+  onClose: () => void;
+  onEdit: () => void;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (ref.current?.contains(t) || anchor.contains(t)) return;
+      onClose();
+    };
+    // Esc はダイアログを閉じる window のリスナー (bubble) より先に capture で受け止める
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onClose();
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [anchor, onClose]);
+
+  const r = anchor.getBoundingClientRect();
+  const maxH = 260;
+  const below = r.bottom + 4 + maxH <= window.innerHeight - 8;
+  const style: CSSProperties = {
+    right: Math.max(8, window.innerWidth - r.right),
+    ...(below ? { top: r.bottom + 4 } : { bottom: window.innerHeight - r.top + 4 }),
+  };
+  return (
+    <div ref={ref} className="temp-note-pop" style={style}>
+      <div className="temp-note-text">{note}</div>
+      <div className="temp-note-actions">
+        <button
+          className="icon-button"
+          title={ja.tempPaths.noteCopy}
+          onClick={() => {
+            void setClipboardText(note);
+            useFileOpsStore.getState().finishOp("", ja.tempPaths.noteCopied);
+          }}
+        >
+          <Copy size={14} />
+        </button>
+        <button className="icon-button" title={ja.tempPaths.edit} onClick={onEdit}>
+          <Pencil size={14} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function TempGroupBlock({ group }: { group: TempGroup }) {
   const closeDialog = useUiStore((s) => s.closeDialog);
   const [value, setValue] = useState("");
+  // 別名・メモを編集中の項目 (一度に1件)
+  const [editingId, setEditingId] = useState<string | null>(null);
+  // メモのポップアップを開いている項目とそのボタン (位置決めに使う)
+  const [notePop, setNotePop] = useState<{ id: string; anchor: HTMLElement } | null>(null);
+  const closeNotePop = useCallback(() => setNotePop(null), []);
+  const startEdit = (id: string) => {
+    setNotePop(null);
+    setEditingId(id);
+  };
 
   const add = () => {
     if (!value.trim()) return;
@@ -320,16 +470,56 @@ function TempGroupBlock({ group }: { group: TempGroup }) {
           {group.entries.length === 0 && (
             <div className="temp-group-empty">{ja.tempPaths.emptyGroup}</div>
           )}
-          {group.entries.map((e) => (
+          {group.entries.map((e) =>
+            editingId === e.id ? (
+              <TempEntryEditor
+                key={e.id}
+                groupId={group.id}
+                entry={e}
+                onDone={() => setEditingId(null)}
+              />
+            ) : (
         <div key={e.id} className="cleanup-row temp-path-row">
           {isUrl(e.value) ? (
             <Globe size={13} color="var(--color-text-muted)" />
           ) : (
             <Folder size={13} color="var(--color-text-muted)" />
           )}
-          <span className="label temp-path-path" title={e.value}>
-            {e.value}
+          <span
+            className="label temp-path-path"
+            title={e.label ? `${e.label}\n${e.value}` : e.value}
+          >
+            {e.label ? (
+              <>
+                <span className="temp-path-label">{e.label}</span>
+                <span className="temp-path-sub">{e.value}</span>
+              </>
+            ) : (
+              e.value
+            )}
           </span>
+          <button
+            className={clsx("icon-button", e.note && "active")}
+            title={e.note ? ja.tempPaths.note : ja.tempPaths.noteEmpty}
+            onClick={(ev) => {
+              if (!e.note) {
+                startEdit(e.id);
+                return;
+              }
+              const anchor = ev.currentTarget;
+              setNotePop((cur) => (cur?.id === e.id ? null : { id: e.id, anchor }));
+            }}
+          >
+            <StickyNote size={14} />
+          </button>
+          {notePop?.id === e.id && e.note && (
+            <TempNotePopover
+              anchor={notePop.anchor}
+              note={e.note}
+              onClose={closeNotePop}
+              onEdit={() => startEdit(e.id)}
+            />
+          )}
           <button
             className="icon-button"
             title={ja.tempPaths.open}
@@ -349,13 +539,21 @@ function TempGroupBlock({ group }: { group: TempGroup }) {
           </button>
           <button
             className="icon-button"
+            title={ja.tempPaths.edit}
+            onClick={() => startEdit(e.id)}
+          >
+            <Pencil size={14} />
+          </button>
+          <button
+            className="icon-button"
             title={ja.tempPaths.remove}
             onClick={() => useTempPathsStore.getState().removeEntry(group.id, e.id)}
           >
             <Trash2 size={14} />
           </button>
         </div>
-          ))}
+            ),
+          )}
 
           <div className="temp-group-add">
             <input

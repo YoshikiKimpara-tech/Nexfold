@@ -8,6 +8,10 @@ export interface TempEntry {
   id: string;
   value: string;
   createdAt: string;
+  /** 別名 (お気に入りの表示名と同じ役割。空なら value をそのまま表示) */
+  label?: string;
+  /** 小さなポップアップで見せるメモ (ID/パスワードの控えなど。複数行OK) */
+  note?: string;
 }
 
 /** お気に入りに入れるほどでもない、一時的なパス/URLのグループ (例: 2026/10/10の作業) */
@@ -33,9 +37,18 @@ interface TempPathsState {
   toggleGroup: (groupId: string) => void;
   addEntry: (groupId: string, value: string) => void;
   removeEntry: (groupId: string, entryId: string) => void;
+  /** 項目の値/別名/メモを書き換える (空の value は無視、空の label/note はキーごと消す) */
+  updateEntry: (
+    groupId: string,
+    entryId: string,
+    patch: { value?: string; label?: string; note?: string },
+  ) => void;
 }
 
 export const isUrl = (value: string) => /^https?:\/\//i.test(value.trim());
+
+/** メモは改行を LF に揃えて前後の空行を落とす */
+const normNote = (s: string) => s.replace(/\r\n?/g, "\n").trim();
 
 /** Copilotが書いたJSONも受け入れられるよう、型を強制しつつ不正な要素は捨てる */
 function sanitize(raw: unknown): TempGroup[] {
@@ -52,10 +65,14 @@ function sanitize(raw: unknown): TempGroup[] {
       const eo = e as Record<string, unknown>;
       const value = typeof eo.value === "string" ? eo.value.trim() : "";
       if (!value) continue;
+      const label = typeof eo.label === "string" ? eo.label.trim() : "";
+      const note = typeof eo.note === "string" ? normNote(eo.note) : "";
       entries.push({
         id: typeof eo.id === "string" && eo.id ? eo.id : crypto.randomUUID(),
         value,
         createdAt: typeof eo.createdAt === "string" ? eo.createdAt : new Date().toISOString(),
+        ...(label ? { label } : {}),
+        ...(note ? { note } : {}),
       });
     }
     out.push({
@@ -167,6 +184,36 @@ export const useTempPathsStore = create<TempPathsState>((set, get) => {
       update(
         get().groups.map((g) =>
           g.id === groupId ? { ...g, entries: g.entries.filter((e) => e.id !== entryId) } : g,
+        ),
+      );
+    },
+
+    updateEntry: (groupId, entryId, patch) => {
+      update(
+        get().groups.map((g) =>
+          g.id === groupId
+            ? {
+                ...g,
+                entries: g.entries.map((e) => {
+                  if (e.id !== entryId) return e;
+                  const next: TempEntry = { ...e };
+                  if (patch.value !== undefined && patch.value.trim()) {
+                    next.value = patch.value.trim();
+                  }
+                  if (patch.label !== undefined) {
+                    const label = patch.label.trim();
+                    if (label) next.label = label;
+                    else delete next.label;
+                  }
+                  if (patch.note !== undefined) {
+                    const note = normNote(patch.note);
+                    if (note) next.note = note;
+                    else delete next.note;
+                  }
+                  return next;
+                }),
+              }
+            : g,
         ),
       );
     },
