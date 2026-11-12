@@ -2826,6 +2826,7 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   flex-direction: column;
   gap: 6px;
   padding-bottom: 2px;
+  overflow-x: hidden; /* 完了の演出中にはみ出しても横スクロールバーを出さない */
 }
 
 /* タスクダイアログの配色は設定 (tasksDialogColor) で選ぶ。
@@ -2919,6 +2920,128 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   margin: 4px 8px 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* 「完了済み N 件を表示」の文字リンク */
+.tasks-copy-hint .link-button {
+  margin-left: auto;
+  color: var(--color-accent);
+  font-size: var(--font-size-small);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* 完了ボタン (チェックボックスの代わり)。押すとお祝いの演出のあと一覧から消える */
+.task-complete-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 8px 0 6px;
+  border: 1px solid var(--color-accent);
+  border-radius: 999px;
+  color: var(--color-accent);
+  background: transparent;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.task-complete-btn:hover {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.task-complete-btn:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* カードの枠 (grid-template-rows を 1fr→0fr にすると高さを測らずに縮めて消せる) */
+.task-slot {
+  flex: none;
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 0.3s ease,
+    margin-bottom 0.3s ease;
+}
+
+.task-slot > * {
+  min-height: 0;
+}
+
+.task-slot.collapsing {
+  grid-template-rows: 0fr;
+  margin-bottom: -6px; /* 一覧の gap ぶん */
+}
+
+.task-slot.collapsing > .task-item {
+  overflow: hidden;
+  opacity: 0;
+  border-color: transparent;
+  transition: opacity 0.2s ease;
+}
+
+/* 完了のお祝い: カードの枠がアクセント色に光って広がり (scale は横スクロールを生むので使わない)、紙吹雪が飛ぶ */
+.task-item.celebrating {
+  position: relative;
+  z-index: 2;
+  border-color: var(--color-accent);
+  animation: task-celebrate-pop 0.7s ease-out forwards;
+}
+
+@keyframes task-celebrate-pop {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 70%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--color-accent) 0%, transparent);
+  }
+}
+
+.task-confetti {
+  position: fixed; /* left/top は発射点 (完了ボタンの右端) をインラインで指定 */
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.task-confetti-piece {
+  position: absolute;
+  left: -3px;
+  top: -5px;
+  width: 6px;
+  height: 10px;
+  border-radius: 1px;
+  opacity: 0;
+  animation: task-confetti-fly 0.9s cubic-bezier(0.15, 0.7, 0.4, 1) forwards;
+}
+
+.task-confetti-piece.round {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+@keyframes task-confetti-fly {
+  0% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    /* 飛んだ先からすこし落ちながら消える */
+    transform: translate(var(--dx), calc(var(--dy) + 60px)) rotate(var(--rot)) scale(0.8);
+    opacity: 0;
+  }
 }
 
 .task-note {

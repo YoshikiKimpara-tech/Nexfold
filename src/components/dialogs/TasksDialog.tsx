@@ -1,4 +1,5 @@
 import {
+  Check,
   ChevronDown,
   ChevronRight,
   Copy,
@@ -11,7 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import clsx from "clsx";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ja } from "../../i18n/ja";
 import { openPathShell, pathKind, setClipboardText } from "../../ipc/commands";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
@@ -102,6 +103,52 @@ function TaskEditor({ task, onDone }: { task: TaskItem; onDone: () => void }) {
   );
 }
 
+/** 完了のお祝い: クラッカーのように紙吹雪が弾ける (CSSアニメーション。向き・距離・色・形は毎回ランダム) */
+const CONFETTI_COLORS = ["#f94144", "#f3722c", "#f9c74f", "#90be6d", "#43aa8b", "#577590", "#f72585"];
+function Confetti({ origin }: { origin: { x: number; y: number } }) {
+  const pieces = useMemo(
+    () =>
+      Array.from({ length: 36 }, (_, i) => {
+        // 右上〜左上に扇状に飛ばす (画面座標なので上は負)
+        const angle = ((-170 + Math.random() * 160) * Math.PI) / 180;
+        const dist = 70 + Math.random() * 130;
+        return {
+          i,
+          dx: Math.cos(angle) * dist,
+          dy: Math.sin(angle) * dist,
+          rot: (Math.random() - 0.5) * 900,
+          color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+          round: i % 4 === 0,
+          delay: Math.random() * 80,
+        };
+      }),
+    [],
+  );
+  return (
+    <div className="task-confetti" style={{ left: origin.x, top: origin.y }} aria-hidden>
+      {pieces.map((p) => (
+        <span
+          key={p.i}
+          className={clsx("task-confetti-piece", p.round && "round")}
+          style={
+            {
+              "--dx": `${p.dx}px`,
+              "--dy": `${p.dy}px`,
+              "--rot": `${p.rot}deg`,
+              background: p.color,
+              animationDelay: `${p.delay}ms`,
+            } as CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
+/** 完了ボタンを押してから一覧から消えるまでの演出時間 (ms): 紙吹雪 → カードが縮んで消える */
+const CELEBRATE_BURST_MS = 950;
+const CELEBRATE_COLLAPSE_MS = 300;
+
 function TasksColumn() {
   const tasks = useTaskStore((s) => s.tasks);
   const [title, setTitle] = useState("");
@@ -111,7 +158,31 @@ function TasksColumn() {
   const [openNotes, setOpenNotes] = useState<Set<string>>(() => new Set());
   /** 編集中のタスクのid (一度に1件) */
   const [editingId, setEditingId] = useState<string | null>(null);
+  /** 完了済みを一覧の下に出すか (既定は隠す) */
+  const [showDone, setShowDone] = useState(false);
+  /** 完了のお祝い中のタスク (burst=紙吹雪 / collapse=縮んで消える)。終わったら done にする。
+      origin は紙吹雪の発射点 (完了ボタンの右端、画面座標) */
+  const [celebrating, setCelebrating] = useState<{
+    id: string;
+    phase: "burst" | "collapse";
+    origin: { x: number; y: number };
+  } | null>(null);
   const today = todayStr();
+  const complete = (id: string, button: HTMLElement) => {
+    if (celebrating) return;
+    const r = button.getBoundingClientRect();
+    const origin = { x: r.right, y: r.top + r.height / 2 };
+    setCelebrating({ id, phase: "burst", origin });
+    window.setTimeout(() => setCelebrating({ id, phase: "collapse", origin }), CELEBRATE_BURST_MS);
+    window.setTimeout(() => {
+      const t = useTaskStore.getState().tasks.find((x) => x.id === id);
+      if (t && !t.done) useTaskStore.getState().toggle(id);
+      setCelebrating(null);
+    }, CELEBRATE_BURST_MS + CELEBRATE_COLLAPSE_MS);
+  };
+  const activeTasks = sortTasks(tasks.filter((t) => !t.done));
+  const doneTasks = sortTasks(tasks.filter((t) => t.done));
+  const listed = showDone ? [...activeTasks, ...doneTasks] : activeTasks;
   const add = () => {
     if (!title.trim()) return;
     useTaskStore.getState().add(title, note, due);
@@ -130,24 +201,47 @@ function TasksColumn() {
   return (
     <div className="tasks-col">
       <div className="tasks-col-title">{ja.tasks.title}</div>
+      {/* 紙吹雪はスクロール領域に切られないよう、画面座標の固定位置に一覧の外から描く */}
+      {celebrating?.phase === "burst" && <Confetti origin={celebrating.origin} />}
       {tasks.length === 0 ? (
         <div className="cleanup-hint tasks-col-body">{ja.tasks.empty}</div>
       ) : (
         <div className="cleanup-list tasks-col-body">
-          {sortTasks(tasks).map((t) => {
+          {activeTasks.length === 0 && <div className="cleanup-hint">{ja.tasks.allDone}</div>}
+          {listed.map((t) => {
             const hasNote = !!t.note;
             const open = hasNote && openNotes.has(t.id);
+            const celeb = celebrating?.id === t.id ? celebrating.phase : null;
             if (editingId === t.id) {
-              return <TaskEditor key={t.id} task={t} onDone={() => setEditingId(null)} />;
+              return (
+                <div key={t.id} className="task-slot">
+                  <TaskEditor task={t} onDone={() => setEditingId(null)} />
+                </div>
+              );
             }
             return (
-            <div key={t.id} className={clsx("task-item", open && "open", t.done && "done")}>
+            <div key={t.id} className={clsx("task-slot", celeb === "collapse" && "collapsing")}>
+            <div
+              className={clsx("task-item", open && "open", t.done && "done", celeb && "celebrating")}
+            >
             <div className="cleanup-row task-row">
-              <input
-                type="checkbox"
-                checked={t.done}
-                onChange={() => useTaskStore.getState().toggle(t.id)}
-              />
+              {t.done ? (
+                <input
+                  type="checkbox"
+                  checked
+                  title={ja.tasks.undo}
+                  onChange={() => useTaskStore.getState().toggle(t.id)}
+                />
+              ) : (
+                <button
+                  className="task-complete-btn"
+                  title={ja.tasks.completeTitle}
+                  onClick={(ev) => complete(t.id, ev.currentTarget)}
+                >
+                  <Check size={12} strokeWidth={3} />
+                  {ja.tasks.complete}
+                </button>
+              )}
               {/* メモ付きはタイトルをクリックで開閉 (一覧にはタイトルだけ出す)。
                   文字をドラッグして範囲選択した直後のクリックでは開閉しない (選択→Ctrl+Cでコピーできるように) */}
               <span
@@ -202,9 +296,17 @@ function TasksColumn() {
             </div>
             {open && <div className="task-note">{t.note}</div>}
             </div>
+            </div>
             );
           })}
-          <div className="tasks-copy-hint">{ja.tasks.copyHint}</div>
+          <div className="tasks-copy-hint">
+            {ja.tasks.copyHint}
+            {doneTasks.length > 0 && (
+              <button className="link-button" onClick={() => setShowDone((v) => !v)}>
+                {showDone ? ja.tasks.hideDone(doneTasks.length) : ja.tasks.showDone(doneTasks.length)}
+              </button>
+            )}
+          </div>
         </div>
       )}
 
