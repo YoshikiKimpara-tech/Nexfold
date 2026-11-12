@@ -35,6 +35,37 @@ function todayStr(): string {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
+/** 文中の http(s) URL をブラウザで開くリンクにする (タイトルに雑に URL だけ書いたときなど)。
+    末尾の句読点・閉じ括弧は URL に含めない */
+const URL_RE = /https?:\/\/[^\s<>"'）」』】、。]+/g;
+function Linkify({ text }: { text: string }) {
+  const parts: React.ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(URL_RE)) {
+    const start = m.index ?? 0;
+    const url = m[0].replace(/[.,;:!?)]+$/, "");
+    if (start > last) parts.push(text.slice(last, start));
+    parts.push(
+      <a
+        key={start}
+        className="task-link"
+        href={url}
+        title={url}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation(); // タイトルクリックのメモ開閉を起こさない
+          void openPathShell(url).catch(() => {});
+        }}
+      >
+        {url}
+      </a>,
+    );
+    last = start + url.length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return <>{parts}</>;
+}
+
 /** タスク1件の編集フォーム (タイトル / 期限 / メモ)。Enter で保存 (メモは Ctrl+Enter)、Esc でやめる */
 function TaskEditor({ task, onDone }: { task: TaskItem; onDone: () => void }) {
   const [title, setTitle] = useState(task.title);
@@ -262,7 +293,7 @@ function TasksColumn() {
                   ) : (
                     <ChevronRight size={13} className="task-note-chevron" />
                   ))}
-                {t.title}
+                <Linkify text={t.title} />
               </span>
               {t.due && (
                 <span
@@ -294,7 +325,11 @@ function TasksColumn() {
                 <Trash2 size={14} />
               </button>
             </div>
-            {open && <div className="task-note">{t.note}</div>}
+            {open && (
+              <div className="task-note">
+                <Linkify text={t.note} />
+              </div>
+            )}
             </div>
             </div>
             );

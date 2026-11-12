@@ -3080,6 +3080,18 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   color: var(--color-text-muted);
 }
 
+/* タイトル・メモ中の URL はブラウザで開くリンク */
+.task-link {
+  color: var(--color-accent);
+  text-decoration: underline;
+  cursor: pointer;
+  word-break: break-all;
+}
+
+.task-link:hover {
+  filter: brightness(1.2);
+}
+
 .task-due {
   flex: none;
   font-size: var(--font-size-small);
