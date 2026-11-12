@@ -26,6 +26,7 @@ import {
   type TempGroup,
 } from "../../stores/tempPathsStore";
 import { appConfirm, useUiStore } from "../../stores/uiStore";
+import { DatePicker, formatDueShort } from "./DatePicker";
 
 /** ローカル日付の YYYY-MM-DD (期限比較用。UTCずれを避けるため toISOString は使わない) */
 function todayStr(): string {
@@ -104,13 +105,7 @@ function TaskEditor({ task, onDone }: { task: TaskItem; onDone: () => void }) {
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => onKey(e, true)}
         />
-        <input
-          type="date"
-          value={due}
-          title={ja.tasks.dueLabel}
-          onChange={(e) => setDue(e.target.value)}
-          onKeyDown={(e) => onKey(e, true)}
-        />
+        <DatePicker value={due} onChange={setDue} />
       </div>
       <textarea
         className="task-input"
@@ -307,7 +302,7 @@ function TasksColumn() {
                           : "task-due"
                   }
                 >
-                  {t.due === today && !t.done ? ja.tasks.today : t.due}
+                  {t.due === today && !t.done ? ja.tasks.today : formatDueShort(t.due, today)}
                 </span>
               )}
               <button
@@ -358,12 +353,7 @@ function TasksColumn() {
               if (e.key === "Enter" && !e.nativeEvent.isComposing) add();
             }}
           />
-          <input
-            type="date"
-            value={due}
-            title={ja.tasks.dueLabel}
-            onChange={(e) => setDue(e.target.value)}
-          />
+          <DatePicker value={due} onChange={setDue} />
           <button className="button primary" disabled={!title.trim()} onClick={add}>
             {ja.tasks.addButton}
           </button>

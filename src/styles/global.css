@@ -3373,3 +3373,229 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 .chat-attach-remove:hover {
   color: var(--color-danger);
 }
+
+/* タスクの期限入力。欄のどこを押してもカレンダーが開く (ネイティブの date 入力はアイコンだけが反応するので自作) */
+.date-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  min-height: 26px;
+  padding: 2px 6px 2px 8px;
+  font: inherit;
+  color: var(--color-text-muted);
+  background: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  white-space: nowrap;
+  flex: none;
+}
+
+.date-field:hover,
+.date-field.open {
+  border-color: var(--color-accent);
+}
+
+.date-field.has-value {
+  color: var(--color-text);
+}
+
+.date-field-icon {
+  color: var(--color-accent);
+  flex: none;
+}
+
+.date-field-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: var(--color-text-muted);
+  margin-left: 2px;
+}
+
+.date-field-clear:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-danger);
+}
+
+/* カレンダーのポップアップ。角丸多めの柔らかい見た目で、日曜はピンク・土曜は水色 */
+.date-pop {
+  --sun: #e8689a;
+  --sat: #4f9ee8;
+  --accent-soft: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  position: fixed;
+  z-index: 10;
+  width: 272px;
+  padding: 10px 12px 12px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border-hover);
+  border-radius: 16px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  outline: none;
+  user-select: none;
+  animation: date-pop-in 0.16s ease-out;
+  transform-origin: top center;
+}
+
+@keyframes date-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.date-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.date-pop-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--color-text-muted);
+}
+
+.date-pop-nav:hover {
+  background: var(--accent-soft);
+  color: var(--color-accent);
+}
+
+.date-pop-month {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font: inherit;
+  color: var(--color-text);
+}
+
+.date-pop-month:hover {
+  background: var(--accent-soft);
+}
+
+.date-pop-year {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.date-pop-mon {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.date-pop-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 34px);
+  justify-content: center;
+  row-gap: 2px;
+}
+
+.date-pop-wd {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  padding: 2px 0 4px;
+}
+
+.date-pop-wd.sun,
+.date-pop-day.sun {
+  color: var(--sun);
+}
+
+.date-pop-wd.sat,
+.date-pop-day.sat {
+  color: var(--sat);
+}
+
+.date-pop-day {
+  width: 30px;
+  height: 30px;
+  margin: 0 auto;
+  border-radius: 50%;
+  font: inherit;
+  font-size: 13px;
+  color: var(--color-text);
+  line-height: 1;
+  transition:
+    background 0.1s,
+    transform 0.1s;
+}
+
+.date-pop-day.other {
+  opacity: 0.35;
+}
+
+.date-pop-day:hover,
+.date-pop-day.cursor {
+  background: var(--accent-soft);
+}
+
+.date-pop-day.today {
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+  font-weight: 700;
+}
+
+.date-pop-day.selected {
+  background: var(--color-accent);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--color-accent) 45%, transparent);
+  transform: scale(1.08);
+}
+
+.date-pop-quick {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--color-border);
+}
+
+.date-pop-chip {
+  padding: 3px 11px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: var(--font-size-small);
+  color: var(--color-text);
+  background: var(--accent-soft);
+}
+
+.date-pop-chip:hover {
+  filter: brightness(1.1);
+  background: color-mix(in srgb, var(--color-accent) 28%, transparent);
+}
+
+.date-pop-chip.selected {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.date-pop-chip.clear {
+  margin-left: auto;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 1px solid var(--color-border);
+}
+
+.date-pop-chip.clear:hover {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+  background: transparent;
+}
