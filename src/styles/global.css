@@ -3111,7 +3111,7 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   border-color: var(--color-danger);
 }
 
-/* タスク/一時パスの大型ダイアログ。右下のつまみでリサイズでき、サイズは設定 (tasksDialogSize) に保存して次回も使う。
+/* タスク/作業セットの大型ダイアログ。右下のつまみでリサイズでき、サイズは設定 (tasksDialogSize) に保存して次回も使う。
    インラインの width/height が無いとき (未保存) はこの既定サイズ */
 .dialog.tasks-dialog {
   width: min(1200px, 92vw);
@@ -3164,7 +3164,7 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   white-space: nowrap;
 }
 
-/* 一時パスのグループ表示 */
+/* 作業セットのグループ表示 */
 .temp-group-list {
   display: flex;
   flex-direction: column;

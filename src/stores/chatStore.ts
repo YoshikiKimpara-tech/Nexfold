@@ -291,7 +291,7 @@ export const useChatStore = create<ChatState>((set, get) => {
             s.isUnc ? ja.chat.uncContext(s.targetDir) : ja.chat.dirChanged(s.targetDir),
           );
         }
-        // タスク/一時パスの案内 (操作はスキルのスクリプトで行う) は初回のみ
+        // タスク/作業セットの案内 (操作はスキルのスクリプトで行う) は初回のみ
         if (!s.contextSent) {
           await useSkillsStore.getState().ensureLoaded();
           const skills = useSkillsStore.getState().root;
@@ -387,7 +387,7 @@ export const useChatStore = create<ChatState>((set, get) => {
       }
       patch(chatId, { messages, running: false, status: "" });
       saveHistory(chatId);
-      // Copilotがチャット経由でタスク/一時パス/テーマを書き換えた可能性があるので読み直す
+      // Copilotがチャット経由でタスク/作業セット/テーマを書き換えた可能性があるので読み直す
       void useTaskStore.getState().reload();
       void useTempPathsStore.getState().reload();
       void refreshUserThemesFromChat();

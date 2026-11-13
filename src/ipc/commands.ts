@@ -294,7 +294,7 @@ export interface SkillInfo {
   description: string;
   /** スキルフォルダのフルパス */
   dir: string;
-  /** アプリ同梱 (タスク/一時パス)。削除不可 */
+  /** アプリ同梱 (タスク/作業セット)。削除不可 */
   builtin: boolean;
 }
 

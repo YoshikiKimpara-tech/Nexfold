@@ -473,7 +473,7 @@ pub fn copilot_acp_start(
         old.kill();
     }
     let cwd = resolve_cwd(&cwd);
-    // 同梱スキル (タスク/一時パス) の書き出しと、アプリのスキルフォルダの Copilot への登録 (差分があるときだけ書く)
+    // 同梱スキル (タスク/作業セット) の書き出しと、アプリのスキルフォルダの Copilot への登録 (差分があるときだけ書く)
     crate::commands::copilot_skills::ensure_installed(&app, &exe);
     let proc = AcpProc::spawn(app, chat_id.clone(), &cwd, &model, &exe)?;
     acp_trace(&chat_id, "SPAWNED", &format!("pid={}", proc.child.lock().map(|c| c.id()).unwrap_or(0)));

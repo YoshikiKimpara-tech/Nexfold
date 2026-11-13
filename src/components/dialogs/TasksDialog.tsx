@@ -397,7 +397,7 @@ function openEntry(value: string, closeDialog: () => void) {
   });
 }
 
-/** 一時パス1件の編集フォーム (別名 / パス・URL / メモ)。Enter で保存 (メモは Ctrl+Enter)、Esc でやめる */
+/** 作業セット1件の編集フォーム (別名 / パス・URL / メモ)。Enter で保存 (メモは Ctrl+Enter)、Esc でやめる */
 function TempEntryEditor({
   groupId,
   entry,

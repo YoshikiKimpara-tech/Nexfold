@@ -154,7 +154,7 @@ export const ja = {
     listAll: "タブの一覧を表示",
   },
   tempPaths: {
-    title: "一時パス",
+    title: "作業セット",
     empty: "グループがありません。作業単位でグループを作ってパスやURLをまとめられます",
     emptyGroup: "まだ登録がありません",
     addGroup: "グループを追加",
@@ -183,8 +183,8 @@ export const ja = {
     noteCopied: "メモをコピーしました",
   },
   tasks: {
-    open: "タスクと一時パス",
-    dialogTitle: "タスクと一時パス",
+    open: "タスクと作業セット",
+    dialogTitle: "タスクと作業セット",
     resizeHint: "右下のつまみで大きさを変えられます (タイトルをダブルクリックで既定に戻す)",
     title: "タスク",
     empty: "タスクはありません",
@@ -271,7 +271,7 @@ export const ja = {
       `list / add / done / undone / remove / update) で操作してください。使い方は "${skillDir}\\SKILL.md" にあります。` +
       `保存先 ${path} を直接読み書きしないでください。`,
     tempPathsContext: (path: string, skillDir: string) =>
-      `【一時パス】「一時パス」(グループごとのフォルダ/URL置き場) の操作を頼まれたら、` +
+      `【作業セット】「作業セット」(作業ごとにフォルダ/ファイルのパスや URL をまとめて置く機能。旧称「一時パス」) の操作を頼まれたら、` +
       `必ずスキル custom-explorer-temp-paths のスクリプト "${skillDir}\\scripts\\temp-paths.ps1" で操作してください (使い方は "${skillDir}\\SKILL.md")。` +
       `${path} を直接読み書きしないでください。`,
     // 入力欄で「/」を打ったときのスキル候補

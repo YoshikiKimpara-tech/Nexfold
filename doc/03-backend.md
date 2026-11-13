@@ -130,7 +130,7 @@ CLI にフォールバック)。登録フォルダのスキルは ACP サーバ�
 `--add-dir <dir>` の `.github/skills` は ACP では読み込まれず、以前使っていた個人スキル置き場
 `~/.copilot/skills/` は「アプリのものをユーザーのホームに散らす」形だったので、この方式に変えた
 (旧配置の `.version` 付きフォルダは見つけ次第消す)。
-- **同梱スキル**(タスク/一時パス): JSON を Copilot が手で編集すると形式を壊しやすいため、操作は
+- **同梱スキル**(タスク/作業セット): JSON を Copilot が手で編集すると形式を壊しやすいため、操作は
   **スキル同梱の PowerShell スクリプト** にやらせる。`src-tauri/skills/<name>/{SKILL.md, scripts/*.ps1}` を
   `include_str!` で埋め込み、`ensure_installed`(`copilot_acp_start` と `copilot_skills_list` のたび)が
   テンプレート+パスの FNV ハッシュを `<skill>/.version` と比べて違うときだけ書き出す(通常は小ファイルを読むだけ)。
