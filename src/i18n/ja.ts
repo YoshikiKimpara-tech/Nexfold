@@ -58,6 +58,8 @@ export const ja = {
     filterNoMatch: "一致する項目がありません",
     calculating: "計算中...",
     folderType: "フォルダー",
+    copyPath: "パスをコピー",
+    pathCopied: "パスをコピーしました",
   },
   contextMenu: {
     open: "開く",

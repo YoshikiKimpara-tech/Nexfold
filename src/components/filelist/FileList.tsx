@@ -25,7 +25,7 @@ import { useSettingsStore } from "../../stores/settingsStore";
 import { useTabsStore, type PaneId } from "../../stores/tabsStore";
 import { useUiStore } from "../../stores/uiStore";
 import type { FileEntry } from "../../types/fs";
-import { ColumnHeader, FIXED_COL_WIDTHS, NAME_MIN_WIDTH } from "./ColumnHeader";
+import { COPY_COL_WIDTH, ColumnHeader, FIXED_COL_WIDTHS, NAME_MIN_WIDTH } from "./ColumnHeader";
 import { FileRow } from "./FileRow";
 
 interface Props {
@@ -55,7 +55,7 @@ export function FileList({ paneId, tabId }: Props) {
   // 列がペイン幅に収まらないときは横スクロールで見る (ヘッダーも追従させる)
   const headerClipRef = useRef<HTMLDivElement>(null);
   const totalColumnsWidth =
-    NAME_MIN_WIDTH + rowColumns.reduce((sum, c) => sum + c.width, 0);
+    NAME_MIN_WIDTH + COPY_COL_WIDTH + rowColumns.reduce((sum, c) => sum + c.width, 0);
 
   const drop = useDroppable({
     id: `list:${tabId}`,

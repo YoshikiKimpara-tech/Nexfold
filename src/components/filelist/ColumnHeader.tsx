@@ -15,6 +15,9 @@ export const FIXED_COL_WIDTHS: Record<ColumnKey, number> = {
   modified: 135, // "2026/09/14 02:03" が収まる幅
 };
 
+/** 名前列の右隣の「パスをコピー」ボタン列の幅 (行と列ヘッダーで揃える) */
+export const COPY_COL_WIDTH = 28;
+
 /** 名前列の最小幅。ペインがこれ以上狭いときは横スクロールで見る */
 export const NAME_MIN_WIDTH = 100;
 
@@ -61,6 +64,8 @@ export function ColumnHeader({ tabId }: Props) {
   return (
     <div className="file-list-header">
       {headerCell("name")}
+      {/* パスコピー列の分のスペーサー (見出し無し) */}
+      <div className="col-wrap" style={{ width: COPY_COL_WIDTH, flexShrink: 0 }} />
       {columns.filter((c) => c.visible).map((c) => headerCell(c.key))}
     </div>
   );

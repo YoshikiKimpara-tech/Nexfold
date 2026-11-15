@@ -1,9 +1,11 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import clsx from "clsx";
-import { memo } from "react";
+import { Check, Copy } from "lucide-react";
+import { memo, useState } from "react";
 import { ja } from "../../i18n/ja";
+import { COPY_COL_WIDTH } from "./ColumnHeader";
 import { FileRowIcon } from "./FileRowIcon";
-import { startOsDrag } from "../../ipc/commands";
+import { setClipboardText, startOsDrag } from "../../ipc/commands";
 import { useDirectoryStore, type FolderSize } from "../../stores/directoryStore";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
 import type { ColumnKey } from "../../stores/settingsStore";
@@ -79,6 +81,15 @@ export const FileRow = memo(function FileRow({
   );
   // コピー/移動直後の項目を一瞬ハイライト (上書きに気付けるように)
   const flashed = useUiStore((s) => s.flashPaths?.has(entry.path) ?? false);
+  // パスコピー直後はチェックに変えて知らせる
+  const [copied, setCopied] = useState(false);
+  const copyPath = () => {
+    void setClipboardText(entry.path).then(() => {
+      setCopied(true);
+      useFileOpsStore.getState().finishOp("", ja.list.pathCopied);
+      window.setTimeout(() => setCopied(false), 1200);
+    });
+  };
   // Alt+ドラッグ = OSへのドラッグアウト(Teams・VSCode・ブラウザ・エクスプローラー等へドロップ可能)
   const beginOsDragOut = async () => {
     const view = useDirectoryStore.getState().views[tabId];
@@ -135,6 +146,21 @@ export const FileRow = memo(function FileRow({
             {entry.path.slice(0, entry.path.length - entry.name.length - 1)}
           </span>
         )}
+      </div>
+      {/* パスをコピー。行の選択・ドラッグ・ダブルクリックには渡さない */}
+      <div className="col col-copy" style={{ width: COPY_COL_WIDTH }}>
+        <button
+          className={clsx("copy-path-btn", copied && "copied")}
+          title={ja.list.copyPath}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            copyPath();
+          }}
+          onDoubleClick={(e) => e.stopPropagation()}
+        >
+          {copied ? <Check size={13} /> : <Copy size={13} />}
+        </button>
       </div>
       {columns.map((c) => (
         <div
