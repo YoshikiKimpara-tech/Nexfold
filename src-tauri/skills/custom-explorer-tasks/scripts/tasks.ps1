@@ -7,10 +7,12 @@ param(
   [string]$Id = "",
   [string]$Find = "",
   [string]$Title = "",
+  [string]$Label = "",
   [string]$Note = "",
   [string]$Due = "",
   [switch]$ClearDue,
   [switch]$ClearNote,
+  [switch]$ClearLabel,
   [switch]$All
 )
 
@@ -28,6 +30,13 @@ function NewId() { [Guid]::NewGuid().ToString() }
 # Title: single line, collapsed whitespace. Note: literal "\n" becomes a newline, CRLF -> LF.
 function Clean-Title($t) { $t = [string]$t -replace '\\n', ' '; ($t -replace '\s+', ' ').Trim() }
 function Clean-Note($n) { $n = [string]$n -replace '\\n', "`n"; ($n -replace "`r`n?", "`n").Trim() }
+
+# Optional alias shown instead of the title (e.g. a name for a URL-only task). Absent key = none.
+function Set-Label($t, $label) {
+  if ($t.PSObject.Properties["label"]) { $t.PSObject.Properties.Remove("label") }
+  if ($label) { $t | Add-Member -NotePropertyName label -NotePropertyValue $label }
+}
+function Get-Label($t) { if ($t.PSObject.Properties["label"]) { return [string]$t.label } else { return "" } }
 
 function Validate-Due($d) {
   $d = ([string]$d).Trim()
@@ -51,9 +60,11 @@ function Normalize-Task($t) {
     $title = $title.Substring(0, $nl).Trim()
     if ($rest) { if ($note) { $note = "$rest`n$note" } else { $note = $rest } }
   }
-  return [pscustomobject][ordered]@{
+  $obj = [pscustomobject][ordered]@{
     id = $id; title = $title; note = $note; due = [string]$t.due; done = ($t.done -eq $true); createdAt = $created
   }
+  Set-Label $obj (Clean-Title (Get-Label $t))
+  return $obj
 }
 
 function Load-Tasks() {
@@ -84,8 +95,8 @@ function Find-Task($tasks, $Id, $Find) {
     Fail "no task with id '$Id'. run 'list' to see ids"
   }
   if ($Find) {
-    $m = @($tasks | Where-Object { $_.title -eq $Find })
-    if ($m.Count -eq 0) { $m = @($tasks | Where-Object { $_.title.IndexOf($Find, [StringComparison]::OrdinalIgnoreCase) -ge 0 }) }
+    $m = @($tasks | Where-Object { $_.title -eq $Find -or (Get-Label $_) -eq $Find })
+    if ($m.Count -eq 0) { $m = @($tasks | Where-Object { $_.title.IndexOf($Find, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or (Get-Label $_).IndexOf($Find, [StringComparison]::OrdinalIgnoreCase) -ge 0 }) }
     if ($m.Count -eq 1) { return $m[0] }
     if ($m.Count -gt 1) {
       $names = ($m | ForEach-Object { $_.id.Substring(0, 8) + " " + $_.title }) -join " | "
@@ -118,6 +129,7 @@ switch ($Command.ToLower()) {
     $t = [pscustomobject][ordered]@{
       id = (NewId); title = $title; note = (Clean-Note $Note); due = (Validate-Due $Due); done = $false; createdAt = (NowIso)
     }
+    Set-Label $t (Clean-Title $Label)
     $tasks += $t
     Save-Tasks $tasks
     Out-Json @{ ok = $true; action = "added"; today = (Today); task = $t }
@@ -149,12 +161,14 @@ switch ($Command.ToLower()) {
     }
     if ($PSBoundParameters.ContainsKey("Note")) { $t.note = Clean-Note $Note }
     if ($ClearNote) { $t.note = "" }
+    if ($PSBoundParameters.ContainsKey("Label")) { Set-Label $t (Clean-Title $Label) }
+    if ($ClearLabel) { Set-Label $t "" }
     if ($PSBoundParameters.ContainsKey("Due")) { $t.due = Validate-Due $Due }
     if ($ClearDue) { $t.due = "" }
     Save-Tasks $tasks
     Out-Json @{ ok = $true; action = "updated"; today = (Today); task = $t }
   }
   default {
-    Fail "unknown command '$Command'. commands: list [-All] | add -Title <text> [-Note <text>] [-Due YYYY-MM-DD] | done|undone|remove (-Id <id>|-Find <title>) | update (-Id|-Find) [-Title] [-Note] [-Due] [-ClearDue] [-ClearNote]"
+    Fail "unknown command '$Command'. commands: list [-All] | add -Title <text> [-Label <alias>] [-Note <text>] [-Due YYYY-MM-DD] | done|undone|remove (-Id <id>|-Find <title>) | update (-Id|-Find) [-Title] [-Label] [-Note] [-Due] [-ClearDue] [-ClearNote] [-ClearLabel]"
   }
 }

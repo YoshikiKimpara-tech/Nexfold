@@ -11,6 +11,8 @@ export interface TaskItem {
   note: string;
   /** 期限 YYYY-MM-DD (なし = 空文字) */
   due: string;
+  /** 別名 (任意)。あれば一覧にはこれを出し、タイトルは小さく添える。タイトルが URL だけのときに名前を付ける用。なし = キー自体なし */
+  label?: string;
   done: boolean;
   /** 登録日時 (ISO) */
   createdAt: string;
@@ -24,9 +26,9 @@ interface TaskState {
   load: () => Promise<void>;
   /** ファイルから読み直す (Copilotがチャット経由で書き換えた後の反映用) */
   reload: () => Promise<void>;
-  add: (title: string, note: string, due: string) => void;
-  /** タイトル・メモ・期限を書き換える (タイトルが空なら何もしない) */
-  update: (id: string, title: string, note: string, due: string) => void;
+  add: (title: string, note: string, due: string, label?: string) => void;
+  /** タイトル・メモ・期限・別名を書き換える (タイトルが空なら何もしない。label 省略 = 別名はそのまま、空文字 = 消す) */
+  update: (id: string, title: string, note: string, due: string, label?: string) => void;
   toggle: (id: string) => void;
   remove: (id: string) => void;
 }
@@ -49,11 +51,13 @@ function sanitize(raw: unknown): TaskItem[] {
       const rest = rawTitle.slice(nl + 1).trim();
       if (rest) note = note ? `${rest}\n${note}` : rest;
     }
+    const label = typeof o.label === "string" ? o.label.replace(/\s+/g, " ").trim() : "";
     out.push({
       id: typeof o.id === "string" && o.id ? o.id : crypto.randomUUID(),
       title,
       note,
       due: typeof o.due === "string" ? o.due : "",
+      ...(label ? { label } : {}),
       done: o.done === true,
       createdAt: typeof o.createdAt === "string" ? o.createdAt : new Date().toISOString(),
     });
@@ -113,9 +117,10 @@ export const useTaskStore = create<TaskState>((set, get) => {
       }
     },
 
-    add: (title, note, due) => {
+    add: (title, note, due, label) => {
       const t = normTitle(title);
       if (!t) return;
+      const l = normTitle(label ?? "");
       save([
         ...get().tasks,
         {
@@ -123,17 +128,23 @@ export const useTaskStore = create<TaskState>((set, get) => {
           title: t,
           note: normNote(note),
           due,
+          ...(l ? { label: l } : {}),
           done: false,
           createdAt: new Date().toISOString(),
         },
       ]);
     },
 
-    update: (id, title, note, due) => {
+    update: (id, title, note, due, label) => {
       const t = normTitle(title);
       if (!t) return;
       save(
-        get().tasks.map((x) => (x.id === id ? { ...x, title: t, note: normNote(note), due } : x)),
+        get().tasks.map((x) => {
+          if (x.id !== id) return x;
+          const l = label === undefined ? (x.label ?? "") : normTitle(label);
+          const { label: _drop, ...rest } = x;
+          return { ...rest, title: t, note: normNote(note), due, ...(l ? { label: l } : {}) };
+        }),
       );
     },
 

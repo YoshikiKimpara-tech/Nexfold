@@ -72,6 +72,7 @@ function TaskEditor({ task, onDone }: { task: TaskItem; onDone: () => void }) {
   const [title, setTitle] = useState(task.title);
   const [note, setNote] = useState(task.note);
   const [due, setDue] = useState(task.due);
+  const [label, setLabel] = useState(task.label ?? "");
   const titleRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
     titleRef.current?.focus();
@@ -79,7 +80,7 @@ function TaskEditor({ task, onDone }: { task: TaskItem; onDone: () => void }) {
   }, []);
   const save = () => {
     if (!title.trim()) return;
-    useTaskStore.getState().update(task.id, title, note, due);
+    useTaskStore.getState().update(task.id, title, note, due, label);
     onDone();
   };
   // Esc はダイアログを閉じる window のリスナーより先に受けて、編集の取りやめに使う
@@ -107,6 +108,13 @@ function TaskEditor({ task, onDone }: { task: TaskItem; onDone: () => void }) {
         />
         <DatePicker value={due} onChange={setDue} />
       </div>
+      <input
+        value={label}
+        placeholder={ja.tasks.labelPlaceholder}
+        spellCheck={false}
+        onChange={(e) => setLabel(e.target.value)}
+        onKeyDown={(e) => onKey(e, true)}
+      />
       <textarea
         className="task-input"
         value={note}
@@ -288,7 +296,35 @@ function TasksColumn() {
                   ) : (
                     <ChevronRight size={13} className="task-note-chevron" />
                   ))}
-                <Linkify text={t.title} />
+                {/* 別名があれば別名を主に (タイトルが URL ならリンクに)、タイトルは小さく添える */}
+                {t.label ? (
+                  <>
+                    <span className="task-title-text">
+                      {isUrl(t.title) ? (
+                        <a
+                          className="task-link"
+                          href={t.title}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            void openPathShell(t.title).catch(() => {});
+                          }}
+                        >
+                          {t.label}
+                        </a>
+                      ) : (
+                        t.label
+                      )}
+                    </span>
+                    <span className="task-title-sub" title={t.title}>
+                      {t.title}
+                    </span>
+                  </>
+                ) : (
+                  <span className="task-title-text">
+                    <Linkify text={t.title} />
+                  </span>
+                )}
               </span>
               {t.due && (
                 <span

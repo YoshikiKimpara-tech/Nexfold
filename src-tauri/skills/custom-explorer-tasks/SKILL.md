@@ -15,9 +15,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "{{SCRIPT}}" <command> [opti
 ## コマンド
 
 - `list` — 未完了タスクの一覧。`-All` を付けると完了済みも出る。出力の `today` が今日の日付
-- `add -Title "<1行のタイトル>" [-Note "<メモ>"] [-Due YYYY-MM-DD]` — 登録。メモ内の改行は `\n` と書く
+- `add -Title "<1行のタイトル>" [-Label "<別名>"] [-Note "<メモ>"] [-Due YYYY-MM-DD]` — 登録。メモ内の改行は `\n` と書く。
+  タイトルが URL だけのときなど一覧に出す名前を付けたいときは `-Label` (別名) を付ける
 - `done` / `undone` / `remove` — 完了 / 完了取り消し / 削除。対象は `-Id <id または先頭8文字>` か `-Find "<タイトルの一部>"`
-- `update (-Id ... | -Find ...) [-Title "<新タイトル>"] [-Note "<新メモ>"] [-Due YYYY-MM-DD] [-ClearDue] [-ClearNote]` — 変更
+- `update (-Id ... | -Find ...) [-Title "<新タイトル>"] [-Label "<新しい別名>"] [-Note "<新メモ>"] [-Due YYYY-MM-DD] [-ClearDue] [-ClearNote] [-ClearLabel]` — 変更
+- `-Find` はタイトルだけでなく別名にも一致する
 
 ## 手順
 

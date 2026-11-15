@@ -2966,6 +2966,7 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   flex: none;
   display: grid;
   grid-template-rows: 1fr;
+  grid-template-columns: minmax(0, 1fr); /* 長い URL でカードが列幅を超えないように */
   transition:
     grid-template-rows 0.3s ease,
     margin-bottom 0.3s ease;
@@ -2973,6 +2974,7 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 
 .task-slot > * {
   min-height: 0;
+  min-width: 0;
 }
 
 .task-slot.collapsing {
@@ -3632,4 +3634,33 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 .copy-path-btn.copied {
   opacity: 1;
   color: var(--color-accent);
+}
+
+/* タスクのタイトルは1行で、長い URL でも右の期限・編集・削除を押し出さないよう省略記号で切る。
+   別名があるときは別名を主に、タイトルを小さく薄く添える */
+.task-row .task-title {
+  min-width: 0;
+}
+
+.task-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-title-text .task-link {
+  word-break: normal;
+}
+
+.task-title-sub {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  margin-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
 }

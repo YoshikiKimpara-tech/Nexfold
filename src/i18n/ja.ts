@@ -209,6 +209,7 @@ export const ja = {
     cancel: "キャンセル",
     editHint: "Enter で保存 (メモは Ctrl+Enter) / Esc でやめる",
     editNotePlaceholder: "メモ・詳細 (任意、複数行OK)",
+    labelPlaceholder: "別名 (任意。URL だけのタスクに名前を付けるときなど)",
     today: "今日",
     tomorrow: "明日",
     nextWeek: "来週",
