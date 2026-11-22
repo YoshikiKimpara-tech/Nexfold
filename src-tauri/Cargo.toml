@@ -1,8 +1,9 @@
 [package]
 name = "tauri-app"
 version = "1.5.8"
-description = "A Tauri App"
-authors = ["you"]
+license = "MIT"
+description = "A customizable file explorer for Windows"
+authors = ["Yoshiki Kimpara"]
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html

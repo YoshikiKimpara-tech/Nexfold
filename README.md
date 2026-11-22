@@ -1,5 +1,43 @@
 # CustomExplorer
 
+A customizable file explorer for Windows, built with Tauri 2, React and TypeScript.
+Tabs, dual panes, favorites, background folder sizes, batch rename, a tasks / work-set
+panel, and an optional GitHub Copilot chat for the folder you are looking at.
+The UI is currently Japanese only. Licensed under the [MIT License](LICENSE).
+
+**Download:** the latest installer (`CustomExplorer_<version>_x64-setup.exe`) is on the
+[Releases page](../../releases/latest). Requires Windows 10/11 x64 with the
+WebView2 runtime (pre-installed on current Windows).
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by
+[SignPath Foundation](https://signpath.org).
+
+- Installers are built only on GitHub-hosted runners by the
+  [Release workflow](.github/workflows/release.yml) from a tagged commit of this
+  repository, and submitted to SignPath from that workflow's artifact.
+  Nothing built on a developer machine is signed or published.
+- Every signing request is approved manually before a release is published.
+- Team roles: committer, reviewer, approver and release manager are all
+  [Yoshiki Kimpara](https://github.com/YoshikiKimpara) (sole maintainer).
+- Until signing is configured, releases are marked as unsigned and Windows
+  SmartScreen may warn; choose "More info" → "Run anyway" to install.
+
+## Privacy policy
+
+CustomExplorer does not collect or transmit any personal data, telemetry or
+usage statistics. All settings, favorites, tasks and work sets are stored locally
+under `%APPDATA%\com.customexplorer.app\`.
+
+The optional Copilot chat feature launches the GitHub Copilot CLI that you have
+installed and authenticated yourself; the messages you type and the folder context
+you choose are sent to GitHub Copilot through that CLI under GitHub's terms. The
+feature is off until you open a chat tab, and this application itself never
+contacts any server.
+
+---
+
 自由にカスタマイズできる Windows 向けファイルエクスプローラー。Tauri 2 + React + TypeScript 製。
 
 設計書は [doc/](doc/01-overview.md) にあります(アーキテクチャ / バックエンド / フロントエンド / 機能仕様 / ビルド・リリース)。

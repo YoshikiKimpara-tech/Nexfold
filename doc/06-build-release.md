@@ -45,66 +45,54 @@ WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9222" pnpm tauri 
 
 タグは `v{version}` 形式(例: `v1.0.1`)。CIが検出するのは 1 のみなので、2・3 の上げ忘れに注意。
 
-## 3. CI/CD (GitLab)
+## 3. CI/CD (GitHub Actions)
 
-- リポジトリ: https://gitlab.com/yoshiki-kimpara/custom-explorer
-- パイプラインは **タグpush時のみ** 起動(`workflow.rules: if $CI_COMMIT_TAG`)。ブランチpushでは何も走らない
+- リポジトリは GitHub の公開リポジトリ (v1.5.8 までは GitLab + 開発PC上のセルフホストランナーで
+  リリースしていたが、SignPath Foundation の無償署名を使うために移行した)
+- ワークフローは `.github/workflows/release.yml` のみ。**タグ `v*` の push 時だけ** 起動し、
+  ブランチ push では何も走らない
+- ビルドは GitHub ホストの `windows-latest` ランナー (公開リポジトリなので無料枠は無制限)。
+  コールドで 15〜20 分、`Swatinem/rust-cache` が効けば数分
 
-### ランナー構成
-
-**セルフホストランナー**(開発PC上、`C:\Users\Rocks\gitlab-runner\`)を使用:
-
-- shell (powershell) executor、タグ `self-windows`、concurrent=1
-- **手動起動方式**: リリース時に `start-runner.cmd` を起動してからタグをpushする。
-  常駐サービスではないため、起動し忘れるとジョブはpendingのまま待ち続ける
-- buildsディレクトリが永続するため `target/` のインクリメンタルビルドが効く(コールド約16分 → ウォーム数分)
-- CIの `cache:` 機構は使わない(zipアーカイブの往復が逆効果。pnpmのsymlinkでアーカイブが壊れる問題もあった)
-- 共有Windowsランナー(saas-windows-medium-amd64)は1回54分+キャッシュ保存が壊れるため廃止した経緯がある
-- **再構築手順**(PC買い替え・再インストール時): 認証トークンは再利用できないため、
-  GitLab UI の Settings → CI/CD → Runners で新規プロジェクトランナー(タグ `self-windows`)を作成し、
-  公式バイナリを配置して `gitlab-runner register --executor shell --shell powershell` で登録し直す。
-  `config.toml` にはトークンが平文で入るので共有・コミットしないこと
-
-### パイプライン定義 (`.gitlab-ci.yml`)
+### ジョブ構成
 
 ```
-グローバル variables:
-  ├─ GIT_FETCH_EXTRA_FLAGS: --force
-  │    ※ タグを打ち直したとき (同名タグの移動) にランナー作業ディレクトリのfetchが
-  │      "would clobber existing tag" で失敗しないようにする
-  └─ GIT_CLEAN_FLAGS: -ffdx -e src-tauri/target/ -e node_modules/
-       ※ 必須。デフォルトのgit cleanはtarget/を消そうとしてWindowsのパス長制限で
-         ジョブごと失敗する + インクリメンタルビルドが無効化される。
-         releaseジョブも同じ作業ディレクトリを使うため全ジョブに適用
+build (windows-latest)
+  ├─ タグと tauri.conf.json の version 一致チェック (不一致なら失敗)
+  ├─ pnpm/action-setup + setup-node 22 (pnpm キャッシュ) + rust-toolchain (rust-toolchain.toml を使用) + rust-cache
+  ├─ pnpm install --frozen-lockfile → pnpm tauri build --bundles nsis
+  └─ artifact "installer-unsigned" (nsis/*.exe)。artifact-id を出力
 
-build-windows (stage: build, tags: self-windows, timeout: 1h)
-  ├─ before_script: ツールチェーン確認 + タグとtauri.conf.jsonのversion一致チェック
-  ├─ script: pnpm install --frozen-lockfile → pnpm tauri build --bundles nsis
-  │          → build.env に BUILD_JOB_ID / INSTALLER_NAME を書き出し (dotenv)
-  └─ artifacts: nsis/*.exe (expire_in: never)
+sign (ubuntu-latest、vars.SIGNPATH_ORGANIZATION_ID が設定されているときだけ)
+  ├─ signpath/github-action-submit-signing-request で build の artifact を SignPath に送り、
+  │  SignPath 側での手動承認→署名完了まで待つ (wait-for-completion)
+  └─ artifact "installer-signed"
 
-release (stage: release, tags: self-windows)
-  └─ scripts/create-release.ps1 が Releases API を CI_JOB_TOKEN で直接叩いて
-     GitLab Release を作成し、build-windowsジョブのartifactへの直リンクを
-     Assets に添付 ($CI_PROJECT_URL/-/jobs/$BUILD_JOB_ID/artifacts/raw/...)。
-     共有ランナー(無料枠のcompute minutes)を一切使わない。
-     409 (既存) は成功扱い。失敗時は %USERPROFILE%\gitlab-runner\release-error.log に詳細を残す
+release (ubuntu-latest、build 成功 かつ sign が成功またはスキップのとき)
+  └─ 署名済みがあればそれ、無ければ未署名のインストーラーを softprops/action-gh-release で
+     GitHub Release (タグ名) に添付。未署名のときは本文に SmartScreen の案内を入れる
 ```
 
-注意点:
+### SignPath Foundation (コード署名)
 
-- **create-release.ps1 は UTF-8 BOM 付きで保存すること**。CIのインラインスクリプトや
-  BOMなし.ps1はPowerShell 5.1がANSI(CP932)解釈し、日本語文字列直後の閉じクォートが
-  多バイト文字に飲み込まれてパースエラーになる(ジョブが数秒で script_failure)
-- タグを打ち直す場合は `git push origin :refs/tags/vX.Y.Z && git push origin vX.Y.Z`
-  (削除→再push)。パイプラインは再pushで新規作成される
+- 無償署名の条件: OSI ライセンス (MIT)、公開リポジトリ、**GitHub ホストランナーの workflow artifact** を署名対象にすること、
+  README に署名ポリシーとプライバシーの記載 (`Free code signing provided by SignPath.io, certificate by SignPath Foundation`)、
+  リリースごとの手動承認
+- 承認後に GitHub の Settings → Secrets and variables → Actions へ設定する:
+  - Variables: `SIGNPATH_ORGANIZATION_ID` / `SIGNPATH_PROJECT_SLUG` / `SIGNPATH_SIGNING_POLICY_SLUG`
+  - Secrets: `SIGNPATH_API_TOKEN`
+  設定されるまで sign ジョブはスキップされ、未署名のまま Release に載る
+- 署名するのはインストーラー (NSIS) だけ。展開後の exe には Mark of the Web が付かないので SmartScreen は出ない。
+  発行元には「SignPath Foundation」と表示される
+- 署名待ち (手動承認) の間、sign ジョブは待機し続ける。SignPath の画面で承認すると続きが動く
 
 ### リリース手順(まとめ)
 
-1. `tauri.conf.json` / `package.json` / `Cargo.toml` の3箇所のversionを上げてコミット
-2. `start-runner.cmd` でランナーを起動
-3. `git push origin main && git tag vX.Y.Z && git push origin vX.Y.Z`
-4. パイプライン完了後、GitLab Releases ページにインストーラのダウンロードリンクが載る
+1. `tauri.conf.json` / `package.json` / `Cargo.toml` (+ `Cargo.lock`) と `doc/05-features.md` 冒頭の version を上げてコミット
+2. `git tag vX.Y.Z && git push origin main vX.Y.Z`
+3. Actions の Release ワークフローが完了 (署名設定済みなら SignPath で承認) すると、Releases ページにインストーラーが載る
+4. タグを打ち直す場合は `git push origin :refs/tags/vX.Y.Z && git push origin vX.Y.Z` (削除→再push)。
+   既存の Release が同名で残っていると action-gh-release はそこへ上書き添付する
 
 ## 4. アプリアイコン
 
@@ -128,12 +116,12 @@ release (stage: release, tags: self-windows)
   ピクセルとして焼き込まれた偽透過(アルファチャンネルなし)の場合がある。
   `PixelFormat` が `Format32bppArgb` で四隅の alpha=0 なら本物
 
-## 5. 配布時の注意(コード署名なし)
+## 5. 配布時の注意(コード署名)
 
-インストーラは**未署名**のため、配布先で実行すると Microsoft Defender SmartScreen の
-「WindowsによってPCが保護されました」警告が出る。「**詳細情報**」→「**実行**」で
-インストール可能(個人配布の標準的な運用)。
+署名は §3 の SignPath Foundation で行う。署名設定前 (または sign ジョブをスキップした) リリースは
+**未署名**で、配布先で実行すると Microsoft Defender SmartScreen の「WindowsによってPCが保護されました」
+警告が出る。「**詳細情報**」→「**実行**」でインストール可能。
 
-将来警告を消したい場合の選択肢: OV/EVコード署名証明書(年1〜7万円)、
-Azure Trusted Signing(月約$10)、Microsoft Store配布。署名する場合、セルフホストランナーなら
-証明書をPC内に置いたまま `tauri.conf.json` の `bundle.windows.signCommand` でCIに組み込める。
+署名済みでも SmartScreen の「評判」が溜まるまでは警告が出ることがある (ダウンロード数と時間で解消)。
+SignPath 以外の選択肢: OV/EV コード署名証明書 (年1〜8万円、USB トークン必須)、Azure Trusted Signing (月約$10)。
+自前の証明書を使う場合は `tauri.conf.json` の `bundle.windows.signCommand` でビルド中に exe とインストーラーの両方へ署名できる。

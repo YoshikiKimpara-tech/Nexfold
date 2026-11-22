@@ -23,10 +23,10 @@ Windows標準エクスプローラーの使いにくさを解消するために�
 | プレビュー | pdfjs-dist(PDF自前レンダリング)/ marked + DOMPurify + mermaid(Markdown)/ Office IPreviewHandler(パワポ) |
 | Rust主要crate | jwalk(並列走査)/ trash / notify(監視)/ sysinfo / fontdb / dashmap / image / zip / winreg / windows 0.62(Win32) |
 | Tauriプラグイン | single-instance / global-shortcut / opener / store / dialog / window-state (OSドラッグアウトは自前のDoDragDrop実装) |
-| ビルド | pnpm + cargo、NSISインストーラ、GitLab CI(セルフホストランナー、タグ駆動) |
+| ビルド | pnpm + cargo、NSISインストーラ、GitHub Actions(タグ駆動、SignPath Foundation で署名) |
 
 - Rust: `rust-toolchain.toml` で 1.98.0 固定
-- リポジトリ: https://gitlab.com/yoshiki-kimpara/custom-explorer
+- リポジトリ: GitHub (公開、MIT ライセンス)
 
 ## 3. 主要機能(サマリ)
 
