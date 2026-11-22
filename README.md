@@ -20,7 +20,7 @@ Free code signing provided by [SignPath.io](https://signpath.io), certificate by
   Nothing built on a developer machine is signed or published.
 - Every signing request is approved manually before a release is published.
 - Team roles: committer, reviewer, approver and release manager are all
-  [Yoshiki Kimpara](https://github.com/YoshikiKimpara) (sole maintainer).
+  [Yoshiki Kimpara](https://github.com/YoshikiKimpara-tech) (sole maintainer).
 - Until signing is configured, releases are marked as unsigned and Windows
   SmartScreen may warn; choose "More info" → "Run anyway" to install.
 
