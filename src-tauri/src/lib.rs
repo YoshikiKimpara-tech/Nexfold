@@ -10,8 +10,43 @@ use commands::{
 };
 use tauri::{Emitter, Manager};
 
+/// 改名前 (CustomExplorer、v1.5.8 以前) の設定フォルダ `%APPDATA%\com.customexplorer.app` を
+/// 新しい `%APPDATA%\com.nexfold.app` へ移す。新しい方が無く古い方があるとき (改名後の初回起動) だけ動く。
+/// 設定・お気に入り・タスク・作業セット・テーマ・チャット履歴・スキルが全部ここにあるので、丸ごと移す。
+/// プラグイン (store / window-state) やフロントエンドがフォルダを読む前に呼ぶこと
+fn migrate_legacy_config_dir() {
+    let Ok(appdata) = std::env::var("APPDATA") else {
+        return;
+    };
+    let old = std::path::Path::new(&appdata).join("com.customexplorer.app");
+    let new = std::path::Path::new(&appdata).join("com.nexfold.app");
+    if new.exists() || !old.is_dir() {
+        return;
+    }
+    // 同じドライブ内なのでリネームで済むはず。だめなら (旧アプリが掴んでいる等) コピーで代用
+    if std::fs::rename(&old, &new).is_err() {
+        let _ = copy_dir_all(&old, &new);
+    }
+}
+
+fn copy_dir_all(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dst)?;
+    for entry in std::fs::read_dir(src)? {
+        let entry = entry?;
+        let to = dst.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_dir_all(&entry.path(), &to)?;
+        } else {
+            std::fs::copy(entry.path(), to)?;
+        }
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    migrate_legacy_config_dir();
+
     // 「既定のフォルダーアプリ」として起動されたときのフォルダ引数
     let startup_dirs: Vec<String> = std::env::args()
         .skip(1)

@@ -6,7 +6,7 @@
 
 ```
 src-tauri/src/
-├── main.rs          # エントリポイント (tauri_app_lib::run() を呼ぶのみ)
+├── main.rs          # エントリポイント (nexfold_lib::run() を呼ぶのみ)
 ├── lib.rs           # Builder構築・プラグイン登録・managed state・コマンド登録
 ├── error.rs         # AppError (thiserror + 手動Serialize)
 ├── state.rs         # ScanRegistry / OpRegistry / IconCache
@@ -142,12 +142,12 @@ CLI にフォールバック)。登録フォルダのスキルは ACP サーバ�
   コピー。`.git`/`node_modules` は除外、深さ8まで)/ `copilot_skill_remove(name)`(フォルダごと削除、スキルフォルダ配下のみ)/
   `copilot_skills_list(exe)`(`{root, skills[{name, description, dir, builtin}]}`)。name は SKILL.md の frontmatter
   (`---` 囲み、引用符除去、`>` 折り返し対応)から取り、フォルダ名に使えない文字は `-` に置換
-- `custom-explorer-tasks` / `scripts/tasks.ps1`: `list [-All]` / `add -Title -Note -Due` / `done|undone|remove (-Id|-Find)` /
+- `nexfold-tasks` / `scripts/tasks.ps1`: `list [-All]` / `add -Title -Note -Due` / `done|undone|remove (-Id|-Find)` /
   `update ...`。出力は1行JSON(`ok`, `today`, `task(s)`, `error`)。期限の形式検証、タイトル1行化、`\n`→改行、LF統一、
   配列全体の書き戻し(UTF-8 BOMなし)をスクリプト側で保証。PS 5.1互換・ASCIIのみ
-- `custom-explorer-temp-paths` / `scripts/temp-paths.ps1`: `list` / `add-group` / `rename-group` / `remove-group` /
+- `nexfold-temp-paths` / `scripts/temp-paths.ps1`: `list` / `add-group` / `rename-group` / `remove-group` /
   `add -Group -Value` / `remove`。value はフルパスか http(s) URL のみ受け付け、root の他キーは保持
-- `custom-explorer-themes` / `scripts/themes.ps1`: 配色テーマの `list` / `show -Name` / `save -Name [-From <ベース>] [-Type]
+- `nexfold-themes` / `scripts/themes.ps1`: 配色テーマの `list` / `show -Name` / `save -Name [-From <ベース>] [-Type]
   [-Bg -BgSecondary ... 12色] [-Apply]` / `remove -Name`。`-From` (組み込み可) か同名の既存テーマの色を引き継いで指定分だけ
   上書きするので、「もっと青く」のような差分指示で破綻しにくい。色は `#rgb/#rrggbb/#rrggbbaa` か `rgba()` のみ、
   組み込みと同名は拒否。保存先は `app_config_dir/themes/<name>.json`。`-Apply` は `themes/.apply` にテーマ名を書き、
@@ -265,7 +265,7 @@ Win32_System_DataExchange, Win32_System_Memory)。
 - `hidden_items` はラベル部分一致(`&` 除去+小文字化)で `DeleteMenu`、その後セパレータの連続/先頭/末尾を整理
 - **メニューメッセージ転送**: 「新規作成」「送る」等のサブメニューは `WM_INITMENUPOPUP` を
   `IContextMenu2/3::HandleMenuMsg(2)` に転送して初めて中身が作られる(7-Zip等のアイコン描画は
-  `WM_DRAWITEM`/`WM_MEASUREITEM`)。専用 wndproc を持つ隠しウィンドウ(`CustomExplorerMenuHost`、
+  `WM_DRAWITEM`/`WM_MEASUREITEM`)。専用 wndproc を持つ隠しウィンドウ(`NexfoldMenuHost`、
   スレッドに1つ、`GWLP_USERDATA` に転送先を差し込む)をメニューのオーナーにして転送する
 - `GetCursorPos` の物理座標で `TrackPopupMenuEx`(`TPM_RETURNCMD`、オーナーは上記隠しウィンドウ)、直前に `SetForegroundWindow`、直後に `PostMessageW(WM_NULL)`
 - シェル項目は `InvokeCommand`(序数verb)で実行

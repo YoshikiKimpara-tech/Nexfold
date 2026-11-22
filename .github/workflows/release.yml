@@ -34,7 +34,7 @@ jobs:
             Write-Error "Tag ($tagVersion) does not match tauri.conf.json version ($confVersion)"
             exit 1
           }
-          "installer-name=CustomExplorer_${confVersion}_x64-setup.exe" >> $env:GITHUB_OUTPUT
+          "installer-name=Nexfold_${confVersion}_x64-setup.exe" >> $env:GITHUB_OUTPUT
         id: meta
 
       - uses: pnpm/action-setup@v4

@@ -1,4 +1,4 @@
-# CustomExplorer temp-paths.json CLI, used by the "custom-explorer-temp-paths" Copilot skill.
+# Nexfold temp-paths.json CLI, used by the "nexfold-temp-paths" Copilot skill.
 # Windows PowerShell 5.1 compatible. ASCII only.
 # File shape: { "groups": [ { id, name, entries: [ { id, value, createdAt, label?, note? } ], createdAt, collapsed? } ], ...other keys kept }
 #   label = display alias (like a favorite's name), note = free text shown in a small popup (multi-line ok)

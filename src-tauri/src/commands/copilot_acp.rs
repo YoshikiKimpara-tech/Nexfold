@@ -450,7 +450,7 @@ fn initialize(proc: &AcpProc) -> Result<Value, AppError> {
         json!({
             "protocolVersion": 1,
             "clientCapabilities": {"fs": {"readTextFile": false, "writeTextFile": false}, "terminal": false},
-            "clientInfo": {"name": "CustomExplorer", "version": env!("CARGO_PKG_VERSION")}
+            "clientInfo": {"name": "Nexfold", "version": env!("CARGO_PKG_VERSION")}
         }),
         Some(INIT_TIMEOUT),
     )

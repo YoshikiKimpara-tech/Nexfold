@@ -1,4 +1,4 @@
-# CustomExplorer theme CLI, used by the "custom-explorer-themes" Copilot skill.
+# Nexfold theme CLI, used by the "nexfold-themes" Copilot skill.
 # Windows PowerShell 5.1 compatible. ASCII only.
 # Theme file: { "name": "<name>", "type": "dark"|"light", "colors": { 12 keys } } saved as <ThemesDir>\<name>.json
 # "-Apply" writes <ThemesDir>\.apply with the theme name; the app switches to it when the chat response finishes.

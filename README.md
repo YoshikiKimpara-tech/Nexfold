@@ -1,11 +1,11 @@
-# CustomExplorer
+# Nexfold
 
 A customizable file explorer for Windows, built with Tauri 2, React and TypeScript.
 Tabs, dual panes, favorites, background folder sizes, batch rename, a tasks / work-set
 panel, and an optional GitHub Copilot chat for the folder you are looking at.
 The UI is currently Japanese only. Licensed under the [MIT License](LICENSE).
 
-**Download:** the latest installer (`CustomExplorer_<version>_x64-setup.exe`) is on the
+**Download:** the latest installer (`Nexfold_<version>_x64-setup.exe`) is on the
 [Releases page](../../releases/latest). Requires Windows 10/11 x64 with the
 WebView2 runtime (pre-installed on current Windows).
 
@@ -26,9 +26,9 @@ Free code signing provided by [SignPath.io](https://signpath.io), certificate by
 
 ## Privacy policy
 
-CustomExplorer does not collect or transmit any personal data, telemetry or
+Nexfold does not collect or transmit any personal data, telemetry or
 usage statistics. All settings, favorites, tasks and work sets are stored locally
-under `%APPDATA%\com.customexplorer.app\`.
+under `%APPDATA%\com.nexfold.app\`.
 
 The optional Copilot chat feature launches the GitHub Copilot CLI that you have
 installed and authenticated yourself; the messages you type and the folder context
@@ -67,7 +67,7 @@ contacts any server.
 
 ## テーマのカスタマイズ
 
-`%APPDATA%\com.customexplorer.app\themes\` に JSON を置くと設定ダイアログから選択できます:
+`%APPDATA%\com.nexfold.app\themes\` に JSON を置くと設定ダイアログから選択できます:
 
 ```json
 {

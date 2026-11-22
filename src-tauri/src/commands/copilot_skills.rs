@@ -11,7 +11,7 @@
 //!   形式を壊しやすいので、読み書きはスキル同梱の PowerShell スクリプトにやらせる
 //! - ユーザースキル: 設定画面から SKILL.md / フォルダを選ぶとこのフォルダへコピーされる (`copilot_skill_add`)
 //!
-//! 以前のバージョンは `~/.copilot/skills/custom-explorer-*` (個人スキル置き場) に書き出していた。
+//! 以前のバージョンは `~/.copilot/skills/nexfold-*` (個人スキル置き場) に書き出していた。
 //! 同名スキルが二重に見えないよう、`.version` 付きの旧フォルダは見つけ次第消す。
 
 use serde::Serialize;
@@ -55,24 +55,24 @@ const THEME_REFERENCE: &[(&str, &str)] = &[
 
 const BUILTIN: &[BuiltinSkill] = &[
     BuiltinSkill {
-        dir: "custom-explorer-tasks",
-        skill_md: include_str!("../../skills/custom-explorer-tasks/SKILL.md"),
+        dir: "nexfold-tasks",
+        skill_md: include_str!("../../skills/nexfold-tasks/SKILL.md"),
         script_name: "tasks.ps1",
-        script: include_str!("../../skills/custom-explorer-tasks/scripts/tasks.ps1"),
+        script: include_str!("../../skills/nexfold-tasks/scripts/tasks.ps1"),
         extra: &[],
     },
     BuiltinSkill {
-        dir: "custom-explorer-temp-paths",
-        skill_md: include_str!("../../skills/custom-explorer-temp-paths/SKILL.md"),
+        dir: "nexfold-temp-paths",
+        skill_md: include_str!("../../skills/nexfold-temp-paths/SKILL.md"),
         script_name: "temp-paths.ps1",
-        script: include_str!("../../skills/custom-explorer-temp-paths/scripts/temp-paths.ps1"),
+        script: include_str!("../../skills/nexfold-temp-paths/scripts/temp-paths.ps1"),
         extra: &[],
     },
     BuiltinSkill {
-        dir: "custom-explorer-themes",
-        skill_md: include_str!("../../skills/custom-explorer-themes/SKILL.md"),
+        dir: "nexfold-themes",
+        skill_md: include_str!("../../skills/nexfold-themes/SKILL.md"),
         script_name: "themes.ps1",
-        script: include_str!("../../skills/custom-explorer-themes/scripts/themes.ps1"),
+        script: include_str!("../../skills/nexfold-themes/scripts/themes.ps1"),
         extra: THEME_REFERENCE,
     },
 ];
@@ -131,6 +131,21 @@ pub fn ensure_installed(app: &AppHandle, exe: &str) {
     }
     if let Ok(home) = app.path().home_dir() {
         remove_legacy(&home.join(".copilot").join("skills"));
+    }
+    // CustomExplorer 時代の名前 (custom-explorer-*) で書き出した同梱スキルは、設定フォルダの移行で
+    // 付いてくるので消す (同じ内容が nexfold-* として書き直されている)
+    remove_old_named(&root);
+}
+
+/// 改名前 (v1.5.8 以前) の同梱スキルのフォルダ名
+const OLD_SKILL_DIRS: [&str; 3] = ["custom-explorer-tasks", "custom-explorer-temp-paths", "custom-explorer-themes"];
+
+fn remove_old_named(root: &Path) {
+    for name in OLD_SKILL_DIRS {
+        let dir = root.join(name);
+        if dir.join(".version").is_file() {
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 }
 

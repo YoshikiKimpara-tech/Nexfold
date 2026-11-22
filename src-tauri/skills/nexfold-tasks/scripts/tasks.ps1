@@ -1,4 +1,4 @@
-# CustomExplorer tasks.json CLI, used by the "custom-explorer-tasks" Copilot skill.
+# Nexfold tasks.json CLI, used by the "nexfold-tasks" Copilot skill.
 # Windows PowerShell 5.1 compatible. ASCII only (PS 5.1 reads BOM-less scripts as ANSI).
 # Output: one line of JSON. "ok": true on success, "ok": false + "error" on failure (exit 1).
 [CmdletBinding()]

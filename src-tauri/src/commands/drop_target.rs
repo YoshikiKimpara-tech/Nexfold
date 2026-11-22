@@ -217,7 +217,7 @@ unsafe fn extract_virtual(data: &IDataObject) -> Vec<String> {
         return Vec::new();
     }
 
-    let dir = std::env::temp_dir().join(format!("CustomExplorerDrop-{}", uuid::Uuid::new_v4()));
+    let dir = std::env::temp_dir().join(format!("NexfoldDrop-{}", uuid::Uuid::new_v4()));
     if let Err(e) = std::fs::create_dir_all(&dir) {
         dbg_log(&format!("extract_virtual: create_dir failed: {e}"));
         return Vec::new();

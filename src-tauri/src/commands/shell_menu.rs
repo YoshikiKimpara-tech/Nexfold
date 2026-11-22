@@ -69,7 +69,7 @@ thread_local! {
 unsafe fn menu_host_window() -> HWND {
     MENU_HOST_HWND.with(|cell| {
         if cell.get() == 0 {
-            let class_name = to_wide("CustomExplorerMenuHost");
+            let class_name = to_wide("NexfoldMenuHost");
             let hinstance = GetModuleHandleW(None).unwrap_or_default();
             let wc = WNDCLASSW {
                 lpfnWndProc: Some(menu_host_proc),

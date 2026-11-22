@@ -6,7 +6,7 @@ Tauri 2 の標準構成。1つのRustプロセス(コア)と1つのWebView2ウ�
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│ Rust コア (tauri-app.exe)                                │
+│ Rust コア (nexfold.exe)                                │
 │  ├─ Tauriコマンド ×55 (invoke で呼ばれる)                  │
 │  ├─ managed state: WatchRegistry / ScanRegistry /        │
 │  │                 OpRegistry / IconCache                │
@@ -60,7 +60,7 @@ ID発番はフロント側(連番+tabId)。イベント受信側はIDの一致�
 
 ## 4. 永続化
 
-すべて plugin-store(JSON、`%APPDATA%\com.customexplorer.app\`)。
+すべて plugin-store(JSON、`%APPDATA%\com.nexfold.app\`)。
 
 | ファイル | 内容 | 書き込み契機 |
 |---|---|---|
@@ -78,13 +78,17 @@ ID発番はフロント側(連番+tabId)。イベント受信側はIDの一致�
 
 このほか `themes/*.json` と `custom.css` を同じ `%APPDATA%` ディレクトリから読む(ユーザーテーマ)。
 
-**注意**: `%APPDATA%\com.customexplorer.app\` はインストーラの上書きインストールでも
+**注意**: `%APPDATA%\com.nexfold.app\` はインストーラの上書きインストールでも
 アンインストールでも**削除されない**。設定・お気に入り等はバージョンを跨いで引き継がれる
 (まっさらな状態を確認したいときはこのフォルダを退避/削除する)。
 
+改名前 (CustomExplorer、v1.5.8 以前) の `%APPDATA%\com.customexplorer.app\` は、新フォルダが無ければ
+初回起動時に丸ごと移される (`lib.rs` の `migrate_legacy_config_dir`。リネーム失敗時はコピー)。
+旧名の同梱スキル `custom-explorer-*` は `copilot_skills::remove_old_named` が消す。
+
 ## 5. ウィンドウ・セキュリティ設定 (`tauri.conf.json`)
 
-- productName: `CustomExplorer` / identifier: `com.customexplorer.app`
+- productName: `Nexfold` / identifier: `com.nexfold.app`
 - 単一ウィンドウ(1200×800、最小640×400)
 - `assetProtocol: {enable: true, scope: ["**"]}` — 背景画像を任意パスから読むため
 - CSPは null(ローカルアプリのため)。capabilitiesは mainウィンドウのみに付与

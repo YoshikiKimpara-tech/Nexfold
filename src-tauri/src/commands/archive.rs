@@ -220,7 +220,7 @@ pub(crate) fn extract_entry_to_temp(zip_path: &Path, inner: &str) -> Result<Stri
     zip_path.hash(&mut h);
     inner.hash(&mut h);
     let dir = std::env::temp_dir()
-        .join("CustomExplorerZip")
+        .join("NexfoldZip")
         .join(format!("{:016x}", h.finish()));
     std::fs::create_dir_all(&dir)?;
     let fname = inner.rsplit('/').next().unwrap_or(inner);

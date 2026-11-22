@@ -12,7 +12,7 @@ pnpm tauri build --bundles nsis   # リリースビルド + NSISインストー�
 - Rustツールチェーンは `rust-toolchain.toml` で **1.98.0 に固定**(stable更新による不意の全再コンパイル防止)
 - pnpm v10 はpostinstallスクリプトをブロックするため、`pnpm-workspace.yaml` の
   `onlyBuiltDependencies: [esbuild]` で許可している(package.json側の設定はCIのpnpmでは無視されるので注意)
-- 成果物: `src-tauri/target/release/bundle/nsis/CustomExplorer_{version}_x64-setup.exe`
+- 成果物: `src-tauri/target/release/bundle/nsis/Nexfold_{version}_x64-setup.exe`
 
 ### 開発時のデバッグ手法(ヘッドレスE2E)
 
@@ -26,12 +26,12 @@ node scripts/cdp.mjs "<JS式>"   # Runtime.evaluate をWebSocketで叩くスク�
 DEVビルドのみ `App.tsx` が `window.__stores`(各Zustandストア)/ `window.__actions` /
 `window.__ui` を公開しており、ストア状態の検査やアクション実行を自動化できる。
 
-**罠**: インストール版CustomExplorerが起動中だと、WebView2が同一ユーザーデータフォルダの
+**罠**: インストール版Nexfoldが起動中だと、WebView2が同一ユーザーデータフォルダの
 ブラウザプロセスを共有するため `--remote-debugging-port` が無視される(ポート9222が開かない)。
 `WEBVIEW2_USER_DATA_FOLDER` で dev 専用の別フォルダを指定すれば回避できる:
 
 ```bash
-WEBVIEW2_USER_DATA_FOLDER="$LOCALAPPDATA\CustomExplorerDevProfile" \
+WEBVIEW2_USER_DATA_FOLDER="$LOCALAPPDATA\NexfoldDevProfile" \
 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9222" pnpm tauri dev
 ```
 

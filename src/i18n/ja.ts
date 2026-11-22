@@ -1,6 +1,6 @@
 // UI文言は全てここに集約する
 export const ja = {
-  app: { title: "CustomExplorer" },
+  app: { title: "Nexfold" },
   toolbar: {
     back: "戻る",
     forward: "進む",
@@ -264,18 +264,18 @@ export const ja = {
     attach: "ファイルを添付 (パスをCopilotに渡す)",
     attachNote: "添付ファイル (内容が必要ならツールでこのパスを読んでください):",
     imageNote: (n: number) => `(このメッセージには画像を ${n} 枚添付しています)`,
-    // 詳しい手順はスキル (custom-explorer-tasks / custom-explorer-temp-paths) 側にあるので、
+    // 詳しい手順はスキル (nexfold-tasks / nexfold-temp-paths) 側にあるので、
     // 初回メッセージでは「必ずスキルのスクリプトを使う」ことだけ短く伝える (トークン節約)
     // skillDir = <app_config_dir>/skills/<name> (Rust 側 copilot_skills.rs が書き出す)。スキルとして認識されなくても
     // スクリプトのフルパスを伝えてあるので、探し回らずにそのまま実行できる
     taskContext: (path: string, skillDir: string) =>
       `【タスク】このアプリにはタスク (TODO) 機能があります。ユーザーがタスクの照会・登録・完了・削除・変更を頼んだら、` +
-      `必ずスキル custom-explorer-tasks のスクリプト "${skillDir}\\scripts\\tasks.ps1" (powershell -NoProfile -ExecutionPolicy Bypass -File で実行。` +
+      `必ずスキル nexfold-tasks のスクリプト "${skillDir}\\scripts\\tasks.ps1" (powershell -NoProfile -ExecutionPolicy Bypass -File で実行。` +
       `list / add / done / undone / remove / update) で操作してください。使い方は "${skillDir}\\SKILL.md" にあります。` +
       `保存先 ${path} を直接読み書きしないでください。`,
     tempPathsContext: (path: string, skillDir: string) =>
       `【作業セット】「作業セット」(作業ごとにフォルダ/ファイルのパスや URL をまとめて置く機能。旧称「一時パス」) の操作を頼まれたら、` +
-      `必ずスキル custom-explorer-temp-paths のスクリプト "${skillDir}\\scripts\\temp-paths.ps1" で操作してください (使い方は "${skillDir}\\SKILL.md")。` +
+      `必ずスキル nexfold-temp-paths のスクリプト "${skillDir}\\scripts\\temp-paths.ps1" で操作してください (使い方は "${skillDir}\\SKILL.md")。` +
       `${path} を直接読み書きしないでください。`,
     // 入力欄で「/」を打ったときのスキル候補
     slashHint: "↑↓ で選択、Enter / Tab で確定、Esc で閉じる",

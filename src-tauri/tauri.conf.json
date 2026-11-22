@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "CustomExplorer",
-  "mainBinaryName": "CustomExplorer",
+  "productName": "Nexfold",
+  "mainBinaryName": "Nexfold",
   "version": "1.5.8",
-  "identifier": "com.customexplorer.app",
+  "identifier": "com.nexfold.app",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
   "app": {
     "windows": [
       {
-        "title": "CustomExplorer",
+        "title": "Nexfold",
         "width": 1200,
         "height": 800,
         "minWidth": 640,

@@ -260,7 +260,7 @@ Ctrl+Pはパス入力欄などINPUTフォーカス中でも開ける)。
 
 - 組み込み16テーマ: dark, midnight, azure, violet, crimson, amber, nord, dracula, gruvbox,
   monokai, forest, solarized-dark, light, latte, sakura, solarized-light
-- ユーザーテーマ: `%APPDATA%\com.customexplorer.app\themes\*.json` + `custom.css`(起動時注入)。
+- ユーザーテーマ: `%APPDATA%\com.nexfold.app\themes\*.json` + `custom.css`(起動時注入)。
   Copilot チャットからも作れる(§19 テーマ生成)
 - **鮮やかさスライダー(0〜200%)**: 全色にHSL彩度乗算。ダブルクリックでリセット
 - 背景画像: asset protocol経由で任意画像を設定。不透明度5〜60%。
@@ -336,7 +336,7 @@ Ctrl+Pはパス入力欄などINPUTフォーカス中でも開ける)。
 - **ファイル添付**: 📎ボタン、または**デュアルペインの反対側からファイル/フォルダをD&D**
   (チャット全体がハイライト+「チャットに添付」バッジ)。パスがプロンプトに渡り、
   Copilotがツールで中身を読む。送信前はチップで個別削除可
-- **テーマ生成**(スキル `custom-explorer-themes`、§03 参照): 「nord をベースに青っぽいテーマ作って」「アクセントを水色に」で
+- **テーマ生成**(スキル `nexfold-themes`、§03 参照): 「nord をベースに青っぽいテーマ作って」「アクセントを水色に」で
   Copilot がユーザーテーマ JSON をスクリプト経由で保存し、`-Apply` 付きなら**応答完了時にアプリがそのテーマへ切り替える**
   (`themes/.apply` マーカー)。既存テーマの微調整は差分の色だけ指定。組み込みテーマの JSON をスキルに同梱しているのでベースに使える
 - **対象フォルダの変更**: ヘッダ左端のフォルダボタンでいつでも変更(文脈は維持、
@@ -412,12 +412,12 @@ Ctrl+Pはパス入力欄などINPUTフォーカス中でも開ける)。
   マウスで範囲選択して Ctrl+C で部分的にコピーできる。範囲選択した直後のタイトルクリックでは
   メモの開閉をしない。一覧の下に操作ヒントを表示
 - **Copilot連携**: タスクは `app_config_dir/tasks.json`(素のJSON配列)に保存される。
-  Copilot には **スキル `custom-explorer-tasks`**(SKILL.md + `tasks.ps1`、§03 参照)をアプリのスキルフォルダ
+  Copilot には **スキル `nexfold-tasks`**(SKILL.md + `tasks.ps1`、§03 参照)をアプリのスキルフォルダ
   `app_config_dir/skills/` に書き出し(設定「スキル」タブに「同梱」として表示)、
   初回メッセージでは「タスク操作は必ずこのスクリプト(フルパス)で行い、ファイルを直接編集しない」と短く指示するだけ。
   「今日中のタスクある?」照会、チャットからの登録・完了・削除・期限変更ができ(JSON の読み書きはスクリプトが行うので
   形式崩れが起きない)、応答完了のたびにファイルを読み直してUIへ反映(不正な行は読み捨て、の保険は残す)
-- **作業セットのCopilot連携**: `temp-paths.json`(`{"groups":[...]}`)も同様にスキル `custom-explorer-temp-paths`
+- **作業セットのCopilot連携**: `temp-paths.json`(`{"groups":[...]}`)も同様にスキル `nexfold-temp-paths`
   (`temp-paths.ps1`)経由で操作するので、「グループ○○を作って△△を登録して」「グループ○○のパスを教えて」のように頼める。応答完了のたびに
   ファイルを読み直してUIへ反映(不正な要素は読み捨て)
 - **作業セット(右カラム)**: お気に入り未満の使い捨てパス置き場。

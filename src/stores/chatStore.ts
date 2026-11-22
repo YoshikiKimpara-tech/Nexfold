@@ -297,11 +297,11 @@ export const useChatStore = create<ChatState>((set, get) => {
           const skills = useSkillsStore.getState().root;
           const taskPath = useTaskStore.getState().filePath;
           if (taskPath && skills) {
-            parts.push(ja.chat.taskContext(taskPath, `${skills}\\custom-explorer-tasks`));
+            parts.push(ja.chat.taskContext(taskPath, `${skills}\\nexfold-tasks`));
           }
           const tempPath = useTempPathsStore.getState().filePath;
           if (tempPath && skills) {
-            parts.push(ja.chat.tempPathsContext(tempPath, `${skills}\\custom-explorer-temp-paths`));
+            parts.push(ja.chat.tempPathsContext(tempPath, `${skills}\\nexfold-temp-paths`));
           }
         }
         // 「/スキル名 指示」は Copilot がプロンプト先頭にあるときだけネイティブに展開する

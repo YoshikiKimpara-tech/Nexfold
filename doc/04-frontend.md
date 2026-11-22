@@ -207,7 +207,7 @@ HTML5 DnD は Tauri の dragDrop 機構と競合するため、アプリ内DnD�
   dark系12 + light系4
 - `applyTheme(name, vividness)`: colors を `--color-*` に流し込み。彩度係数≠1のときは
   RGB→HSL変換してSのみ乗算(H/L不変、rgbaのアルファ維持)→RGBに戻す
-- ユーザーテーマ: `read_user_themes` で `%APPDATA%\com.customexplorer.app\themes\*.json` を読み、
+- ユーザーテーマ: `read_user_themes` で `%APPDATA%\com.nexfold.app\themes\*.json` を読み、
   組み込みと名前が衝突しないものを追加。`custom.css` は `<style id="user-css">` としてheadに注入
 - 背景画像: `.app-main::before` 疑似要素に `convertFileSrc()` のasset URLを敷く
   (左右ペインをまたいで1枚。`pointer-events:none`、コンテンツは z-index で上に載せるため

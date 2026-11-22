@@ -2421,6 +2421,39 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
+name = "nexfold"
+version = "1.5.8"
+dependencies = [
+ "base64 0.23.1",
+ "dashmap",
+ "encoding_rs",
+ "fontdb",
+ "image",
+ "jwalk",
+ "notify",
+ "regex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sysinfo",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-opener",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-store",
+ "tauri-plugin-window-state",
+ "thiserror 2.0.20",
+ "trash",
+ "uuid",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+ "winreg",
+ "zip",
+]
+
+[[package]]
 name = "notify"
 version = "8.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3879,39 +3912,6 @@ dependencies = [
  "webview2-com",
  "window-vibrancy",
  "windows 0.61.3",
-]
-
-[[package]]
-name = "tauri-app"
-version = "1.5.8"
-dependencies = [
- "base64 0.23.1",
- "dashmap",
- "encoding_rs",
- "fontdb",
- "image",
- "jwalk",
- "notify",
- "regex",
- "rusqlite",
- "serde",
- "serde_json",
- "sysinfo",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-opener",
- "tauri-plugin-single-instance",
- "tauri-plugin-store",
- "tauri-plugin-window-state",
- "thiserror 2.0.20",
- "trash",
- "uuid",
- "windows 0.62.2",
- "windows-core 0.62.2",
- "winreg",
- "zip",
 ]
 
 [[package]]
