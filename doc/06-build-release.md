@@ -96,7 +96,12 @@ release (ubuntu-latest、build 成功 かつ sign が成功またはスキップ
 
 ## 4. アプリアイコン
 
-- ソース画像: `app-icon.png`(1024×1024推奨)。`pnpm tauri icon` で `src-tauri/icons/` 一式を再生成
+- アイコンはドット絵 (フォルダから顔を出すおばけ)。原稿は `scripts/icon/gen-icon.mjs` の中の文字グリッド
+  (24×24 を 32 の枠に余白つきで配置。ico の 16px 用に 16×16 を別描き)
+- 再生成の手順: `node scripts/icon/gen-icon.mjs` → `pnpm tauri icon app-icon.png` (icns / Square*Logo /
+  android / ios を作る) → もう一度 `node scripts/icon/gen-icon.mjs` (32/64/128/256/512 の PNG と `icon.ico` を
+  最近傍拡大のにじまない版で上書きする。`tauri icon` の出力は縮小でぼやけるため)
+- `app-icon.png` (1024×1024) はスクリプトが出力する `tauri icon` 用の入力。手で描き直すものではない
 - NSISインストーラ自体のアイコンも `tauri.conf.json` の `bundle.windows.nsis.installerIcon` でアプリと同じ `icon.ico` に統一
 - 注意: アイコン差し替え後にexeへ反映されない場合は cargo のリソースキャッシュが原因。
   `touch src-tauri/build.rs` してからリビルドすると確実に埋め込み直される。

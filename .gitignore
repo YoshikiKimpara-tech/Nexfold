@@ -2,3 +2,4 @@ node_modules/
 dist/
 .claude/settings.local.json
 tasks/
+scripts/icon/out/
