@@ -277,7 +277,6 @@ export const ja = {
     openImage: "クリックで開く",
     openPath: "クリックで開く (フォルダはタブ / ファイルは既定のアプリ / URL はブラウザ)",
     addedFromMenu: (n: number) => `${n} 件のパスをスクラップに貼りました`,
-    addedFromDrop: (n: number) => `${n} 件をスクラップに貼りました`,
   },
   chat: {
     open: "Copilot チャット",

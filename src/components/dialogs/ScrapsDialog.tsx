@@ -190,6 +190,9 @@ function ScrapCard({ item }: { item: ScrapItem }) {
   );
 }
 
+/** useOsDrop がスクラップのダイアログへのドロップを知らせる window イベント (detail = パスの配列) */
+export const SCRAPS_DROP_EVENT = "nexfold:scraps-drop";
+
 /** 切り取りツールの完了を待つ上限 (ms) と間隔 */
 const SNIP_TIMEOUT_MS = 120_000;
 const SNIP_POLL_MS = 400;
@@ -245,6 +248,18 @@ export function ScrapsDialog() {
     if (!isOpen) return;
     void useScrapStore.getState().reload();
     window.setTimeout(() => textRef.current?.focus(), 0);
+  }, [isOpen]);
+
+  // エクスプローラーからダイアログへのドロップ (useOsDrop が判定して投げる) → 貼り付け済みに入れる
+  useEffect(() => {
+    if (!isOpen) return;
+    const onDrop = (e: Event) => {
+      const paths = (e as CustomEvent<string[]>).detail;
+      if (!paths?.length) return;
+      void addPendingPaths(paths).then(() => textRef.current?.focus());
+    };
+    window.addEventListener(SCRAPS_DROP_EVENT, onDrop);
+    return () => window.removeEventListener(SCRAPS_DROP_EVENT, onDrop);
   }, [isOpen]);
 
   // Esc で閉じる (確認ダイアログが上にあるときはそちらに任せる)

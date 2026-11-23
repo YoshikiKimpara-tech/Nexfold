@@ -3,8 +3,7 @@ import { useEffect } from "react";
 import { installOsDropTarget } from "../ipc/commands";
 import { transferItems } from "../actions/fileActions";
 import { ja } from "../i18n/ja";
-import { useFileOpsStore } from "../stores/fileOpsStore";
-import { useScrapStore } from "../stores/scrapStore";
+import { SCRAPS_DROP_EVENT } from "../components/dialogs/ScrapsDialog";
 import { useSettingsStore } from "../stores/settingsStore";
 import { appConfirm, useUiStore } from "../stores/uiStore";
 
@@ -50,14 +49,12 @@ export function useOsDrop() {
         const isVirtual = e.payload.virtual;
         useUiStore.getState().setOsDropDir(null);
         if (paths.length === 0) return;
-        // スクラップのダイアログに落とした = パスを1件として貼る (仮想ファイルは TEMP の残骸になるので対象外)
+        // スクラップのダイアログに落とした = 入力欄の「貼り付け済み」に入れる (Ctrl+V と同じ。投稿は Ctrl+Enter で)。
+        // 仮想ファイルは TEMP の残骸になるので対象外
         const el = document.elementFromPoint(x / window.devicePixelRatio, y / window.devicePixelRatio);
         if (el?.closest(".scraps-dialog")) {
           if (isVirtual) return;
-          void useScrapStore
-            .getState()
-            .addPaths("", paths)
-            .then(() => useFileOpsStore.getState().finishOp("", ja.scraps.addedFromDrop(paths.length)));
+          window.dispatchEvent(new CustomEvent<string[]>(SCRAPS_DROP_EVENT, { detail: paths }));
           return;
         }
         const dir = dropDirAtPoint(x, y);
