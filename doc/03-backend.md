@@ -147,6 +147,9 @@ CLI にフォールバック)。登録フォルダのスキルは ACP サーバ�
   配列全体の書き戻し(UTF-8 BOMなし)をスクリプト側で保証。PS 5.1互換・ASCIIのみ
 - `nexfold-temp-paths` / `scripts/temp-paths.ps1`: `list` / `add-group` / `rename-group` / `remove-group` /
   `add -Group -Value` / `remove`。value はフルパスか http(s) URL のみ受け付け、root の他キーは保持
+- `nexfold-scraps` / `scripts/scraps.ps1`: スクラップ(時系列メモ)の `list [-Limit n] [-Find text] [-All]`(ピン留め→新しい順、
+  画像は `attachments\` のフルパスで返す)/ `add -Text <text> [-Path p1,p2]` / `update -Id -Text` / `pin|unpin|remove -Id`
+  (remove は添付画像ファイルも消す)。保存先 `app_config_dir/scraps/scraps.json`、プレースホルダ `{{SCRAPS_JSON}}`
 - `nexfold-themes` / `scripts/themes.ps1`: 配色テーマの `list` / `show -Name` / `save -Name [-From <ベース>] [-Type]
   [-Bg -BgSecondary ... 12色] [-Apply]` / `remove -Name`。`-From` (組み込み可) か同名の既存テーマの色を引き継いで指定分だけ
   上書きするので、「もっと青く」のような差分指示で破綻しにくい。色は `#rgb/#rrggbb/#rrggbbaa` か `rgba()` のみ、

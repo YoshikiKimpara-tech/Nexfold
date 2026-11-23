@@ -3664,3 +3664,256 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
 }
+
+/* ---- スクラップ (メモ・スクショ・パスのタイムライン) ---- */
+.dialog.scraps-dialog {
+  width: min(900px, 92vw);
+  min-width: 560px;
+}
+
+.scraps-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.scraps-count {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.scraps-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 4px;
+}
+
+.scraps-empty {
+  white-space: normal;
+  padding: 24px 8px;
+  text-align: center;
+  line-height: 1.7;
+}
+
+.scrap-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 10px 8px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.scrap-item:hover {
+  border-color: var(--card-border-hover);
+}
+
+.scrap-item.pinned {
+  border-color: var(--color-accent);
+}
+
+.scrap-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  min-height: 22px;
+}
+
+.scrap-head .spacer {
+  flex: 1;
+}
+
+.scrap-head .icon-button {
+  opacity: 0.55;
+}
+
+.scrap-item:hover .scrap-head .icon-button,
+.scrap-head .icon-button.active {
+  opacity: 1;
+}
+
+.scrap-pin-mark {
+  color: var(--color-accent);
+}
+
+.scrap-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.scrap-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.55;
+  user-select: text;
+  cursor: text;
+}
+
+.scrap-text .task-link {
+  word-break: break-all;
+}
+
+.scrap-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scrap-thumb {
+  max-height: 180px;
+  max-width: 100%;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: #fff;
+  cursor: pointer;
+  object-fit: contain;
+}
+
+.scrap-thumb:hover {
+  border-color: var(--color-accent);
+}
+
+.scrap-paths {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.scrap-path-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--font-size-small);
+  color: var(--color-text);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 2px 9px;
+  max-width: 320px;
+  cursor: pointer;
+}
+
+.scrap-path-chip:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.scrap-path-chip.pending {
+  cursor: default;
+}
+
+.scrap-path-chip.pending:hover {
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+.scrap-path-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scrap-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scraps-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--color-border);
+  padding-top: 8px;
+}
+
+.scraps-pending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.scraps-pending-image {
+  position: relative;
+  display: inline-flex;
+}
+
+.scraps-pending-image img {
+  height: 52px;
+  max-width: 120px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--color-border);
+  background: #fff;
+}
+
+.scraps-pending-remove {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-secondary);
+  color: var(--color-text);
+  cursor: pointer;
+  padding: 0;
+}
+
+.scraps-pending-remove.inline {
+  position: static;
+  width: 14px;
+  height: 14px;
+  border: none;
+  background: transparent;
+  margin-left: 2px;
+}
+
+.scraps-pending-remove:hover {
+  color: var(--color-danger, #e5484d);
+}
+
+.scraps-input {
+  resize: vertical;
+}
+
+.scraps-composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.scraps-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.scraps-tool.busy {
+  opacity: 0.7;
+}
+
+.scraps-hint {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

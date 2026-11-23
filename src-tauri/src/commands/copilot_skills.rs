@@ -69,6 +69,13 @@ const BUILTIN: &[BuiltinSkill] = &[
         extra: &[],
     },
     BuiltinSkill {
+        dir: "nexfold-scraps",
+        skill_md: include_str!("../../skills/nexfold-scraps/SKILL.md"),
+        script_name: "scraps.ps1",
+        script: include_str!("../../skills/nexfold-scraps/scripts/scraps.ps1"),
+        extra: &[],
+    },
+    BuiltinSkill {
         dir: "nexfold-themes",
         skill_md: include_str!("../../skills/nexfold-themes/SKILL.md"),
         script_name: "themes.ps1",
@@ -153,6 +160,7 @@ fn install_builtin(root: &Path, config_dir: &Path) -> std::io::Result<()> {
     let tasks_json = config_dir.join("tasks.json").to_string_lossy().into_owned();
     let temp_json = config_dir.join("temp-paths.json").to_string_lossy().into_owned();
     let themes_dir = config_dir.join("themes").to_string_lossy().into_owned();
+    let scraps_json = config_dir.join("scraps").join("scraps.json").to_string_lossy().into_owned();
 
     for s in BUILTIN {
         let dir = root.join(s.dir);
@@ -161,7 +169,7 @@ fn install_builtin(root: &Path, config_dir: &Path) -> std::io::Result<()> {
 
         // テンプレート + 設置先/データのパスのハッシュ。どれかが変わったときだけ書き直す
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-        for part in [s.dir, s.skill_md, s.script_name, s.script, &tasks_json, &temp_json, &themes_dir] {
+        for part in [s.dir, s.skill_md, s.script_name, s.script, &tasks_json, &temp_json, &themes_dir, &scraps_json] {
             fnv1a(&mut h, part);
         }
         for (name, text) in s.extra {
@@ -183,6 +191,7 @@ fn install_builtin(root: &Path, config_dir: &Path) -> std::io::Result<()> {
             text.replace("{{TASKS_JSON}}", &tasks_json)
                 .replace("{{TEMP_PATHS_JSON}}", &temp_json)
                 .replace("{{THEMES_DIR}}", &themes_dir)
+                .replace("{{SCRAPS_JSON}}", &scraps_json)
                 .replace("{{SKILL_DIR}}", &dir.to_string_lossy())
                 .replace("{{SCRIPT}}", &script_path.to_string_lossy())
         };

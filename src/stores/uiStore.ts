@@ -34,6 +34,7 @@ export type DialogState =
   | { kind: "favImport"; json: string }
   | { kind: "workspaces" }
   | { kind: "tasks" }
+  | { kind: "scraps" }
   | { kind: "paneChoice"; workspaceName: string }
   | null;
 

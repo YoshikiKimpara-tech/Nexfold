@@ -3,6 +3,8 @@ import { useEffect } from "react";
 import { installOsDropTarget } from "../ipc/commands";
 import { transferItems } from "../actions/fileActions";
 import { ja } from "../i18n/ja";
+import { useFileOpsStore } from "../stores/fileOpsStore";
+import { useScrapStore } from "../stores/scrapStore";
 import { useSettingsStore } from "../stores/settingsStore";
 import { appConfirm, useUiStore } from "../stores/uiStore";
 
@@ -46,9 +48,18 @@ export function useOsDrop() {
       listen<DropPayload>("os-drop:drop", (e) => {
         const { paths, x, y } = e.payload;
         const isVirtual = e.payload.virtual;
-        const dir = dropDirAtPoint(x, y);
         useUiStore.getState().setOsDropDir(null);
-        if (!dir || paths.length === 0) return;
+        if (paths.length === 0) return;
+        // スクラップのダイアログに落とした = パスを1件として貼る (仮想ファイルは TEMP の残骸になるので対象外)
+        const el = document.elementFromPoint(x / window.devicePixelRatio, y / window.devicePixelRatio);
+        if (el?.closest(".scraps-dialog")) {
+          if (isVirtual) return;
+          useScrapStore.getState().add("", [], paths);
+          useFileOpsStore.getState().finishOp("", ja.scraps.addedFromDrop(paths.length));
+          return;
+        }
+        const dir = dropDirAtPoint(x, y);
+        if (!dir) return;
         void (async () => {
           if (useSettingsStore.getState().confirmDrop) {
             const ok = await appConfirm(ja.dnd.confirmTransfer(paths.length, dir, "copy"), {

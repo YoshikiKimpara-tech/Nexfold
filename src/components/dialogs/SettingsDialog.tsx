@@ -726,6 +726,23 @@ export function SettingsDialog() {
 
               <div className="settings-row">
                 <span>
+                  {ja.settings.scrapHotkey}
+                  <div className="settings-hint">{ja.settings.scrapHotkeyHint}</div>
+                </span>
+                <input
+                  style={{ width: 160 }}
+                  defaultValue={settings.scrapHotkey}
+                  placeholder="Ctrl+Shift+Insert"
+                  spellCheck={false}
+                  onBlur={(e) => settings.update({ scrapHotkey: e.target.value.trim() })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                  }}
+                />
+              </div>
+
+              <div className="settings-row">
+                <span>
                   {ja.settings.defaultApp}
                   <div className="settings-hint">{ja.settings.defaultAppHint}</div>
                 </span>
@@ -1005,6 +1022,12 @@ export function SettingsDialog() {
                 <div className="shortcut-row">
                   <kbd>{settings.quickOpenHotkey.trim()}</kbd>
                   <span>{ja.settings.quickOpenShortcutLabel}</span>
+                </div>
+              )}
+              {settings.scrapHotkey.trim() && (
+                <div className="shortcut-row">
+                  <kbd>{settings.scrapHotkey.trim()}</kbd>
+                  <span>{ja.settings.scrapShortcutLabel}</span>
                 </div>
               )}
             </div>

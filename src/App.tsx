@@ -11,6 +11,7 @@ import { PreviewOverlay } from "./components/dialogs/PreviewOverlay";
 import { SearchDialog } from "./components/dialogs/SearchDialog";
 import { SearchResultsOverlay } from "./components/dialogs/SearchResultsOverlay";
 import { SettingsDialog } from "./components/dialogs/SettingsDialog";
+import { ScrapsDialog } from "./components/dialogs/ScrapsDialog";
 import { TasksDialog } from "./components/dialogs/TasksDialog";
 import { WorkspacesDialog } from "./components/dialogs/WorkspacesDialog";
 import { GlobalToolbar } from "./components/layout/GlobalToolbar";
@@ -29,6 +30,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 import { useChatStore } from "./stores/chatStore";
 import { useSearchStore } from "./stores/searchStore";
+import { useScrapStore } from "./stores/scrapStore";
 import { useTaskStore } from "./stores/taskStore";
 import { ja } from "./i18n/ja";
 import { useDirectoryStore } from "./stores/directoryStore";
@@ -64,6 +66,7 @@ if (import.meta.env.DEV) {
       search: useSearchStore,
       chat: useChatStore,
       task: useTaskStore,
+      scrap: useScrapStore,
     },
   });
 }
@@ -88,6 +91,7 @@ export default function App() {
   const loaded = useSettingsStore((s) => s.loaded);
   const sidebarVisible = useSettingsStore((s) => s.sidebarVisible);
   const quickOpenHotkey = useSettingsStore((s) => s.quickOpenHotkey);
+  const scrapHotkey = useSettingsStore((s) => s.scrapHotkey);
   const initialized = useRef(false);
 
   // グローバルホットキーの登録 (設定変更で再登録。空欄なら解除のみ)
@@ -95,17 +99,35 @@ export default function App() {
     if (!loaded) return;
     void (async () => {
       await unregisterAll().catch(() => {});
-      const accel = quickOpenHotkey.trim();
-      if (!accel) return;
-      try {
-        await register(accel, (e) => {
-          if (e.state === "Pressed") void quickOpen();
-        });
-      } catch (err) {
-        useFileOpsStore.getState().finishOp("", ja.settings.hotkeyError(String(err)));
+      const entries: [string, () => void][] = [
+        [quickOpenHotkey.trim(), () => void quickOpen()],
+        // クリップボードの中身 (スクショ / ファイル / テキスト) をどのアプリからでもスクラップへ
+        [
+          scrapHotkey.trim(),
+          () =>
+            void useScrapStore
+              .getState()
+              .addFromClipboard()
+              .then((kind) =>
+                useFileOpsStore
+                  .getState()
+                  .finishOp("", kind ? ja.scraps.hotkeyAdded(kind) : ja.scraps.clipboardEmpty),
+              )
+              .catch(() => {}),
+        ],
+      ];
+      for (const [accel, run] of entries) {
+        if (!accel) continue;
+        try {
+          await register(accel, (e) => {
+            if (e.state === "Pressed") run();
+          });
+        } catch (err) {
+          useFileOpsStore.getState().finishOp("", ja.settings.hotkeyError(String(err)));
+        }
       }
     })();
-  }, [loaded, quickOpenHotkey]);
+  }, [loaded, quickOpenHotkey, scrapHotkey]);
 
   useEffect(() => {
     // 初期ロードは一度だけ (StrictModeの二重マウント対策)。イベント購読は ipc/eventWiring.ts 側
@@ -131,6 +153,7 @@ export default function App() {
         await useWorkspacesStore.getState().load();
         await useTabsStore.getState().load();
         await useTaskStore.getState().load();
+        await useScrapStore.getState().load();
         const { useChatHistoryStore } = await import("./stores/chatHistoryStore");
         await useChatHistoryStore.getState().load();
         const { useTempPathsStore } = await import("./stores/tempPathsStore");
@@ -180,6 +203,7 @@ export default function App() {
       <PreviewOverlay />
       <WorkspacesDialog />
       <TasksDialog />
+      <ScrapsDialog />
       <PaneChoiceDialog />
       <ConfirmDialog />
     </DndProvider>

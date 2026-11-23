@@ -12,6 +12,7 @@ import { refreshUserThemesFromChat } from "../themes/applyTheme";
 import { useChatHistoryStore, type ChatHistoryEntry } from "./chatHistoryStore";
 import { useSettingsStore } from "./settingsStore";
 import { useSkillsStore } from "./skillsStore";
+import { useScrapStore } from "./scrapStore";
 import { useTaskStore } from "./taskStore";
 import { useTempPathsStore } from "./tempPathsStore";
 
@@ -302,6 +303,10 @@ export const useChatStore = create<ChatState>((set, get) => {
           const tempPath = useTempPathsStore.getState().filePath;
           if (tempPath && skills) {
             parts.push(ja.chat.tempPathsContext(tempPath, `${skills}\\nexfold-temp-paths`));
+          }
+          const scrapPath = useScrapStore.getState().filePath;
+          if (scrapPath && skills) {
+            parts.push(ja.chat.scrapsContext(scrapPath, `${skills}\\nexfold-scraps`));
           }
         }
         // 「/スキル名 指示」は Copilot がプロンプト先頭にあるときだけネイティブに展開する

@@ -437,3 +437,37 @@ Ctrl+Pはパス入力欄などINPUTフォーカス中でも開ける)。
   メモが無い項目で付箋を押すと編集フォームが開く。用途は ID/パスワードの控えなど。
   スキル側は `add ... -Label/-Note` と `set (-Id|-Find) -Label/-Note/-Value/-ClearLabel/-ClearNote`
   (`-Find` は別名でも探せる)
+
+## 21. スクラップ(ツールバーのNotebookPenアイコン)
+
+- **自分宛て Slack のような1本のタイムライン**に、メモ・URL・スクリーンショット・ファイル/フォルダのパスを雑に放り込む。
+  整理はしない(ページ分けなし)。検索欄で本文とパスの部分一致(`#タグ` も本文の一部として検索)、ピン留めは一覧の一番上に固定。
+  新しい順に表示。ダイアログの大きさは `scrapsDialogSize` に保存(タスク画面と同じ仕組み、タイトルをダブルクリックで既定に戻す)、
+  配色は設定 `tasksDialogColor`(タスク・スクラップ画面の配色)を共用
+- **1件**(`ScrapItem`): `text`(複数行OK)/ `images`(添付画像のファイル名)/ `paths`(フルパス)/ `pinned` / `createdAt`。
+  本文・画像・パスのどれかがあれば登録できる。本文中の URL はリンク(タスクと同じ `Linkify`、`dialogs/shared.tsx` に共通化)。
+  画像はサムネイル(最大高さ180px)でクリックすると既定のアプリで開く。パスはチップ表示(末尾の名前、ツールチップにフルパス)で
+  クリックすると作業セットと同じ `openEntry`(フォルダ=タブ / ファイル=既定アプリ / URL=ブラウザ)
+- **貼り方**:
+  - 入力欄にテキストを打って Enter(Shift+Enter で改行)
+  - 入力欄に **Ctrl+V で画像**(Win+Shift+S の切り取り結果など)→ 入力欄の上に「貼り付け済み」サムネイルとして溜まり、Enter/追加で本文と一緒に1件になる。
+    × で外すとファイルもごみ箱へ。エクスプローラーでコピーしたファイルの Ctrl+V は WebView に中身が渡らないので、
+    文字も画像も無い貼り付けのときだけ `get_clipboard_files` で Rust 側から読み、パスのチップとして溜める
+  - **「キャプチャ」ボタン**: `open_path_shell("ms-screenclip:")` で Windows の切り取りツールを呼び、`clipboard_sequence`
+    (GetClipboardSequenceNumber)が変わるまで 0.4 秒間隔で最大 2 分待ち、変わったら `save_clipboard_image_png` で
+    attachments に保存して**そのまま1件として投稿**(キャプションは後から編集で付ける)
+  - **「クリップボード」ボタン**: クリップボードの中身を 画像 → ファイル → テキスト の優先順で1件として投稿(`addFromClipboard`)
+  - **「選択中の項目」ボタン**: アクティブタブで選択中のファイル・フォルダのパスを1件として投稿
+  - ファイル一覧の右クリック「**スクラップに貼る**」(ネイティブメニューの独自項目 `scrap`、複数選択可)
+  - **エクスプローラーからダイアログへドロップ**(`useOsDrop` でドロップ位置が `.scraps-dialog` 内ならパスとして投稿。
+    Outlook 等の仮想ファイルは TEMP の残骸になるので対象外)。アプリ内 DnD はダイアログが背景を覆うので使わない
+  - **グローバルホットキー**(設定「操作」の「スクラップへ貼るキー」`scrapHotkey`、既定は空=無効): どのアプリからでも
+    クリップボードの中身を1件追加(`addFromClipboard`)。結果はステータスバーに表示
+- **編集・削除**: 鉛筆で本文をその場で編集(Ctrl+Enter 保存 / Esc)。画像やパスだけの項目に本文を足すのもここ。
+  削除は確認ダイアログ付きで、添付画像のファイルは**ごみ箱へ**(`delete_to_trash`)。ピン留め・本文コピーも各カードのボタン
+- **保存先**: `app_config_dir/scraps/scraps.json`(素の JSON 配列、`writeTextFile` が親フォルダを作る)と
+  `scraps/attachments/<yyyyMMdd-HHmmss-fff[-n]>.png`。貼り付けた画像は元形式(png/jpg)のまま `write_file_base64`、
+  切り取りツール/クリップボード経由は Rust が CF_DIB(24/32bit)を PNG に変換して書く
+- **Copilot連携**: スキル `nexfold-scraps`(`scraps.ps1`: `list [-Limit] [-Find] [-All]` / `add -Text [-Path]` /
+  `update -Id -Text` / `pin|unpin|remove -Id`)を他の同梱スキルと同様に書き出し、初回メッセージで案内。`list` は画像を
+  フルパスで返すので「さっき貼ったスクショ何だっけ」に Copilot が画像を開いて答えられる。画像の追加はスキルからはできない

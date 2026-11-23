@@ -21,6 +21,8 @@ import {
 import { useDirectoryStore, visibleSorted } from "../../stores/directoryStore";
 import { rowHeightFor } from "../../themes/applyTheme";
 import { useFavoritesStore } from "../../stores/favoritesStore";
+import { useFileOpsStore } from "../../stores/fileOpsStore";
+import { useScrapStore } from "../../stores/scrapStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useTabsStore, type PaneId } from "../../stores/tabsStore";
 import { useUiStore } from "../../stores/uiStore";
@@ -194,6 +196,7 @@ export function FileList({ paneId, tabId }: Props) {
       }
       if (multi) extras.push({ id: "batchRename", label: ja.contextMenu.batchRename });
       extras.push({ id: "zipCompress", label: ja.contextMenu.compressZip });
+      extras.push({ id: "scrap", label: ja.contextMenu.addToScraps });
       // 行が横いっぱいに並ぶと背景メニューを出す隙間がないため、行メニューからも開けるようにする
       extras.push({ id: "bgMenu", label: ja.contextMenu.openFolderMenu });
       if (!multi && !entry.isDir && entry.ext === "zip") {
@@ -223,6 +226,10 @@ export function FileList({ paneId, tabId }: Props) {
               break;
             case "zipExtractHere":
               void extractZipHere(entry.path, current.path);
+              break;
+            case "scrap":
+              useScrapStore.getState().add("", [], paths);
+              useFileOpsStore.getState().finishOp("", ja.scraps.addedFromMenu(paths.length));
               break;
             case "bgMenu":
               openBackgroundMenu(current.path);

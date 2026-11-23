@@ -73,6 +73,7 @@ export const ja = {
     rename: "名前の変更",
     batchRename: "一括リネーム...",
     compressZip: "ZIPに圧縮",
+    addToScraps: "スクラップに貼る",
     extractZipHere: "ここに展開",
     openFolderMenu: "新規作成など (フォルダのメニュー)...",
     newFolder: "新しいフォルダー",
@@ -222,6 +223,62 @@ export const ja = {
     weekdays: ["日", "月", "火", "水", "木", "金", "土"],
     copyHint: "文字をドラッグで選択して Ctrl+C でコピーできます",
   },
+  scraps: {
+    open: "スクラップ (メモ・スクショ・ファイルを雑に放り込む)",
+    dialogTitle: "スクラップ",
+    searchPlaceholder: "検索 (本文・パス・#タグ)",
+    count: (n: number) => `${n} 件`,
+    countFiltered: (n: number, total: number) => `${n} / ${total} 件`,
+    empty:
+      "まだ何もありません。下の欄にメモや URL を書くか、Ctrl+V でスクショやコピーしたファイルを貼ってください",
+    noMatch: "一致するものはありません",
+    placeholder:
+      "メモ・URL・#タグ。Ctrl+V でスクショ (画像) やコピーしたファイルも貼れます (Enterで追加 / Shift+Enterで改行)",
+    hint: "エクスプローラーからここへドロップ、一覧の右クリック「スクラップに貼る」でも追加できます",
+    post: "追加",
+    snip: "キャプチャ",
+    snipWaiting: "切り取り待ち…",
+    snipTitle: "Windows の切り取りツールで画面を切り取り、そのまま1件として貼る",
+    captured: "キャプチャをスクラップに貼りました",
+    captureNoImage: "クリップボードに画像がありませんでした",
+    captureTimeout: "切り取りが行われなかったので待つのをやめました",
+    captureFailed: (msg: string) => `切り取りツールを開けませんでした: ${msg}`,
+    pasteClipboard: "クリップボード",
+    pasteClipboardTitle: "クリップボードの中身 (画像 → ファイル → テキストの順) を1件として貼る",
+    pasteSelection: "選択中の項目",
+    pasteSelectionTitle: "アクティブなタブで選択中のファイル・フォルダのパスを1件として貼る",
+    noSelection: "選択されているファイル・フォルダがありません",
+    clipboardEmpty: "クリップボードに貼れるもの (画像・ファイル・テキスト) がありません",
+    hotkeyAdded: (kind: "image" | "files" | "text") =>
+      kind === "image"
+        ? "画像をスクラップに貼りました"
+        : kind === "files"
+          ? "ファイルのパスをスクラップに貼りました"
+          : "テキストをスクラップに貼りました",
+    pendingRemove: "外す",
+    pin: "ピン留め (一番上に固定)",
+    unpin: "ピン留めを外す",
+    copyText: "本文をコピー",
+    copied: "本文をコピーしました",
+    edit: "本文を編集",
+    editPlaceholder: "本文 (空のままでも画像やパスがあれば残ります)",
+    editHint: "Ctrl+Enter で保存 / Esc でやめる",
+    remove: "削除",
+    removeConfirm: (item: { text: string; images: string[]; paths: string[] }) => {
+      const head = item.text ? item.text.split("\n")[0].slice(0, 40) : "";
+      const extras = [
+        item.images.length ? `画像 ${item.images.length} 枚` : "",
+        item.paths.length ? `パス ${item.paths.length} 件` : "",
+      ]
+        .filter(Boolean)
+        .join("・");
+      return `このスクラップを削除しますか?${head ? `\n「${head}」` : ""}${extras ? `\n(${extras}${item.images.length ? "。画像はごみ箱へ" : ""})` : ""}`;
+    },
+    openImage: "クリックで開く",
+    openPath: "クリックで開く (フォルダはタブ / ファイルは既定のアプリ / URL はブラウザ)",
+    addedFromMenu: (n: number) => `${n} 件のパスをスクラップに貼りました`,
+    addedFromDrop: (n: number) => `${n} 件をスクラップに貼りました`,
+  },
   chat: {
     open: "Copilot チャット",
     tabTitle: "Copilot",
@@ -277,6 +334,10 @@ export const ja = {
       `【作業セット】「作業セット」(作業ごとにフォルダ/ファイルのパスや URL をまとめて置く機能。旧称「一時パス」) の操作を頼まれたら、` +
       `必ずスキル nexfold-temp-paths のスクリプト "${skillDir}\\scripts\\temp-paths.ps1" で操作してください (使い方は "${skillDir}\\SKILL.md")。` +
       `${path} を直接読み書きしないでください。`,
+    scrapsContext: (path: string, skillDir: string) =>
+      `【スクラップ】「スクラップ」(メモ・URL・スクリーンショット・ファイルのパスを時系列に放り込んでおくタイムライン) の照会・追加・変更・削除を頼まれたら、` +
+      `必ずスキル nexfold-scraps のスクリプト "${skillDir}\\scripts\\scraps.ps1" (list / add / update / pin / unpin / remove) で操作してください (使い方は "${skillDir}\\SKILL.md")。` +
+      `貼られた画像は list の images にフルパスで出るので、内容を聞かれたらそのファイルを開いて見てください。${path} を直接読み書きしないでください。`,
     // 入力欄で「/」を打ったときのスキル候補
     slashHint: "↑↓ で選択、Enter / Tab で確定、Esc で閉じる",
     slashEmpty: "スキルがありません。設定 > スキル から追加できます",
@@ -488,7 +549,7 @@ export const ja = {
     textColorAuto: "自動 (テーマの明暗に合わせて白/黒)",
     textColorBlack: "黒",
     textColorWhite: "白",
-    tasksDialogColor: "タスク画面の配色",
+    tasksDialogColor: "タスク・スクラップ画面の配色",
     tasksDialogColorGray: "明るいグレー (テーマに関係なく固定)",
     tasksDialogColorTheme: "テーマに合わせる",
     userThemes: "ユーザーテーマ",
@@ -531,6 +592,10 @@ export const ja = {
       "どこからでもこのアプリを前面化してパス入力を開くグローバルキー (Win+R代わり)。空欄で無効。例: Ctrl+Shift+Space / Ctrl+Alt+R",
     hotkeyError: (msg: string) => `ホットキーを登録できませんでした: ${msg}`,
     quickOpenShortcutLabel: "クイックオープン: どこからでも前面化してパス入力 (グローバル・操作タブで変更可)",
+    scrapHotkey: "スクラップへ貼るキー",
+    scrapHotkeyHint:
+      "どのアプリからでも、クリップボードの中身 (スクショ・ファイル・テキスト) をスクラップに1件追加するグローバルキー。空欄で無効。例: Ctrl+Shift+Insert",
+    scrapShortcutLabel: "クリップボードの中身をスクラップへ (グローバル・操作タブで変更可)",
     shortcuts: "キーボードショートカット",
     open: "設定",
   },

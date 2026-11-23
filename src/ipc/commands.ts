@@ -107,6 +107,16 @@ export const clearClipboard = () => invoke<void>("clear_clipboard");
 
 export const setClipboardText = (text: string) => invoke<void>("set_clipboard_text", { text });
 
+/** クリップボードのテキスト (無ければ null) */
+export const getClipboardText = () => invoke<string | null>("get_clipboard_text");
+
+/** クリップボードの更新回数 (コピーのたびに増える。切り取りツールの完了待ちに使う) */
+export const clipboardSequence = () => invoke<number>("clipboard_sequence");
+
+/** クリップボードの画像を PNG で保存する。画像が無ければ false */
+export const saveClipboardImagePng = (path: string) =>
+  invoke<boolean>("save_clipboard_image_png", { path });
+
 export interface RestoreReport {
   restored: number;
   failed: number;

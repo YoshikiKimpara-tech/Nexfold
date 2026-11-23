@@ -14,7 +14,7 @@ import {
 import clsx from "clsx";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ja } from "../../i18n/ja";
-import { openPathShell, pathKind, setClipboardText } from "../../ipc/commands";
+import { openPathShell, setClipboardText } from "../../ipc/commands";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { sortTasks, useTaskStore, type TaskItem } from "../../stores/taskStore";
@@ -27,6 +27,7 @@ import {
 } from "../../stores/tempPathsStore";
 import { appConfirm, useUiStore } from "../../stores/uiStore";
 import { DatePicker, formatDueShort } from "./DatePicker";
+import { Linkify, openEntry } from "./shared";
 
 /** ローカル日付の YYYY-MM-DD (期限比較用。UTCずれを避けるため toISOString は使わない) */
 function todayStr(): string {
@@ -34,37 +35,6 @@ function todayStr(): string {
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   const dd = String(d.getDate()).padStart(2, "0");
   return `${d.getFullYear()}-${mm}-${dd}`;
-}
-
-/** 文中の http(s) URL をブラウザで開くリンクにする (タイトルに雑に URL だけ書いたときなど)。
-    末尾の句読点・閉じ括弧は URL に含めない */
-const URL_RE = /https?:\/\/[^\s<>"'）」』】、。]+/g;
-function Linkify({ text }: { text: string }) {
-  const parts: React.ReactNode[] = [];
-  let last = 0;
-  for (const m of text.matchAll(URL_RE)) {
-    const start = m.index ?? 0;
-    const url = m[0].replace(/[.,;:!?)]+$/, "");
-    if (start > last) parts.push(text.slice(last, start));
-    parts.push(
-      <a
-        key={start}
-        className="task-link"
-        href={url}
-        title={url}
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation(); // タイトルクリックのメモ開閉を起こさない
-          void openPathShell(url).catch(() => {});
-        }}
-      >
-        {url}
-      </a>,
-    );
-    last = start + url.length;
-  }
-  if (last < text.length) parts.push(text.slice(last));
-  return <>{parts}</>;
 }
 
 /** タスク1件の編集フォーム (タイトル / 期限 / メモ)。Enter で保存 (メモは Ctrl+Enter)、Esc でやめる */
@@ -412,25 +382,6 @@ function TasksColumn() {
       </div>
     </div>
   );
-}
-
-/** パス/URLをそれぞれの方法で開く (フォルダ=タブ / ファイル=既定アプリ / URL=ブラウザ) */
-function openEntry(value: string, closeDialog: () => void) {
-  if (isUrl(value)) {
-    void openPathShell(value).catch(() => {});
-    return;
-  }
-  void pathKind(value).then((kind) => {
-    if (kind === "dir") {
-      const tabs = useTabsStore.getState();
-      tabs.openTab(tabs.activePaneId, value);
-      closeDialog();
-    } else if (kind === "file") {
-      void openPathShell(value);
-    } else {
-      useFileOpsStore.getState().finishOp("", ja.tempPaths.missing(value));
-    }
-  });
 }
 
 /** 作業セット1件の編集フォーム (別名 / パス・URL / メモ)。Enter で保存 (メモは Ctrl+Enter)、Esc でやめる */

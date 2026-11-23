@@ -2,7 +2,8 @@
 
 A customizable file explorer for Windows, built with Tauri 2, React and TypeScript.
 Tabs, dual panes, favorites, background folder sizes, batch rename, a tasks / work-set
-panel, and an optional GitHub Copilot chat for the folder you are looking at.
+panel, a scrap timeline for notes, screenshots and file links, and an optional GitHub
+Copilot chat for the folder you are looking at.
 The UI is currently Japanese only. Licensed under the [MIT License](LICENSE).
 
 **Download:** the latest installer (`Nexfold_<version>_x64-setup.exe`) is on the
@@ -51,6 +52,7 @@ contacts any server.
 - **一括リネーム** — 置換 / 連番 / 正規表現の3モード、リアルタイムプレビュー付き (Ctrl+F2)
 - **ファイル操作** — コピー / 移動 / ごみ箱削除 / 新規フォルダ / リネーム、進捗表示とキャンセル
 - **エクスプローラーからのドロップ受け入れ** (OS→アプリ)
+- **タスク・作業セット・スクラップ** — 期限付き TODO、作業ごとのパス置き場、メモ・スクショ・パスを放り込むタイムライン。Copilot チャットからも操作できる
 
 ## キーボードショートカット
 

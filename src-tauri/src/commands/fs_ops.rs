@@ -286,7 +286,13 @@ pub async fn read_text_file(path: String) -> Result<String, AppError> {
 
 #[tauri::command]
 pub async fn write_text_file(path: String, content: String) -> Result<(), AppError> {
-    tauri::async_runtime::spawn_blocking(move || Ok(std::fs::write(&path, content)?))
+    tauri::async_runtime::spawn_blocking(move || {
+        // 設定フォルダ内の新しいサブフォルダ (scraps/ 等) に初めて書くときのために親を作る
+        if let Some(parent) = std::path::Path::new(&path).parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        Ok(std::fs::write(&path, content)?)
+    })
         .await
         .map_err(|e| AppError::msg(e.to_string()))?
 }

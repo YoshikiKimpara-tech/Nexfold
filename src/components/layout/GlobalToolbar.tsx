@@ -6,6 +6,7 @@ import {
   Layers,
   ListTodo,
   Moon,
+  NotebookPen,
   PanelLeft,
   Rows2,
   Search,
@@ -108,6 +109,13 @@ export function GlobalToolbar() {
         onClick={() => useUiStore.getState().openDialog({ kind: "tasks" })}
       >
         <ListTodo size={16} />
+      </button>
+      <button
+        className="icon-button"
+        title={ja.scraps.open}
+        onClick={() => useUiStore.getState().openDialog({ kind: "scraps" })}
+      >
+        <NotebookPen size={16} />
       </button>
       <button
         className="icon-button"

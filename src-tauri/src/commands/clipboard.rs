@@ -3,10 +3,12 @@ use serde::Serialize;
 use windows::core::w;
 use windows::Win32::Foundation::{HANDLE, HGLOBAL, POINT};
 use windows::Win32::System::DataExchange::{
-    CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
-    RegisterClipboardFormatW, SetClipboardData,
+    CloseClipboard, EmptyClipboard, GetClipboardData, GetClipboardSequenceNumber,
+    IsClipboardFormatAvailable, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
 };
-use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+use windows::Win32::System::Memory::{
+    GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
+};
 use windows::Win32::UI::Shell::{DragQueryFileW, DROPFILES, HDROP};
 
 const CF_HDROP: u32 = 15;
@@ -156,4 +158,134 @@ pub fn clear_clipboard() -> Result<(), AppError> {
         let _ = CloseClipboard();
     }
     Ok(())
+}
+
+/// クリップボードのテキスト (CF_UNICODETEXT)。無ければ None (スクラップへの貼り付け用)
+#[tauri::command]
+pub fn get_clipboard_text() -> Result<Option<String>, AppError> {
+    unsafe {
+        if IsClipboardFormatAvailable(CF_UNICODETEXT).is_err() {
+            return Ok(None);
+        }
+        OpenClipboard(None).map_err(|e| AppError::msg(e.to_string()))?;
+        let result = (|| -> Option<String> {
+            let h = GetClipboardData(CF_UNICODETEXT).ok()?;
+            let hg = HGLOBAL(h.0);
+            let p = GlobalLock(hg) as *const u16;
+            if p.is_null() {
+                return None;
+            }
+            let max = GlobalSize(hg) / 2;
+            let mut len = 0usize;
+            while len < max && *p.add(len) != 0 {
+                len += 1;
+            }
+            let text = String::from_utf16_lossy(std::slice::from_raw_parts(p, len));
+            let _ = GlobalUnlock(hg);
+            Some(text)
+        })();
+        let _ = CloseClipboard();
+        Ok(result.filter(|t| !t.trim().is_empty()))
+    }
+}
+
+/// クリップボードの更新回数 (何かがコピーされるたびに増える)。切り取りツールの完了待ちに使う
+#[tauri::command]
+pub fn clipboard_sequence() -> u32 {
+    unsafe { GetClipboardSequenceNumber() }
+}
+
+const CF_DIB: u32 = 8;
+
+/// クリップボードの画像 (CF_DIB。スクリーンショットや画像のコピー) を PNG として path に保存する。
+/// 画像が無ければ false。24/32bit の DIB だけ対応 (パレット形式は対象外)
+#[tauri::command]
+pub fn save_clipboard_image_png(path: String) -> Result<bool, AppError> {
+    let bytes = unsafe {
+        if IsClipboardFormatAvailable(CF_DIB).is_err() {
+            return Ok(false);
+        }
+        OpenClipboard(None).map_err(|e| AppError::msg(e.to_string()))?;
+        let got = (|| -> Option<Vec<u8>> {
+            let h = GetClipboardData(CF_DIB).ok()?;
+            let hg = HGLOBAL(h.0);
+            let p = GlobalLock(hg) as *const u8;
+            if p.is_null() {
+                return None;
+            }
+            let v = std::slice::from_raw_parts(p, GlobalSize(hg)).to_vec();
+            let _ = GlobalUnlock(hg);
+            Some(v)
+        })();
+        let _ = CloseClipboard();
+        got
+    };
+    let Some(bytes) = bytes else {
+        return Ok(false);
+    };
+    let Some(img) = dib_to_rgba(&bytes) else {
+        return Ok(false);
+    };
+    if let Some(parent) = std::path::Path::new(&path).parent() {
+        std::fs::create_dir_all(parent).map_err(|e| AppError::msg(e.to_string()))?;
+    }
+    let file = std::fs::File::create(&path).map_err(|e| AppError::msg(e.to_string()))?;
+    let mut out = std::io::BufWriter::new(file);
+    image::DynamicImage::ImageRgba8(img)
+        .write_to(&mut out, image::ImageFormat::Png)
+        .map_err(|e| AppError::msg(e.to_string()))?;
+    Ok(true)
+}
+
+/// パックド DIB (BITMAPINFOHEADER / V4 / V5 + ピクセル) を RGBA に変換する
+fn dib_to_rgba(b: &[u8]) -> Option<image::RgbaImage> {
+    if b.len() < 40 {
+        return None;
+    }
+    let rd32 = |o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+    let rd16 = |o: usize| u16::from_le_bytes(b[o..o + 2].try_into().unwrap());
+    let hdr = rd32(0) as usize;
+    let width = rd32(4) as i32;
+    let height = rd32(8) as i32;
+    let bpp = rd16(14) as usize;
+    let comp = rd32(16);
+    if width <= 0 || height == 0 || hdr < 40 || !(bpp == 24 || bpp == 32) || !(comp == 0 || comp == 3) {
+        return None;
+    }
+    let w = width as usize;
+    let h = height.unsigned_abs() as usize;
+    let top_down = height < 0;
+    // BITMAPINFOHEADER + BI_BITFIELDS はヘッダ直後に 3 つのマスクが付く (V4/V5 はヘッダ内)
+    let mut off = hdr;
+    if comp == 3 && hdr == 40 {
+        off += 12;
+    }
+    let stride = (w * bpp + 31) / 32 * 4;
+    if b.len() < off + stride * h {
+        return None;
+    }
+    let mut px = vec![0u8; w * h * 4];
+    let mut any_alpha = false;
+    for y in 0..h {
+        let src_row = if top_down { y } else { h - 1 - y };
+        let row = &b[off + src_row * stride..];
+        for x in 0..w {
+            let s = &row[x * bpp / 8..];
+            let d = &mut px[(y * w + x) * 4..];
+            d[0] = s[2];
+            d[1] = s[1];
+            d[2] = s[0];
+            d[3] = if bpp == 32 { s[3] } else { 255 };
+            if bpp == 32 && s[3] != 0 {
+                any_alpha = true;
+            }
+        }
+    }
+    // アルファが全て 0 の 32bit DIB (多くのスクリーンショット) は不透明として扱う
+    if bpp == 32 && !any_alpha {
+        for p in px.chunks_exact_mut(4) {
+            p[3] = 255;
+        }
+    }
+    image::RgbaImage::from_raw(w as u32, h as u32, px)
 }
