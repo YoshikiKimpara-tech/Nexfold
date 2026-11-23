@@ -19,7 +19,9 @@ $DataFile = "{{SCRAPS_JSON}}"
 $AttachDir = Join-Path (Split-Path -Parent $DataFile) "attachments"
 
 function Out-Json($obj) { Write-Output (ConvertTo-Json -InputObject $obj -Depth 6 -Compress) }
-function Fail($msg) { Out-Json @{ ok = $false; error = $msg }; exit 1 }
+# Written straight to stdout: Fail is also called inside functions whose output is being captured
+# (e.g. $items = @(Load-Items)), where Write-Output would be swallowed by the assignment before exit.
+function Fail($msg) { [Console]::Out.WriteLine((ConvertTo-Json -InputObject @{ ok = $false; error = $msg } -Compress)); exit 1 }
 function NowIso() { [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'") }
 function NewId() { [Guid]::NewGuid().ToString() }
 
@@ -98,7 +100,8 @@ switch ($Command.ToLower()) {
     if ($Find) {
       $shown = @($items | Where-Object {
         $_.text.IndexOf($Find, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
-        (@($_.paths) | Where-Object { $_.IndexOf($Find, [StringComparison]::OrdinalIgnoreCase) -ge 0 }).Count -gt 0
+        (@($_.paths) | Where-Object { $_.IndexOf($Find, [StringComparison]::OrdinalIgnoreCase) -ge 0 }).Count -gt 0 -or
+        (@($_.images) | Where-Object { $_.IndexOf($Find, [StringComparison]::OrdinalIgnoreCase) -ge 0 }).Count -gt 0
       })
     }
     $sorted = @(Sort-Items $shown)

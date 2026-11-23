@@ -228,8 +228,10 @@ export function FileList({ paneId, tabId }: Props) {
               void extractZipHere(entry.path, current.path);
               break;
             case "scrap":
-              useScrapStore.getState().add("", [], paths);
-              useFileOpsStore.getState().finishOp("", ja.scraps.addedFromMenu(paths.length));
+              void useScrapStore
+                .getState()
+                .addPaths("", paths)
+                .then(() => useFileOpsStore.getState().finishOp("", ja.scraps.addedFromMenu(paths.length)));
               break;
             case "bgMenu":
               openBackgroundMenu(current.path);

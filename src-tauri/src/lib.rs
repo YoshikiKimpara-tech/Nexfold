@@ -101,6 +101,7 @@ pub fn run() {
             fs_ops::exists_conflicts,
             fs_ops::read_text_file,
             fs_ops::write_text_file,
+            fs_ops::copy_file,
             rename_batch::apply_batch_rename,
             icons::get_file_icon,
             themes::read_user_themes,

@@ -102,6 +102,9 @@ release (ubuntu-latest、build 成功 かつ sign が成功またはスキップ
   android / ios を作る) → もう一度 `node scripts/icon/gen-icon.mjs` (32/64/128/256/512 の PNG と `icon.ico` を
   最近傍拡大のにじまない版で上書きする。`tauri icon` の出力は縮小でぼやけるため)
 - `app-icon.png` (1024×1024) はスクリプトが出力する `tauri icon` 用の入力。手で描き直すものではない
+- `icon.ico` の**先頭エントリは 48px** にしてある。tauri-codegen は ico の先頭エントリをそのまま窓アイコン (WM_SETICON) に
+  使い、タスクバー・Alt+Tab はそれを拡縮して描くため (16 を先頭にするとタスクバーで引き伸ばされてつぶれる)。
+  ico を作り直したら `touch src-tauri/build.rs` でコード生成をやり直させる
 - NSISインストーラ自体のアイコンも `tauri.conf.json` の `bundle.windows.nsis.installerIcon` でアプリと同じ `icon.ico` に統一
 - 注意: アイコン差し替え後にexeへ反映されない場合は cargo のリソースキャッシュが原因。
   `touch src-tauri/build.rs` してからリビルドすると確実に埋め込み直される。

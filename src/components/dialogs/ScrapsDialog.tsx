@@ -261,9 +261,12 @@ export function ScrapsDialog() {
     const sorted = sortScraps(items);
     const q = query.trim().toLowerCase();
     if (!q) return sorted;
+    // 本文・パス (フルパスなので "png" や ".png" で拡張子検索になる)・添付画像のファイル名 (元の名前と拡張子を含む)
     return sorted.filter(
       (s) =>
-        s.text.toLowerCase().includes(q) || s.paths.some((p) => p.toLowerCase().includes(q)),
+        s.text.toLowerCase().includes(q) ||
+        s.paths.some((p) => p.toLowerCase().includes(q)) ||
+        s.images.some((n) => n.toLowerCase().includes(q)),
     );
   }, [items, query]);
 
@@ -301,14 +304,18 @@ export function ScrapsDialog() {
       e.preventDefault();
       void getClipboardFiles()
         .then((files) => {
-          if (files?.paths.length) {
-            setPendingPaths((prev) => [...new Set([...prev, ...files.paths])]);
-          } else {
-            toast(ja.scraps.clipboardEmpty);
-          }
+          if (files?.paths.length) void addPendingPaths(files.paths);
+          else toast(ja.scraps.clipboardEmpty);
         })
         .catch(() => {});
     }
+  };
+
+  /** パスを「貼り付け済み」に足す。画像ファイルは attachments に取り込んでサムネイルにする (ドロップや Ctrl+V と同じ見た目に) */
+  const addPendingPaths = async (paths: string[]) => {
+    const { images, paths: rest } = await useScrapStore.getState().importPaths(paths);
+    if (images.length) setPendingImages((prev) => [...prev, ...images]);
+    if (rest.length) setPendingPaths((prev) => [...new Set([...prev, ...rest])]);
   };
 
   /** Windows の切り取りツールを呼び、クリップボードに画像が入ったらそのまま1件として投稿する */
@@ -350,8 +357,10 @@ export function ScrapsDialog() {
       toast(ja.scraps.noSelection);
       return;
     }
-    useScrapStore.getState().add("", [], paths);
-    listRef.current?.scrollTo({ top: 0 });
+    void useScrapStore
+      .getState()
+      .addPaths("", paths)
+      .then(() => listRef.current?.scrollTo({ top: 0 }));
   };
 
   const postClipboard = () => {
@@ -454,7 +463,8 @@ export function ScrapsDialog() {
             onChange={(e) => setText(e.target.value)}
             onPaste={onPaste}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              // Ctrl+Enter で投稿 (Enter は改行。メモを数行書くことが多いので誤投稿しないように)
+              if (e.key === "Enter" && e.ctrlKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 post();
               }

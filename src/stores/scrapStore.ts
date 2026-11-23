@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { appConfigDir, join } from "@tauri-apps/api/path";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import {
+  copyFile,
   deleteToTrash,
   getClipboardFiles,
   getClipboardText,
@@ -37,6 +38,13 @@ interface ScrapState {
   reload: () => Promise<void>;
   /** 追加。本文・画像・パスのどれかがあれば登録する。images は attachments 内のファイル名 */
   add: (text: string, images?: string[], paths?: string[]) => ScrapItem | null;
+  /**
+   * パスの一覧のうち画像ファイル (png/jpg/gif/webp/bmp) は attachments にコピーして添付画像にし、残りはパスのまま返す。
+   * ドロップ・コピペ・右クリックのどこから来ても、画像はサムネイル表示に揃えるため
+   */
+  importPaths: (paths: string[]) => Promise<{ images: string[]; paths: string[] }>;
+  /** importPaths してから add する (画像ファイルはサムネイル、それ以外はパスのチップ) */
+  addPaths: (text: string, paths: string[]) => Promise<ScrapItem | null>;
   /** 本文の書き換え (画像もパスも無い項目を空文字にはしない) */
   update: (id: string, text: string) => void;
   /** 削除。添付画像はごみ箱へ */
@@ -83,14 +91,25 @@ export function sortScraps(items: ScrapItem[]): ScrapItem[] {
   });
 }
 
-/** 添付画像のファイル名 (ローカル時刻 + 連番)。同じ秒に複数貼っても衝突しない */
-function imageFileName(ext: string, n: number): string {
+/** 添付画像のファイル名の先頭 (ローカル時刻 + 連番)。同じ秒に複数貼っても衝突しない */
+function imageStamp(n: number): string {
   const d = new Date();
   const p = (v: number, l = 2) => String(v).padStart(l, "0");
-  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${p(d.getMilliseconds(), 3)}${n ? `-${n}` : ""}.${ext}`;
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${p(d.getMilliseconds(), 3)}${n ? `-${n}` : ""}`;
+}
+function imageFileName(ext: string, n: number): string {
+  return `${imageStamp(n)}.${ext}`;
 }
 
 let imageSeq = 0;
+
+const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp"]);
+
+/** サムネイル表示できる画像ファイルのパスか (拡張子で判定) */
+export function isImagePath(p: string): boolean {
+  const m = /\.([a-z0-9]{1,5})$/i.exec(p.replace(/[\\/]+$/, ""));
+  return !!m && IMAGE_EXTS.has(m[1].toLowerCase());
+}
 
 export const useScrapStore = create<ScrapState>((set, get) => {
   const save = (items: ScrapItem[]) => {
@@ -142,6 +161,35 @@ export const useScrapStore = create<ScrapState>((set, get) => {
       };
       save([...get().items, item]);
       return item;
+    },
+
+    importPaths: async (paths) => {
+      const dir = get().attachmentsDir;
+      const images: string[] = [];
+      const rest: string[] = [];
+      for (const raw of paths) {
+        const p = raw.trim();
+        if (!p) continue;
+        if (!dir || !isImagePath(p)) {
+          rest.push(p);
+          continue;
+        }
+        // 元のファイル名を残す (検索で引けるように)。先頭の時刻で衝突を避ける
+        const base = p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "image.png";
+        const name = `${imageStamp(imageSeq++)}-${base}`;
+        try {
+          await copyFile(p, `${dir}\\${name}`);
+          images.push(name);
+        } catch {
+          rest.push(p); // 読めない (消えた・権限) 画像はパスのまま
+        }
+      }
+      return { images, paths: rest };
+    },
+
+    addPaths: async (text, paths) => {
+      const { images, paths: rest } = await get().importPaths(paths);
+      return get().add(text, images, rest);
     },
 
     update: (id, text) => {
@@ -198,7 +246,7 @@ export const useScrapStore = create<ScrapState>((set, get) => {
       }
       const files = await getClipboardFiles().catch(() => null);
       if (files && files.paths.length) {
-        get().add("", [], files.paths);
+        await get().addPaths("", files.paths);
         return "files";
       }
       const text = await getClipboardText().catch(() => null);

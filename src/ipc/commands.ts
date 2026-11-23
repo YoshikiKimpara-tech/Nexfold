@@ -331,3 +331,6 @@ export const chatHistoryPurge = (sessionIds: string[], files: string[]) =>
 /** base64 のバイト列をファイルに保存 (貼り付け画像用) */
 export const writeFileBase64 = (path: string, data: string) =>
   invoke<void>("write_file_base64", { path, data });
+
+/** 1ファイルをそのままコピーする (進捗なし。スクラップへの画像取り込み用)。親フォルダは作る */
+export const copyFile = (src: string, dst: string) => invoke<void>("copy_file", { src, dst });

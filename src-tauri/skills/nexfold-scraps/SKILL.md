@@ -14,7 +14,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "{{SCRIPT}}" <command> [opti
 
 ## コマンド
 
-- `list [-Limit <件数>] [-Find "<本文やパスの一部>"] [-All]` — 新しい順 (ピン留めが先) に出す。既定 20 件、`-All` で全件。
+- `list [-Limit <件数>] [-Find "<本文・パス・画像名の一部>"] [-All]` — 新しい順 (ピン留めが先) に出す。既定 20 件、`-All` で全件。
+  `-Find png` のように拡張子でも絞れる (パスと画像ファイル名に対して部分一致)
   各項目は `id` / `createdAt` / `text` / `images` (PNG のフルパス) / `paths` (ファイル・フォルダのフルパス) / `pinned`
 - `add [-Text "<本文>"] [-Path "<パス1>;<パス2>"]` — 追加。本文内の改行は `\n` と書く。複数のパスは `;` 区切りで1つの文字列にする。
   本文かパスのどちらかは必須。本文が無いときは `-Text ""` ではなく `-Text` 自体を付けない (空文字の引数はエラーになる)

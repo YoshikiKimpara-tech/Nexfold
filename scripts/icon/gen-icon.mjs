@@ -220,11 +220,14 @@ mkdirSync(outDir, { recursive: true });
 for (const [name, data] of Object.entries(files)) writeFileSync(join(iconsDir, name), data);
 writeFileSync(join(here, "..", "..", "app-icon.png"), at32(32));
 
+// 先頭のエントリが Tauri の窓アイコン (tauri-codegen は entries()[0] をそのまま使い、タスクバーや Alt+Tab は
+// それを拡縮して描く)。16 を先頭にするとタスクバー (100% で 24px、150% で 36px) に引き伸ばされてつぶれるので、
+// 2 倍描きの 48 を先頭にする (24px へは丁度 1/2、48px はそのまま)
 const icoEntries = [
+  { size: 48, raster: raster(g24, 2) },
   { size: 16, raster: raster(g16, 1) },
   { size: 24, raster: raster(g24, 1) },
   { size: 32, raster: raster(g32, 1) },
-  { size: 48, raster: raster(g24, 2) },
   { size: 64, raster: raster(g32, 2) },
   { size: 128, raster: raster(g32, 4) },
   { size: 256, raster: raster(g32, 8) },

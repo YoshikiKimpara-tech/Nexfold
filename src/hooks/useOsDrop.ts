@@ -54,8 +54,10 @@ export function useOsDrop() {
         const el = document.elementFromPoint(x / window.devicePixelRatio, y / window.devicePixelRatio);
         if (el?.closest(".scraps-dialog")) {
           if (isVirtual) return;
-          useScrapStore.getState().add("", [], paths);
-          useFileOpsStore.getState().finishOp("", ja.scraps.addedFromDrop(paths.length));
+          void useScrapStore
+            .getState()
+            .addPaths("", paths)
+            .then(() => useFileOpsStore.getState().finishOp("", ja.scraps.addedFromDrop(paths.length)));
           return;
         }
         const dir = dropDirAtPoint(x, y);

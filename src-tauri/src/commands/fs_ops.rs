@@ -284,6 +284,20 @@ pub async fn read_text_file(path: String) -> Result<String, AppError> {
         .map_err(|e| AppError::msg(e.to_string()))?
 }
 
+/// 1ファイルの単純コピー (進捗・競合処理なし。スクラップが画像を attachments に取り込むときに使う)
+#[tauri::command]
+pub async fn copy_file(src: String, dst: String) -> Result<(), AppError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Some(parent) = std::path::Path::new(&dst).parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::copy(&src, &dst)?;
+        Ok(())
+    })
+    .await
+    .map_err(|e| AppError::msg(e.to_string()))?
+}
+
 #[tauri::command]
 pub async fn write_text_file(path: String, content: String) -> Result<(), AppError> {
     tauri::async_runtime::spawn_blocking(move || {

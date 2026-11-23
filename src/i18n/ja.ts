@@ -226,14 +226,14 @@ export const ja = {
   scraps: {
     open: "スクラップ (メモ・スクショ・ファイルを雑に放り込む)",
     dialogTitle: "スクラップ",
-    searchPlaceholder: "検索 (本文・パス・#タグ)",
+    searchPlaceholder: "検索 (本文・パス・#タグ・拡張子 例: png)",
     count: (n: number) => `${n} 件`,
     countFiltered: (n: number, total: number) => `${n} / ${total} 件`,
     empty:
       "まだ何もありません。下の欄にメモや URL を書くか、Ctrl+V でスクショやコピーしたファイルを貼ってください",
     noMatch: "一致するものはありません",
     placeholder:
-      "メモ・URL・#タグ。Ctrl+V でスクショ (画像) やコピーしたファイルも貼れます (Enterで追加 / Shift+Enterで改行)",
+      "メモ・URL・#タグ。Ctrl+V でスクショ (画像) やコピーしたファイルも貼れます (Ctrl+Enter で追加)",
     hint: "エクスプローラーからここへドロップ、一覧の右クリック「スクラップに貼る」でも追加できます",
     post: "追加",
     snip: "キャプチャ",
