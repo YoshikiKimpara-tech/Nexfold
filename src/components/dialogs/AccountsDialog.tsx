@@ -59,22 +59,15 @@ function serviceHost(url: string): string {
   }
 }
 
-/** 頭文字タイルの色相: 同じ名前なら常に同じ色になるよう名前から決める */
-function serviceHue(name: string): number {
-  let h = 7;
-  for (const ch of name.trim().toLowerCase()) h = (h * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
-  return h % 360;
-}
-
 function serviceInitial(name: string): string {
   const c = Array.from(name.trim())[0];
   return c ? c.toUpperCase() : "?";
 }
 
-/** サービスの頭文字タイル (カード・ポップアップ・フォームで共通) */
-function ServiceAvatar({ name, size }: { name: string; size?: "sm" | "lg" }) {
+/** サービスの頭文字タイル (カード・ポップアップ・フォームで共通)。色はアクセント色の薄い下地で統一 */
+function ServiceAvatar({ name, size }: { name: string; size?: "lg" }) {
   return (
-    <span className={clsx("account-avatar", size)} style={{ "--hue": serviceHue(name) } as CSSProperties} aria-hidden>
+    <span className={clsx("account-avatar", size)} aria-hidden>
       {serviceInitial(name)}
     </span>
   );
