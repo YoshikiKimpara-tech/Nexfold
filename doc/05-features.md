@@ -477,3 +477,24 @@ Ctrl+Pはパス入力欄などINPUTフォーカス中でも開ける)。
 - **Copilot連携**: スキル `nexfold-scraps`(`scraps.ps1`: `list [-Limit] [-Find] [-All]` / `add -Text [-Path]` /
   `update -Id -Text` / `pin|unpin|remove -Id`)を他の同梱スキルと同様に書き出し、初回メッセージで案内。`list` は画像を
   フルパスで返すので「さっき貼ったスクショ何だっけ」に Copilot が画像を開いて答えられる。画像の追加はスキルからはできない
+
+## 22. アカウント管理(ツールバーのKeyRoundアイコン)
+
+- **サービスごとのカード**に ID / パスワードを保存する簡易パスワード管理。カード = `AccountService`
+  (`name` / `url` / `note` / `entries[]` / `createdAt` / `updatedAt`)、1枚に複数の組(`AccountEntry`: `label` / `loginId` /
+  `password`)を持てる(本垢と仕事用など)。名前順に並ぶ。検索はサービス名・URL・メモ・ID・見出しの部分一致
+- **カードの操作**: ID のコピー、パスワードは伏せ字(目のアイコンで表示切替)とコピー。**パスワードのコピーは 30 秒後に
+  クリップボードがまだ同じ内容なら `clear_clipboard` で消す**(別のものをコピーしていれば触らない)。URL は地球アイコンで
+  ブラウザへ(スキーム無しは https:// を補う)。鉛筆で編集、ごみ箱で削除(確認付き)。メモ中の URL は `Linkify`
+- **フォーム**(追加 / 編集、一覧の上に出る): サービス名(必須)/ URL / ID・パスワードの組(見出し・ID・パスワード、
+  目で表示切替、サイコロで `generatePassword` = 英字・数字・記号 16 文字、紛らわしい l I O 0 1 は除外)/ メモ。
+  Ctrl+Enter 保存 / Esc 取消(Esc はフォームが止めるのでダイアログは閉じない)。空の組は保存時に捨てる
+- **保存**: `secrets.rs` の `secrets_save` / `secrets_load`。JSON(`{version:1, services:[...]}`)を **Windows の DPAPI
+  (`CryptProtectData`、ユーザースコープ + アプリ固有の追加エントロピー)で暗号化**して `app_config_dir/accounts.dat`
+  に書く(先頭 4 バイト `NXA1`、一時ファイル→rename)。マスターパスワード無しで使え、**同じ Windows ユーザーだけ**が
+  読める。別ユーザー / 別 PC のファイルは復号できないので、`loadError` を立てて赤い帯を出し、追加・書き出し・取り込みを
+  止める(上書きして消さないため)。**Copilot のスキルには出さない**(秘密を LLM に渡さない)
+- **移行**: 下部の「JSON に書き出す(暗号化なし)」(確認付き、`plugin-dialog` の save)と「JSON から取り込む」(同じ id は
+  上書き、無いものは追加)。別 PC へ移すときだけ使い、移し終えたらファイルを消す想定
+- ダイアログの大きさは `accountsDialogSize`、配色は `tasksDialogColor` を共用(タスク・スクラップと同じ仕組み)。
+  開くたびに検索とフォームを初期化(パスワードを表示したまま次回開かない)

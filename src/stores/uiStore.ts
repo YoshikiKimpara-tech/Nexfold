@@ -35,6 +35,7 @@ export type DialogState =
   | { kind: "workspaces" }
   | { kind: "tasks" }
   | { kind: "scraps" }
+  | { kind: "accounts" }
   | { kind: "paneChoice"; workspaceName: string }
   | null;
 

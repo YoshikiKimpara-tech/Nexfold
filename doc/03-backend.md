@@ -24,6 +24,7 @@ src-tauri/src/
     ├── search.rs        # ファイル名検索 (ストリーミング)
     ├── fonts.rs         # システムフォント列挙 (fontdb)
     ├── clipboard.rs     # Win32 クリップボード (CF_HDROP / テキスト)
+    ├── secrets.rs       # アカウント管理の保存 (DPAPI で暗号化した accounts.dat)
     ├── shell_open.rs    # ShellExecuteW 既定verbでファイルを開く
     ├── drag_out.rs      # OSへのドラッグアウト (シェルIDataObject + DoDragDrop)
     ├── drop_target.rs   # OSからのドロップ受け入れ (自前IDropTarget、仮想ファイル対応)
@@ -280,6 +281,12 @@ Win32_System_DataExchange, Win32_System_Memory)。
 `DROPFILES`(fWide=true)+ワイド文字パス列を `GlobalAlloc(GMEM_MOVEABLE)` で確保して
 `CF_HDROP` に設定。`RegisterClipboardFormatW("Preferred DropEffect")` で copy(5)/cut(2) を区別。
 読み取りは `DragQueryFileW`。
+
+### secrets.rs — アカウント管理の保存
+`secrets_save(json)` / `secrets_load()`。JSON を `CryptProtectData`(ユーザースコープ、`CRYPTPROTECT_UI_FORBIDDEN`、
+追加エントロピー `nexfold-accounts-v1`)で暗号化し、`<app_config_dir>/accounts.dat` に `NXA1` + BLOB で書く(一時ファイル→rename)。
+復号は同じ Windows ユーザーのみ可能。失敗時はその旨のメッセージを返し、フロントは上書き保存を止める。
+Copilot スキルには意図的に出していない。
 
 ### cleanup.rs — ごみ箱
 `SHQueryRecycleBinW`(全ドライブのサイズ・件数)、`SHEmptyRecycleBinW`(確認/進捗UI/音なしフラグ)。

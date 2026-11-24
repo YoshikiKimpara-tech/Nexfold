@@ -5,7 +5,7 @@ mod state;
 use commands::{
     archive, cleanup, clipboard, copilot_acp, copilot_chat, copilot_skills, default_app, drag_out, drives, drop_target,
     folder_size, fonts,
-    fs_list, fs_ops, icons, preview_host, rename_batch, search, shell_menu, shell_new, shell_open,
+    fs_list, fs_ops, icons, preview_host, rename_batch, search, secrets, shell_menu, shell_new, shell_open,
     themes, undo, watch,
 };
 use tauri::{Emitter, Manager};
@@ -102,6 +102,8 @@ pub fn run() {
             fs_ops::read_text_file,
             fs_ops::write_text_file,
             fs_ops::copy_file,
+            secrets::secrets_load,
+            secrets::secrets_save,
             rename_batch::apply_batch_rename,
             icons::get_file_icon,
             themes::read_user_themes,

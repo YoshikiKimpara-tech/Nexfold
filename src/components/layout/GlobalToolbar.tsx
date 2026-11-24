@@ -4,6 +4,7 @@ import {
   Eye,
   EyeOff,
   Layers,
+  KeyRound,
   ListTodo,
   Moon,
   NotebookPen,
@@ -116,6 +117,13 @@ export function GlobalToolbar() {
         onClick={() => useUiStore.getState().openDialog({ kind: "scraps" })}
       >
         <NotebookPen size={16} />
+      </button>
+      <button
+        className="icon-button"
+        title={ja.accounts.open}
+        onClick={() => useUiStore.getState().openDialog({ kind: "accounts" })}
+      >
+        <KeyRound size={16} />
       </button>
       <button
         className="icon-button"

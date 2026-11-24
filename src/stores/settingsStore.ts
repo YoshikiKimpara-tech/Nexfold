@@ -67,6 +67,8 @@ export interface Settings {
   tasksDialogSize: { width: number; height: number } | null;
   /** スクラップダイアログの大きさ (同上) */
   scrapsDialogSize: { width: number; height: number } | null;
+  /** アカウント管理ダイアログの大きさ (同上) */
+  accountsDialogSize: { width: number; height: number } | null;
   /** クリップボードの中身をスクラップへ貼るグローバルホットキー (空=無効) */
   scrapHotkey: string;
   /** Copilotチャットのモデル (空 = CLIの既定/auto) */
@@ -126,6 +128,7 @@ const DEFAULT_SETTINGS: Settings = {
   tasksDialogColor: "gray",
   tasksDialogSize: null,
   scrapsDialogSize: null,
+  accountsDialogSize: null,
   scrapHotkey: "",
   copilotModel: "",
   copilotPath: "",
@@ -222,6 +225,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       tasksDialogColor: s.tasksDialogColor,
       tasksDialogSize: s.tasksDialogSize,
       scrapsDialogSize: s.scrapsDialogSize,
+      accountsDialogSize: s.accountsDialogSize,
       scrapHotkey: s.scrapHotkey,
       copilotModel: s.copilotModel,
       copilotPath: s.copilotPath,

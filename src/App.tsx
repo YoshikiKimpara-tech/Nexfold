@@ -11,6 +11,7 @@ import { PreviewOverlay } from "./components/dialogs/PreviewOverlay";
 import { SearchDialog } from "./components/dialogs/SearchDialog";
 import { SearchResultsOverlay } from "./components/dialogs/SearchResultsOverlay";
 import { SettingsDialog } from "./components/dialogs/SettingsDialog";
+import { AccountsDialog } from "./components/dialogs/AccountsDialog";
 import { ScrapsDialog } from "./components/dialogs/ScrapsDialog";
 import { TasksDialog } from "./components/dialogs/TasksDialog";
 import { WorkspacesDialog } from "./components/dialogs/WorkspacesDialog";
@@ -32,6 +33,7 @@ import { useChatStore } from "./stores/chatStore";
 import { useSearchStore } from "./stores/searchStore";
 import { useScrapStore } from "./stores/scrapStore";
 import { useTaskStore } from "./stores/taskStore";
+import { useAccountStore } from "./stores/accountStore";
 import { ja } from "./i18n/ja";
 import { useDirectoryStore } from "./stores/directoryStore";
 import { useFavoritesStore } from "./stores/favoritesStore";
@@ -67,6 +69,7 @@ if (import.meta.env.DEV) {
       chat: useChatStore,
       task: useTaskStore,
       scrap: useScrapStore,
+      account: useAccountStore,
     },
   });
 }
@@ -154,6 +157,7 @@ export default function App() {
         await useTabsStore.getState().load();
         await useTaskStore.getState().load();
         await useScrapStore.getState().load();
+        await useAccountStore.getState().load();
         const { useChatHistoryStore } = await import("./stores/chatHistoryStore");
         await useChatHistoryStore.getState().load();
         const { useTempPathsStore } = await import("./stores/tempPathsStore");
@@ -204,6 +208,7 @@ export default function App() {
       <WorkspacesDialog />
       <TasksDialog />
       <ScrapsDialog />
+      <AccountsDialog />
       <PaneChoiceDialog />
       <ConfirmDialog />
     </DndProvider>

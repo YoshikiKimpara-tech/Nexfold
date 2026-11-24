@@ -332,5 +332,10 @@ export const chatHistoryPurge = (sessionIds: string[], files: string[]) =>
 export const writeFileBase64 = (path: string, data: string) =>
   invoke<void>("write_file_base64", { path, data });
 
+/** アカウント管理の保存データ (DPAPI で暗号化された accounts.dat) を復号して JSON 文字列で返す。無ければ null */
+export const secretsLoad = () => invoke<string | null>("secrets_load");
+/** アカウント管理の JSON を暗号化して保存する */
+export const secretsSave = (json: string) => invoke<void>("secrets_save", { json });
+
 /** 1ファイルをそのままコピーする (進捗なし。スクラップへの画像取り込み用)。親フォルダは作る */
 export const copyFile = (src: string, dst: string) => invoke<void>("copy_file", { src, dst });
