@@ -26,9 +26,9 @@ const palette = {
   P: "#ffb3c6",
 };
 
-// 24×24。32 の枠に 4 ドットの余白で置く (32 / 64 / 128 / 256 / 512 / 1024 用)
+// 24×24。32 の枠に 4 ドットの余白で置く (32 / 64 / 128 / 256 / 512 / 1024 用)。
+// 上下の空きは 1 行ずつ (タスクバーの枠いっぱいに見えるように。空きが多いと他のアプリより小さく見える)
 const ghost24 = [
-  "........................",
   "........................",
   "........KKKKKKKK........",
   "......KKWWWWWWWLKK......",
@@ -48,9 +48,10 @@ const ghost24 = [
   ".KFFFFFFFFFFFFFFFFFFFFK.",
   ".KFFFFFFFFFFFFFFFFFFFFK.",
   ".KFFFFFFFFFFFFFFFFFFFFK.",
+  ".KFFFFFFFFFFFFFFFFFFFFK.",
+  ".KFFFFFFFFFFFFFFFFFFFFK.",
+  ".KFFFFFFFFFFFFFFFFFFFFK.",
   ".KKKKKKKKKKKKKKKKKKKKKK.",
-  "........................",
-  "........................",
   "........................",
 ];
 

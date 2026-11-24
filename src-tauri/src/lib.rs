@@ -6,7 +6,7 @@ use commands::{
     archive, cleanup, clipboard, copilot_acp, copilot_chat, copilot_skills, default_app, drag_out, drives, drop_target,
     folder_size, fonts,
     fs_list, fs_ops, icons, preview_host, rename_batch, search, secrets, shell_menu, shell_new, shell_open,
-    themes, undo, watch,
+    themes, undo, watch, window_icon,
 };
 use tauri::{Emitter, Manager};
 
@@ -75,10 +75,19 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_window_state::Builder::new().build())
-        .setup(|_app| {
+        .setup(|app| {
             // シェル拡張の先読み (初回右クリックメニューの待ちを減らす)
             shell_menu::warm_up();
+            // タスクバー用の大きいアイコンを DPI に合わせて渡す (tao は小さい方しか渡さない)
+            if let Some(win) = app.get_webview_window("main") {
+                window_icon::apply(&win.as_ref().window());
+            }
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::ScaleFactorChanged { .. }) {
+                window_icon::apply(window);
+            }
         })
         .manage(watch::WatchRegistry::default())
         .manage(state::ScanRegistry::default())

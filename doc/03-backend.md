@@ -31,6 +31,7 @@ src-tauri/src/
     ├── default_app.rs   # 既定のフォルダーアプリ登録 (レジストリ) + 起動引数の受け渡し
     ├── undo.rs          # ごみ箱復元 + テキストプレビュー
     ├── watch.rs         # フォルダ監視 (notify) + WatchRegistry
+    ├── window_icon.rs   # 窓の ICON_BIG / ICON_SMALL / クラスアイコンを DPI に合わせて exe のリソースから設定 (タスクバー用)
     ├── archive.rs       # ZIP圧縮/展開 + zip仮想パスの列挙
     ├── preview_host.rs  # PowerPointネイティブプレビュー (IPreviewHandler) + 常駐キーフック
     └── shell_new.rs     # レジストリShellNewの列挙・ファイル新規作成

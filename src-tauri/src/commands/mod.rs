@@ -23,3 +23,4 @@ pub mod shell_open;
 pub mod themes;
 pub mod undo;
 pub mod watch;
+pub mod window_icon;
