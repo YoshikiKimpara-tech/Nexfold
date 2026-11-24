@@ -250,6 +250,9 @@ export const ja = {
       `「${name}」を削除しますか?${n ? `\n(ID / パスワード ${n} 組も消えます。元に戻せません)` : ""}`,
     noEntries: "ID / パスワードは未登録",
     openDetail: "クリックで ID / パスワードを表示",
+    entryCount: (n: number) => `ID / パスワード ${n} 組`,
+    clickToCopy: "クリックでコピー",
+    clearSearch: "検索を消す",
     // フォーム
     formTitleNew: "サービスを追加",
     formTitleEdit: "編集",

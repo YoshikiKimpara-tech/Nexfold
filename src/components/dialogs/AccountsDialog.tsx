@@ -1,13 +1,17 @@
 import {
+  Check,
+  ChevronRight,
   Copy,
   Dices,
+  ExternalLink,
   Eye,
   EyeOff,
-  Globe,
   KeyRound,
   Pencil,
   Plus,
   Search,
+  SearchX,
+  ShieldCheck,
   Trash2,
   X,
 } from "lucide-react";
@@ -34,21 +38,58 @@ const toast = (msg: string) => useFileOpsStore.getState().finishOp("", msg);
 /** パスワードをコピーしてから、クリップボードに残っていれば消すまでの時間 */
 const CLIPBOARD_CLEAR_MS = 30_000;
 
+/** コピーボタンがチェックマークになっている時間 */
+const COPIED_MARK_MS = 1_200;
+
+function withScheme(url: string) {
+  return /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`;
+}
+
 function openUrl(url: string) {
-  const u = /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`;
-  void openPathShell(u).catch((err) => toast(String(err)));
+  void openPathShell(withScheme(url)).catch((err) => toast(String(err)));
+}
+
+/** URL からホスト名だけ (www. は落とす)。URL として読めなければそのまま */
+function serviceHost(url: string): string {
+  if (!url.trim()) return "";
+  try {
+    return new URL(withScheme(url.trim())).hostname.replace(/^www\./, "");
+  } catch {
+    return url.trim();
+  }
+}
+
+/** 頭文字タイルの色相: 同じ名前なら常に同じ色になるよう名前から決める */
+function serviceHue(name: string): number {
+  let h = 7;
+  for (const ch of name.trim().toLowerCase()) h = (h * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
+  return h % 360;
+}
+
+function serviceInitial(name: string): string {
+  const c = Array.from(name.trim())[0];
+  return c ? c.toUpperCase() : "?";
+}
+
+/** サービスの頭文字タイル (カード・ポップアップ・フォームで共通) */
+function ServiceAvatar({ name, size }: { name: string; size?: "sm" | "lg" }) {
+  return (
+    <span className={clsx("account-avatar", size)} style={{ "--hue": serviceHue(name) } as CSSProperties} aria-hidden>
+      {serviceInitial(name)}
+    </span>
+  );
 }
 
 /** ID をコピー */
 function copyId(v: string) {
-  if (!v) return;
-  void setClipboardText(v).then(() => toast(ja.accounts.copiedId));
+  if (!v) return Promise.resolve();
+  return setClipboardText(v).then(() => toast(ja.accounts.copiedId));
 }
 
 /** パスワードをコピー。30秒後にまだ同じ内容なら消す (他のものをコピーしていたら触らない) */
 function copyPassword(v: string) {
-  if (!v) return;
-  void setClipboardText(v).then(() => {
+  if (!v) return Promise.resolve();
+  return setClipboardText(v).then(() => {
     toast(ja.accounts.copiedPassword);
     window.setTimeout(() => {
       void getClipboardText()
@@ -58,59 +99,95 @@ function copyPassword(v: string) {
   });
 }
 
-/** 1組の ID / パスワードの表示 */
+/** コピーボタン。押すと少しの間チェックマークになる */
+function CopyButton({ title, disabled, onCopy }: { title: string; disabled?: boolean; onCopy: () => Promise<void> }) {
+  const [done, setDone] = useState(false);
+  const timer = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (timer.current) window.clearTimeout(timer.current);
+  }, []);
+  const click = () => {
+    void onCopy().then(() => {
+      setDone(true);
+      if (timer.current) window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setDone(false), COPIED_MARK_MS);
+    });
+  };
+  return (
+    <button className={clsx("icon-button account-copy", done && "done")} title={title} disabled={disabled} onClick={click}>
+      {done ? <Check size={14} /> : <Copy size={13} />}
+    </button>
+  );
+}
+
+/** 1組の ID / パスワードの表示。値の部分をクリックしてもコピーできる */
 function EntryView({ entry }: { entry: AccountEntry }) {
   const [shown, setShown] = useState(false);
   return (
     <div className="account-entry">
       {entry.label && <div className="account-entry-label">{entry.label}</div>}
-      <div className="account-row">
-        <span className="account-k">ID</span>
-        <span className="account-v" title={entry.loginId}>
-          {entry.loginId || "—"}
-        </span>
-        <button className="icon-button" title={ja.accounts.copyId} disabled={!entry.loginId} onClick={() => copyId(entry.loginId)}>
-          <Copy size={13} />
-        </button>
-      </div>
-      <div className="account-row">
-        <span className="account-k">PW</span>
-        <span className={clsx("account-v mono", !shown && "masked")}>
-          {entry.password ? (shown ? entry.password : "••••••••••") : "—"}
-        </span>
+      <div className="account-field">
         <button
-          className="icon-button"
+          className="account-field-text"
+          title={entry.loginId ? `${entry.loginId}\n${ja.accounts.clickToCopy}` : undefined}
+          disabled={!entry.loginId}
+          onClick={() => void copyId(entry.loginId)}
+        >
+          <span className="account-k">{ja.accounts.loginId}</span>
+          <span className="account-v">{entry.loginId || "—"}</span>
+        </button>
+        <CopyButton title={ja.accounts.copyId} disabled={!entry.loginId} onCopy={() => copyId(entry.loginId)} />
+      </div>
+      <div className="account-field">
+        <button
+          className="account-field-text"
+          title={entry.password ? ja.accounts.clickToCopy : undefined}
+          disabled={!entry.password}
+          onClick={() => void copyPassword(entry.password)}
+        >
+          <span className="account-k">{ja.accounts.password}</span>
+          <span className={clsx("account-v mono", !shown && "masked")}>
+            {entry.password ? (shown ? entry.password : "••••••••••••") : "—"}
+          </span>
+        </button>
+        <button
+          className={clsx("icon-button", shown && "active")}
           title={shown ? ja.accounts.hide : ja.accounts.show}
           disabled={!entry.password}
           onClick={() => setShown((v) => !v)}
         >
           {shown ? <EyeOff size={13} /> : <Eye size={13} />}
         </button>
-        <button
-          className="icon-button"
-          title={ja.accounts.copyPassword}
-          disabled={!entry.password}
-          onClick={() => copyPassword(entry.password)}
-        >
-          <Copy size={13} />
-        </button>
+        <CopyButton title={ja.accounts.copyPassword} disabled={!entry.password} onCopy={() => copyPassword(entry.password)} />
       </div>
     </div>
   );
 }
 
-/** サービス1件のカード (名前だけ。クリックで詳細のポップアップを開く。高さを揃えるため中身は出さない) */
+/** サービス1件のカード (頭文字タイル + 名前 + ドメインか組数)。クリックで詳細のポップアップを開く */
 function ServiceCard({ svc, onOpen }: { svc: AccountService; onOpen: () => void }) {
+  const host = serviceHost(svc.url);
+  const n = svc.entries.length;
   return (
     <button className="account-card" title={`${svc.name}\n${ja.accounts.openDetail}`} onClick={onOpen}>
-      <KeyRound size={14} className="account-icon" />
-      <span className="account-name">{svc.name}</span>
+      <ServiceAvatar name={svc.name} />
+      <span className="account-card-text">
+        <span className="account-name">{svc.name}</span>
+        <span className="account-sub">{host || (n ? ja.accounts.entryCount(n) : ja.accounts.noEntries)}</span>
+      </span>
+      {host && n > 1 && (
+        <span className="account-badge" title={ja.accounts.entryCount(n)}>
+          {n}
+        </span>
+      )}
+      <ChevronRight size={15} className="account-chevron" />
     </button>
   );
 }
 
 /** カードをクリックしたときのポップアップ: ID / パスワード、メモ、URL、編集・削除。閉じると表示中のパスワードも伏せ字に戻る */
 function ServiceDetail({ svc, onClose, onEdit }: { svc: AccountService; onClose: () => void; onEdit: () => void }) {
+  const host = serviceHost(svc.url);
   const remove = () => {
     void appConfirm(ja.accounts.removeConfirm(svc.name, svc.entries.length), {
       danger: true,
@@ -122,25 +199,21 @@ function ServiceDetail({ svc, onClose, onEdit }: { svc: AccountService; onClose:
   return (
     <div className="dialog-backdrop account-detail-layer" onMouseDown={onClose}>
       <div className="dialog account-detail" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="account-head">
-          <KeyRound size={14} className="account-icon" />
-          <span className="account-name" title={svc.name}>
-            {svc.name}
-          </span>
-          {svc.url && (
-            <button className="icon-button" title={`${svc.url}\n${ja.accounts.openUrl}`} onClick={() => openUrl(svc.url)}>
-              <Globe size={13} />
-            </button>
-          )}
-          <span className="spacer" />
-          <button className="icon-button" title={ja.accounts.edit} onClick={onEdit}>
-            <Pencil size={13} />
-          </button>
-          <button className="icon-button" title={ja.accounts.remove} onClick={remove}>
-            <Trash2 size={13} />
-          </button>
+        <div className="account-detail-head">
+          <ServiceAvatar name={svc.name} size="lg" />
+          <div className="account-detail-title">
+            <div className="account-name" title={svc.name}>
+              {svc.name}
+            </div>
+            {svc.url && (
+              <button className="account-link" title={`${svc.url}\n${ja.accounts.openUrl}`} onClick={() => openUrl(svc.url)}>
+                <span>{host}</span>
+                <ExternalLink size={11} />
+              </button>
+            )}
+          </div>
           <button className="icon-button" title={ja.cleanup.close} onClick={onClose}>
-            <X size={13} />
+            <X size={14} />
           </button>
         </div>
         <div className="account-detail-body">
@@ -151,9 +224,23 @@ function ServiceDetail({ svc, onClose, onEdit }: { svc: AccountService; onClose:
           )}
           {svc.note && (
             <div className="account-note">
-              <Linkify text={svc.note} />
+              <div className="account-k">{ja.accounts.note}</div>
+              <div className="account-note-text">
+                <Linkify text={svc.note} />
+              </div>
             </div>
           )}
+        </div>
+        <div className="account-detail-foot">
+          <button className="button ghost-danger" onClick={remove}>
+            <Trash2 size={13} />
+            {ja.accounts.remove}
+          </button>
+          <span className="spacer" />
+          <button className="button primary" onClick={onEdit}>
+            <Pencil size={13} />
+            {ja.accounts.edit}
+          </button>
         </div>
       </div>
     </div>
@@ -214,7 +301,14 @@ function ServiceForm({
         }
       }}
     >
-      <div className="account-form-title">{isNew ? ja.accounts.formTitleNew : ja.accounts.formTitleEdit}</div>
+      <div className="account-form-head">
+        <ServiceAvatar name={draft.name} />
+        <div className="account-form-title">{isNew ? ja.accounts.formTitleNew : ja.accounts.formTitleEdit}</div>
+        <span className="spacer" />
+        <button className="icon-button" title={ja.accounts.cancel} onClick={onCancel}>
+          <X size={14} />
+        </button>
+      </div>
       <div className="account-form-grid">
         <label>{ja.accounts.name}</label>
         <input
@@ -237,6 +331,14 @@ function ServiceForm({
 
       <div className="account-form-entries">
         <div className="account-form-section">{ja.accounts.entries}</div>
+        {draft.entries.length > 0 && (
+          <div className="account-form-cols">
+            <span>{ja.accounts.entryLabel}</span>
+            <span>{ja.accounts.loginId}</span>
+            <span>{ja.accounts.password}</span>
+            <span />
+          </div>
+        )}
         {draft.entries.map((e) => (
           <div key={e.id} className="account-form-entry">
             <input
@@ -268,7 +370,7 @@ function ServiceForm({
                 onChange={(ev) => setEntry(e.id, { password: ev.target.value })}
               />
               <button
-                className="icon-button"
+                className={clsx("icon-button", shownIds.has(e.id) && "active")}
                 title={shownIds.has(e.id) ? ja.accounts.hide : ja.accounts.show}
                 onClick={() => toggleShown(e.id)}
               >
@@ -291,7 +393,7 @@ function ServiceForm({
             </button>
           </div>
         ))}
-        <button className="button secondary account-form-add" onClick={addEntry}>
+        <button className="account-form-add" onClick={addEntry}>
           <Plus size={13} />
           {ja.accounts.addEntry}
         </button>
@@ -462,14 +564,20 @@ export function AccountsDialog() {
         </div>
 
         <div className="scraps-toolbar">
-          <Search size={14} color="var(--color-text-muted)" />
-          <input
-            value={query}
-            placeholder={ja.accounts.searchPlaceholder}
-            spellCheck={false}
-            style={{ flex: 1, minWidth: 0 }}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <label className="accounts-search">
+            <Search size={14} />
+            <input
+              value={query}
+              placeholder={ja.accounts.searchPlaceholder}
+              spellCheck={false}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query && (
+              <button className="icon-button accounts-search-clear" title={ja.accounts.clearSearch} onClick={() => setQuery("")}>
+                <X size={12} />
+              </button>
+            )}
+          </label>
           <span className="scraps-count">
             {query.trim() ? ja.accounts.countFiltered(filtered.length, services.length) : ja.accounts.count(services.length)}
           </span>
@@ -492,9 +600,23 @@ export function AccountsDialog() {
             />
           )}
           {services.length === 0 && !editing ? (
-            <div className="cleanup-hint scraps-empty">{ja.accounts.empty}</div>
+            <div className="accounts-empty">
+              <div className="accounts-empty-icon">
+                <KeyRound size={26} />
+              </div>
+              <div className="accounts-empty-text">{ja.accounts.empty}</div>
+              <button className="button primary accounts-add" disabled={!!loadError} onClick={startNew}>
+                <Plus size={14} />
+                {ja.accounts.add}
+              </button>
+            </div>
           ) : filtered.length === 0 && !editing ? (
-            <div className="cleanup-hint scraps-empty">{ja.accounts.noMatch}</div>
+            <div className="accounts-empty">
+              <div className="accounts-empty-icon muted">
+                <SearchX size={26} />
+              </div>
+              <div className="accounts-empty-text">{ja.accounts.noMatch}</div>
+            </div>
           ) : (
             <div className="accounts-grid">
               {filtered.map((svc) => (
@@ -505,7 +627,8 @@ export function AccountsDialog() {
         </div>
 
         <div className="accounts-note" title={ja.accounts.storageNote}>
-          {ja.accounts.storageNote}
+          <ShieldCheck size={13} />
+          <span>{ja.accounts.storageNote}</span>
         </div>
 
         {detail && <ServiceDetail svc={detail} onClose={() => setDetailId(null)} onEdit={() => startEdit(detail)} />}

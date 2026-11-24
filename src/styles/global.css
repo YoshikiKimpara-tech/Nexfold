@@ -3924,11 +3924,44 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   min-width: 560px;
 }
 
+/* 検索: アイコンを中に入れた丸いピル型 */
+.accounts-search {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.accounts-search > svg {
+  position: absolute;
+  left: 11px;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.accounts-search input {
+  width: 100%;
+  height: 32px;
+  padding: 0 32px 0 32px;
+  border-radius: 999px;
+}
+
+.accounts-search-clear {
+  position: absolute;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+}
+
 .accounts-add {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 12px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
   white-space: nowrap;
 }
 
@@ -3948,34 +3981,74 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   overflow-x: hidden;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding-right: 4px;
+  gap: 12px;
+  padding: 2px 4px 2px 2px;
 }
 
 .accounts-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
   align-items: start;
 }
 
-/* カードはサービス名だけの同じ高さのボタン。中身 (ID / パスワード / メモ) はクリックで開くポップアップに出す */
+/* 頭文字タイル: 名前から決めた色相 (--hue) のグラデーション。カード・ポップアップ・フォームで共通 */
+.account-avatar {
+  --hue: 210;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  background: linear-gradient(135deg, hsl(var(--hue) 62% 58%), hsl(calc(var(--hue) + 28) 58% 44%));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 1px 2px rgba(0, 0, 0, 0.18);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
+  user-select: none;
+}
+
+.account-avatar.lg {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  font-size: 20px;
+}
+
+/* カード: タイル + 名前 + ドメイン (無ければ組数)。中身 (ID / パスワード / メモ) はクリックで開くポップアップに出す */
 .account-card {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 40px;
+  gap: 12px;
+  height: 64px;
   padding: 0 12px;
   background: var(--card-bg);
   border: 1px solid var(--card-border);
-  border-radius: 8px;
+  border-radius: 12px;
   min-width: 0;
   text-align: left;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .account-card:hover {
-  border-color: var(--card-border-hover);
-  background: var(--color-bg-hover);
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--color-accent) 55%, var(--card-border));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+}
+
+.account-card:active {
+  transform: none;
+  box-shadow: none;
 }
 
 .account-card:focus-visible {
@@ -3983,44 +4056,12 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   outline-offset: 1px;
 }
 
-/* ポップアップ: アカウント管理ダイアログの中に重ねる (確認ダイアログはさらに上の 950) */
-.account-detail-layer {
-  z-index: 10;
-  background: rgba(0, 0, 0, 0.35);
-}
-
-.dialog.account-detail {
-  width: 460px;
-  max-width: 90vw;
-  max-height: 80vh;
-  gap: 8px;
-  padding: 10px 12px 12px;
-  background: var(--card-bg);
-  border-color: var(--card-border-hover);
-}
-
-.account-detail-body {
+.account-card-text {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.account-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 22px;
-}
-
-.account-head .spacer {
-  flex: 1;
-}
-
-.account-icon {
-  color: var(--color-accent);
-  flex: none;
+  gap: 2px;
 }
 
 .account-name {
@@ -4031,42 +4072,184 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   min-width: 0;
 }
 
-.account-entry {
+.account-sub {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+}
+
+.account-chevron {
+  flex: none;
+  color: var(--color-text-muted);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+}
+
+.account-card:hover .account-chevron {
+  opacity: 1;
+  transform: none;
+}
+
+/* ポップアップ: アカウント管理ダイアログの中に重ねる (確認ダイアログはさらに上の 950) */
+.account-detail-layer {
+  z-index: 10;
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(2px);
+}
+
+.dialog.account-detail {
+  width: 480px;
+  max-width: 90vw;
+  max-height: 80vh;
+  gap: 12px;
+  padding: 16px 16px 12px;
+  background: var(--card-bg);
+  border-color: var(--card-border-hover);
+  border-radius: 14px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
+  animation: account-pop 0.16s ease-out;
+}
+
+@keyframes account-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.account-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.account-detail-title {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 4px 6px;
-  border-radius: 6px;
-  background: var(--color-bg-secondary);
 }
 
-.account-entry + .account-entry {
-  margin-top: 2px;
+.account-detail-title .account-name {
+  font-size: 15px;
+}
+
+.account-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0;
+  font-size: var(--font-size-small);
+  color: var(--color-accent);
+}
+
+.account-link:hover {
+  text-decoration: underline;
+}
+
+.account-link > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-detail .icon-button,
+.account-form .icon-button {
+  border-radius: 8px;
+}
+
+.account-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 2px;
+}
+
+/* 1組 = 見出し + ID 行 + パスワード行。値の部分はクリックでコピー */
+.account-entry {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 0;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
 }
 
 .account-entry-label {
-  font-size: var(--font-size-small);
+  padding: 6px 12px 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   color: var(--color-text-muted);
 }
 
-.account-row {
+.account-field {
   display: flex;
   align-items: center;
-  gap: 4px;
-  min-height: 22px;
+  gap: 2px;
+  padding: 2px 6px 2px 4px;
+}
+
+.account-field + .account-field {
+  border-top: 1px solid color-mix(in srgb, var(--card-border) 60%, transparent);
+}
+
+.account-field-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.account-field-text:hover:not(:disabled) {
+  background: var(--color-bg-hover);
+}
+
+.account-field-text:disabled {
+  cursor: default;
 }
 
 .account-k {
-  flex: none;
-  width: 24px;
   font-size: 10px;
-  font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--color-text-muted);
 }
 
 .account-v {
-  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4080,43 +4263,116 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 }
 
 .account-v.masked {
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   color: var(--color-text-muted);
+}
+
+.account-copy.done {
+  color: var(--color-accent);
 }
 
 .account-none {
+  padding: 14px 12px;
+  text-align: center;
   font-size: var(--font-size-small);
   color: var(--color-text-muted);
+  border: 1px dashed var(--card-border);
+  border-radius: 10px;
 }
 
 .account-note {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 12px 9px;
+  border: 1px dashed var(--card-border-hover);
+  border-radius: 10px;
+}
+
+.account-note-text {
   font-size: var(--font-size-small);
+  line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
   user-select: text;
+}
+
+.account-detail-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--card-border);
+}
+
+.account-detail-foot .spacer {
+  flex: 1;
+}
+
+.account-detail-foot .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.button.ghost-danger {
+  color: var(--color-danger);
+  border-color: transparent;
+}
+
+.button.ghost-danger:hover {
+  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
 }
 
 /* フォーム */
 .account-form {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: 12px;
+  padding: 12px 16px 12px;
   background: var(--card-bg);
-  border: 1px solid var(--color-accent);
-  border-radius: 8px;
+  border: 1px solid var(--card-border);
+  border-left: 3px solid var(--color-accent);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
 
-.account-form-title,
-.account-form-section {
+.account-form-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.account-form-head .spacer {
+  flex: 1;
+}
+
+.account-form-title {
   font-weight: 600;
-  font-size: var(--font-size-small);
+  font-size: 14px;
+}
+
+.account-form-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--color-text-muted);
+}
+
+.account-form-section::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--card-border);
 }
 
 .account-form-grid {
   display: grid;
   grid-template-columns: 88px 1fr;
-  gap: 6px 10px;
+  gap: 8px 10px;
   align-items: center;
 }
 
@@ -4125,17 +4381,29 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   color: var(--color-text-muted);
 }
 
+.account-form .task-input {
+  border-radius: 8px;
+}
+
 .account-form-entries {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
+.account-form-cols,
 .account-form-entry {
   display: grid;
-  grid-template-columns: 1fr 1.4fr 1.6fr auto;
+  grid-template-columns: 1fr 1.4fr 1.6fr 28px;
   gap: 6px;
   align-items: center;
+}
+
+.account-form-cols {
+  margin-bottom: -2px;
+  padding: 0 2px;
+  font-size: 10px;
+  color: var(--color-text-muted);
 }
 
 .account-form-pw {
@@ -4151,17 +4419,76 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 }
 
 .account-form-add {
-  align-self: flex-start;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 10px;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px;
   font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  border: 1px dashed var(--card-border-hover);
+  border-radius: 8px;
+  transition:
+    color 0.12s ease,
+    border-color 0.12s ease,
+    background 0.12s ease;
+}
+
+.account-form-add:hover {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+}
+
+/* 空のとき / 検索に一致なし */
+.accounts-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.accounts-empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+.accounts-empty-icon.muted {
+  color: var(--color-text-muted);
+  background: color-mix(in srgb, var(--color-text-muted) 14%, transparent);
+}
+
+.accounts-empty-text {
+  max-width: 440px;
+  line-height: 1.7;
+  white-space: pre-wrap;
 }
 
 .accounts-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 10px;
   color: var(--color-text-muted);
+}
+
+.accounts-note > svg {
+  flex: none;
+}
+
+.accounts-note > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
