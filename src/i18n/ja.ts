@@ -249,7 +249,7 @@ export const ja = {
     removeConfirm: (name: string, n: number) =>
       `「${name}」を削除しますか?${n ? `\n(ID / パスワード ${n} 組も消えます。元に戻せません)` : ""}`,
     noEntries: "ID / パスワードは未登録",
-    updated: (s: string) => `更新 ${s}`,
+    openDetail: "クリックで ID / パスワードを表示",
     // フォーム
     formTitleNew: "サービスを追加",
     formTitleEdit: "編集",

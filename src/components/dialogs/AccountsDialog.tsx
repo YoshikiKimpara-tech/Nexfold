@@ -34,13 +34,6 @@ const toast = (msg: string) => useFileOpsStore.getState().finishOp("", msg);
 /** パスワードをコピーしてから、クリップボードに残っていれば消すまでの時間 */
 const CLIPBOARD_CLEAR_MS = 30_000;
 
-/** "2026/11/24" 形式 */
-function fmtDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
-}
-
 function openUrl(url: string) {
   const u = /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`;
   void openPathShell(u).catch((err) => toast(String(err)));
@@ -106,47 +99,63 @@ function EntryView({ entry }: { entry: AccountEntry }) {
   );
 }
 
-/** サービス1件のカード */
-function ServiceCard({ svc, onEdit }: { svc: AccountService; onEdit: () => void }) {
+/** サービス1件のカード (名前だけ。クリックで詳細のポップアップを開く。高さを揃えるため中身は出さない) */
+function ServiceCard({ svc, onOpen }: { svc: AccountService; onOpen: () => void }) {
+  return (
+    <button className="account-card" title={`${svc.name}\n${ja.accounts.openDetail}`} onClick={onOpen}>
+      <KeyRound size={14} className="account-icon" />
+      <span className="account-name">{svc.name}</span>
+    </button>
+  );
+}
+
+/** カードをクリックしたときのポップアップ: ID / パスワード、メモ、URL、編集・削除。閉じると表示中のパスワードも伏せ字に戻る */
+function ServiceDetail({ svc, onClose, onEdit }: { svc: AccountService; onClose: () => void; onEdit: () => void }) {
   const remove = () => {
     void appConfirm(ja.accounts.removeConfirm(svc.name, svc.entries.length), {
       danger: true,
       okLabel: ja.accounts.remove,
     }).then((ok) => {
-      if (ok) void useAccountStore.getState().remove(svc.id).catch((err) => toast(String(err)));
+      if (ok) void useAccountStore.getState().remove(svc.id).then(onClose).catch((err) => toast(String(err)));
     });
   };
   return (
-    <div className="account-card">
-      <div className="account-head">
-        <KeyRound size={14} className="account-icon" />
-        <span className="account-name" title={svc.name}>
-          {svc.name}
-        </span>
-        {svc.url && (
-          <button className="icon-button" title={`${svc.url}\n${ja.accounts.openUrl}`} onClick={() => openUrl(svc.url)}>
-            <Globe size={13} />
+    <div className="dialog-backdrop account-detail-layer" onMouseDown={onClose}>
+      <div className="dialog account-detail" onMouseDown={(e) => e.stopPropagation()}>
+        <div className="account-head">
+          <KeyRound size={14} className="account-icon" />
+          <span className="account-name" title={svc.name}>
+            {svc.name}
+          </span>
+          {svc.url && (
+            <button className="icon-button" title={`${svc.url}\n${ja.accounts.openUrl}`} onClick={() => openUrl(svc.url)}>
+              <Globe size={13} />
+            </button>
+          )}
+          <span className="spacer" />
+          <button className="icon-button" title={ja.accounts.edit} onClick={onEdit}>
+            <Pencil size={13} />
           </button>
-        )}
-        <span className="spacer" />
-        <button className="icon-button" title={ja.accounts.edit} onClick={onEdit}>
-          <Pencil size={13} />
-        </button>
-        <button className="icon-button" title={ja.accounts.remove} onClick={remove}>
-          <Trash2 size={13} />
-        </button>
-      </div>
-      {svc.entries.length === 0 ? (
-        <div className="account-none">{ja.accounts.noEntries}</div>
-      ) : (
-        svc.entries.map((e) => <EntryView key={e.id} entry={e} />)
-      )}
-      {svc.note && (
-        <div className="account-note">
-          <Linkify text={svc.note} />
+          <button className="icon-button" title={ja.accounts.remove} onClick={remove}>
+            <Trash2 size={13} />
+          </button>
+          <button className="icon-button" title={ja.cleanup.close} onClick={onClose}>
+            <X size={13} />
+          </button>
         </div>
-      )}
-      <div className="account-meta">{ja.accounts.updated(fmtDate(svc.updatedAt))}</div>
+        <div className="account-detail-body">
+          {svc.entries.length === 0 ? (
+            <div className="account-none">{ja.accounts.noEntries}</div>
+          ) : (
+            svc.entries.map((e) => <EntryView key={e.id} entry={e} />)
+          )}
+          {svc.note && (
+            <div className="account-note">
+              <Linkify text={svc.note} />
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -327,6 +336,10 @@ export function AccountsDialog() {
   const [editing, setEditing] = useState<{ id: string | null; initial: ServiceDraft; key: number } | null>(null);
   const editingRef = useRef(editing);
   editingRef.current = editing;
+  /** ポップアップで開いているサービスの id (一覧から探す: 編集・削除で変わっても追従する) */
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const detailRef = useRef(detailId);
+  detailRef.current = detailId;
 
   // 大きさ: 右下のつまみで変えた値を設定に保存 (タスク / スクラップ画面と同じ仕組み)
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -360,13 +373,18 @@ export function AccountsDialog() {
     if (!isOpen) return;
     setQuery("");
     setEditing(null);
+    setDetailId(null);
   }, [isOpen]);
 
-  // Esc で閉じる (フォーム編集中はフォーム側が止める。確認ダイアログが上にあるときはそちらに任せる)
+  // Esc で閉じる (ポップアップが開いていればそれだけ閉じる。フォーム編集中はフォーム側が止める。確認ダイアログが上にあるときはそちらに任せる)
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || useUiStore.getState().confirm || editingRef.current) return;
+      if (detailRef.current) {
+        setDetailId(null);
+        return;
+      }
       useUiStore.getState().closeDialog();
     };
     window.addEventListener("keydown", onKey);
@@ -388,12 +406,15 @@ export function AccountsDialog() {
 
   const startNew = () =>
     setEditing({ id: null, initial: { name: "", url: "", note: "", entries: [emptyEntry()] }, key: Date.now() });
-  const startEdit = (svc: AccountService) =>
+  const startEdit = (svc: AccountService) => {
+    setDetailId(null);
     setEditing({
       id: svc.id,
       initial: { name: svc.name, url: svc.url, note: svc.note, entries: svc.entries.map((e) => ({ ...e })) },
       key: Date.now(),
     });
+  };
+  const detail = detailId ? services.find((s) => s.id === detailId) : undefined;
   const saveForm = (d: ServiceDraft) => {
     const st = useAccountStore.getState();
     const p = editing?.id ? st.update(editing.id, d) : st.add(d).then(() => undefined);
@@ -477,7 +498,7 @@ export function AccountsDialog() {
           ) : (
             <div className="accounts-grid">
               {filtered.map((svc) => (
-                <ServiceCard key={svc.id} svc={svc} onEdit={() => startEdit(svc)} />
+                <ServiceCard key={svc.id} svc={svc} onOpen={() => setDetailId(svc.id)} />
               ))}
             </div>
           )}
@@ -486,6 +507,8 @@ export function AccountsDialog() {
         <div className="accounts-note" title={ja.accounts.storageNote}>
           {ja.accounts.storageNote}
         </div>
+
+        {detail && <ServiceDetail svc={detail} onClose={() => setDetailId(null)} onEdit={() => startEdit(detail)} />}
 
         <div className="dialog-buttons">
           <button className="button secondary" disabled={!!loadError} onClick={() => void exportJson()}>

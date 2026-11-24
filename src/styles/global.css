@@ -3954,24 +3954,57 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 
 .accounts-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
   align-items: start;
 }
 
+/* カードはサービス名だけの同じ高さのボタン。中身 (ID / パスワード / メモ) はクリックで開くポップアップに出す */
 .account-card {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px 8px;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
   background: var(--card-bg);
   border: 1px solid var(--card-border);
   border-radius: 8px;
   min-width: 0;
+  text-align: left;
 }
 
 .account-card:hover {
   border-color: var(--card-border-hover);
+  background: var(--color-bg-hover);
+}
+
+.account-card:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+/* ポップアップ: アカウント管理ダイアログの中に重ねる (確認ダイアログはさらに上の 950) */
+.account-detail-layer {
+  z-index: 10;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.dialog.account-detail {
+  width: 460px;
+  max-width: 90vw;
+  max-height: 80vh;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  background: var(--card-bg);
+  border-color: var(--card-border-hover);
+}
+
+.account-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .account-head {
@@ -3996,16 +4029,6 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
-}
-
-/* カードのボタンは触るまで薄く */
-.account-card .icon-button {
-  opacity: 0.55;
-}
-
-.account-card:hover .icon-button,
-.account-card .icon-button:focus-visible {
-  opacity: 1;
 }
 
 .account-entry {
@@ -4071,11 +4094,6 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   white-space: pre-wrap;
   word-break: break-word;
   user-select: text;
-}
-
-.account-meta {
-  font-size: 10px;
-  color: var(--color-text-muted);
 }
 
 /* フォーム */
