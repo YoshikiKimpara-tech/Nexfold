@@ -1,7 +1,20 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import DOMPurify from "dompurify";
-import { Code, Copy, Eye, FileText, Maximize2, Minimize2, Pencil, Presentation, Save, Search, X } from "lucide-react";
+import {
+  Code,
+  Copy,
+  Eye,
+  FileText,
+  Maximize2,
+  Minimize2,
+  Pencil,
+  PictureInPicture2,
+  Presentation,
+  Save,
+  Search,
+  X,
+} from "lucide-react";
 import { marked } from "marked";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ja } from "../../i18n/ja";
@@ -24,8 +37,10 @@ import {
   type TextPreview,
 } from "../../ipc/commands";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
+import type { PaneId } from "../../stores/tabsStore";
 import { appAlert, appConfirm, useUiStore } from "../../stores/uiStore";
 import { formatBytes } from "../../utils/format";
+import { JsonView } from "./JsonView";
 
 const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "svg", "avif"]);
 // Windowsのプレビューハンドラ (Office同梱) に任せる形式
@@ -464,14 +479,20 @@ function renderMarkdown(md: string, filePath: string): string {
   return doc.body.innerHTML;
 }
 
-export function PreviewOverlay() {
+/** host="overlay": App 直下でアプリ全体に重ねる / host="pane": そのペインの中 (Pane.tsx が各ペインに置く)。
+ *  どちらを描画するかは dialog.inPane / dialog.paneId で決まる (設定 previewMode とヘッダーのボタン) */
+export function PreviewOverlay({ host, paneId }: { host: "overlay" | "pane"; paneId?: PaneId }) {
   const dialog = useUiStore((s) => s.dialog);
   const closeDialog = useUiStore((s) => s.closeDialog);
-  const isOpen = dialog?.kind === "preview";
+  const inPane = host === "pane";
+  const isOpen =
+    dialog?.kind === "preview" &&
+    (inPane ? dialog.inPane === true && dialog.paneId === paneId : !dialog.inPane);
   const [text, setText] = useState<TextPreview | null>(null);
-  const [mdRaw, setMdRaw] = useState(false); // md: 整形表示(false) / ソース表示(true)
-  // どうせ背後は見ないので既定でウィンドウいっぱいに表示 (ボタンでコンパクトへ切替可)
+  const [mdRaw, setMdRaw] = useState(false); // md/html/json: 整形表示(false) / ソース表示(true)
+  // どうせ背後は見ないので既定でウィンドウいっぱいに表示 (ボタンでコンパクトへ切替可)。ペイン内は常にいっぱい
   const [maximized, setMaximized] = useState(true);
+  const frameRef = useRef<HTMLDivElement>(null);
   const [nativeError, setNativeError] = useState(false);
   const nativeRef = useRef<HTMLDivElement>(null);
   const htmlRef = useRef<HTMLIFrameElement>(null);
@@ -565,7 +586,10 @@ export function PreviewOverlay() {
   const showHtml = isHtml && !mdRaw && text != null && !text.binary;
   // mdは既定でMarkdown整形表示 (ヘッダーのボタンでソース表示と切替可能)
   const showMarkdown = ext === "md" && !mdRaw && text != null && !text.binary;
-  const isRenderableSource = ext === "md" || isHtml;
+  // jsonは既定で折りたたみ式のツリー表示 (同じボタンでソース表示と切替)
+  const isJson = ext === "json";
+  const showJson = isJson && !mdRaw && text != null && !text.binary;
+  const isRenderableSource = ext === "md" || isHtml || isJson;
 
   // html: srcdocで描画すると親からスクロール制御できる (↑↓キー対応のため)。
   // 相対パスの画像等はファイルの場所を<base>で指す
@@ -636,6 +660,36 @@ export function PreviewOverlay() {
       });
     } else {
       closeDialog();
+    }
+  };
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
+
+  // ペイン内表示には背面の暗幕が無いので、プレビューの外 (他のペインやサイドバー) を押したら閉じる
+  // (アプリ全体に重ねたときの「暗幕クリックで閉じる」と同じ感覚)。確認ダイアログの上のクリックは除く
+  useEffect(() => {
+    if (!isOpen || !inPane) return;
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (frameRef.current?.contains(t)) return;
+      if (useUiStore.getState().confirm) return;
+      if ((t as HTMLElement).closest?.(".dialog-backdrop")) return;
+      requestCloseRef.current();
+    };
+    document.addEventListener("mousedown", onDown, true);
+    return () => document.removeEventListener("mousedown", onDown, true);
+  }, [isOpen, inPane]);
+
+  // ペイン内 ⇔ アプリ全体 の切替 (同じファイルを開き直す。検索結果から開いたもの (paneId 無し) は切替不可)
+  const switchHost = () => {
+    if (!isOpen || dialog.paneId == null) return;
+    const next = { ...dialog, inPane: !dialog.inPane };
+    if (editMode) {
+      void exitEdit().then((ok) => {
+        if (ok) useUiStore.getState().openDialog(next);
+      });
+    } else {
+      useUiStore.getState().openDialog(next);
     }
   };
 
@@ -775,7 +829,7 @@ export function PreviewOverlay() {
   // クリック不要で最初から↑↓キーが効くようフォーカスを移す(描画後にリトライ)
   useEffect(() => {
     if (!isOpen || editMode) return;
-    const wantTextarea = isText && !showMarkdown && !showHtml;
+    const wantTextarea = isText && !showMarkdown && !showHtml && !showJson;
     let tries = 0;
     const timer = setInterval(() => {
       tries++;
@@ -791,7 +845,7 @@ export function PreviewOverlay() {
       }
     }, 60);
     return () => clearInterval(timer);
-  }, [isOpen, isText, showMarkdown, showHtml, text != null, editMode]);
+  }, [isOpen, isText, showMarkdown, showHtml, showJson, text != null, editMode]);
 
   // ネイティブプレビュー (PowerPoint等): 表示位置の子ウィンドウにハンドラを埋め込む
   // (テキスト表示中もホストは生かしたまま画面外に寄せ、スライド位置を保つ)
@@ -958,10 +1012,18 @@ export function PreviewOverlay() {
         }
         return;
       }
-      // Ctrl+F で検索欄へ
+      // Ctrl+F で検索欄へ (jsonのツリー表示には検索欄が無いのでソース表示に切り替えてから)
       if (e.ctrlKey && (e.key === "f" || e.key === "F")) {
         e.preventDefault();
         e.stopPropagation();
+        if (showJson) {
+          setMdRaw(true);
+          setTimeout(() => {
+            findRef.current?.focus();
+            findRef.current?.select();
+          }, 50);
+          return;
+        }
         findRef.current?.focus();
         findRef.current?.select();
         return;
@@ -1057,7 +1119,7 @@ export function PreviewOverlay() {
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, closeDialog, isNative, ext, pptxTextMode, editMode]);
+  }, [isOpen, closeDialog, isNative, ext, pptxTextMode, editMode, showJson]);
 
   if (!isOpen) return null;
 
@@ -1065,7 +1127,8 @@ export function PreviewOverlay() {
   let body;
   if (editMode) {
     // 編集モード: 素のテキストエリア (Ctrl+Sで保存、Escで終了)。
-    // mdは左エディタ + 右ライブプレビューの分割表示
+    // md / json は左エディタ + 右ライブプレビュー (md=整形、json=ツリー) の分割表示
+    const liveSplit = ext === "md" || isJson;
     const editor = (
       <textarea
         autoFocus
@@ -1079,24 +1142,33 @@ export function PreviewOverlay() {
           setDraft(e.target.value);
         }}
         onScroll={() => {
-          if (ext === "md") syncEditScroll(editTaRef.current, editLiveRef.current);
+          if (liveSplit) syncEditScroll(editTaRef.current, editLiveRef.current);
         }}
       />
     );
-    body =
-      ext === "md" ? (
-        <div className="preview-edit-split">
-          {editor}
+    body = liveSplit ? (
+      <div className="preview-edit-split">
+        {editor}
+        {isJson ? (
+          <div
+            ref={editLiveRef}
+            className="edit-live json-live"
+            onScroll={() => syncEditScroll(editLiveRef.current, editTaRef.current)}
+          >
+            <JsonView text={deferredDraft} truncated={false} live />
+          </div>
+        ) : (
           <div
             ref={editLiveRef}
             className="preview-markdown edit-live"
             dangerouslySetInnerHTML={{ __html: editPreviewHtml }}
             onScroll={() => syncEditScroll(editLiveRef.current, editTaRef.current)}
           />
-        </div>
-      ) : (
-        editor
-      );
+        )}
+      </div>
+    ) : (
+      editor
+    );
   } else if (isNative) {
     // テキスト表示: 現在のスライドの文章をカードで表示 (選択してコピーできる)
     const lines = pptxText.split("\n");
@@ -1152,6 +1224,8 @@ export function PreviewOverlay() {
         }}
       />
     );
+  } else if (showJson && text) {
+    body = <JsonView key={path} text={text.text} truncated={text.truncated} />;
   } else if (showMarkdown) {
     body = (
       <div
@@ -1216,10 +1290,16 @@ export function PreviewOverlay() {
     body = <div className="preview-unsupported">{ja.preview.unsupported}</div>;
   }
 
-  return (
-    <div className="dialog-backdrop preview-backdrop" onMouseDown={requestClose}>
+  const frame = (
       <div
-        className={maximized ? "preview-frame maximized" : "preview-frame"}
+        ref={frameRef}
+        className={
+          inPane
+            ? "preview-frame maximized inpane"
+            : maximized
+              ? "preview-frame maximized"
+              : "preview-frame"
+        }
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="preview-header">
@@ -1273,26 +1353,46 @@ export function PreviewOverlay() {
               <Pencil size={14} color="var(--color-accent)" />
             </button>
           )}
-          <button
-            className="icon-button"
-            title={maximized ? ja.preview.restore : ja.preview.maximize}
-            onClick={() => setMaximized((v) => !v)}
-          >
-            {maximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-          </button>
+          {/* ペイン内 ⇔ アプリ全体 (検索結果から開いたものは切替なし) */}
+          {dialog.paneId != null && (
+            <button
+              className="icon-button"
+              title={inPane ? ja.preview.toOverlay : ja.preview.toPane}
+              onClick={switchHost}
+            >
+              {inPane ? <Maximize2 size={14} /> : <PictureInPicture2 size={14} />}
+            </button>
+          )}
+          {!inPane && (
+            <button
+              className="icon-button"
+              title={maximized ? ja.preview.restore : ja.preview.maximize}
+              onClick={() => setMaximized((v) => !v)}
+            >
+              {maximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            </button>
+          )}
           <button className="icon-button" title={ja.preview.close} onClick={requestClose}>
             <X size={15} />
           </button>
           {isRenderableSource && text != null && !text.binary && (
             <button
               className="icon-button md-toggle"
-              title={mdRaw ? ja.preview.mdRendered : ja.preview.mdSource}
+              title={
+                isJson
+                  ? mdRaw
+                    ? ja.preview.jsonTree
+                    : ja.preview.jsonSource
+                  : mdRaw
+                    ? ja.preview.mdRendered
+                    : ja.preview.mdSource
+              }
               onClick={() => setMdRaw((v) => !v)}
             >
               {mdRaw ? <Eye size={14} /> : <Code size={14} />}
             </button>
           )}
-          {((isText && !showHtml) || ext === "pdf") && !editMode && (
+          {((isText && !showHtml && !showJson) || ext === "pdf") && !editMode && (
             <span className="preview-find">
               <Search size={13} />
               <input
@@ -1352,19 +1452,28 @@ export function PreviewOverlay() {
           className={
             showMarkdown
               ? "preview-body md-mode"
-              : isText
-                ? "preview-body text-mode"
-                : "preview-body"
+              : showJson
+                ? "preview-body md-mode json-mode"
+                : isText
+                  ? "preview-body text-mode"
+                  : "preview-body"
           }
           ref={bodyRef}
-          tabIndex={isText && !showMarkdown ? undefined : -1}
+          tabIndex={isText && !showMarkdown && !showJson ? undefined : -1}
           onMouseDown={() => {
-            if (isText && !showMarkdown) setTimeout(() => textRef.current?.focus(), 0);
+            if (isText && !showMarkdown && !showJson) setTimeout(() => textRef.current?.focus(), 0);
           }}
         >
           {body}
         </div>
       </div>
+  );
+
+  // ペイン内: 暗幕なしでペインの中身 (パスバー + 一覧) に重ねる。アプリ全体: 暗幕付きで中央に
+  if (inPane) return <div className="pane-preview-host">{frame}</div>;
+  return (
+    <div className="dialog-backdrop preview-backdrop" onMouseDown={requestClose}>
+      {frame}
     </div>
   );
 }

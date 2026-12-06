@@ -4,9 +4,32 @@ import { getWithRetry } from "../utils/storeLoad";
 import type { ChatHistoryEntry } from "./chatHistoryStore";
 import { useChatStore } from "./chatStore";
 import { useDirectoryStore } from "./directoryStore";
-import { useSettingsStore } from "./settingsStore";
+import { useSettingsStore, type Layout } from "./settingsStore";
 
-export type PaneId = "left" | "right";
+/** ペインの識別子。left/right が上段 (2分割ではこの2つだけ)、bottomLeft/bottomRight が4分割の下段 */
+export type PaneId = "left" | "right" | "bottomLeft" | "bottomRight";
+
+/** 全ペインの並び順 (Tabキーの巡回・4分割の配置: 左上 → 右上 → 左下 → 右下) */
+export const PANE_IDS: PaneId[] = ["left", "right", "bottomLeft", "bottomRight"];
+
+/** 今のレイアウトで画面に出ているペイン */
+export function visiblePaneIds(layout: Layout): PaneId[] {
+  return layout === "quad" ? PANE_IDS : layout === "dual" ? ["left", "right"] : ["left"];
+}
+
+/** 「反対側のペイン」: 2分割では左右の相方、4分割では巡回順で次のペイン */
+export function otherPaneId(paneId: PaneId): PaneId {
+  const visible = visiblePaneIds(useSettingsStore.getState().layout);
+  const idx = visible.indexOf(paneId);
+  if (idx < 0 || visible.length < 2) return paneId === "left" ? "right" : "left";
+  return visible[(idx + 1) % visible.length];
+}
+
+/** ワークスペースから復元する1ペイン分 (paths が空ならまっさらなタブ1枚) */
+export interface PaneSnapshot {
+  paths: string[];
+  active: number;
+}
 
 export interface Tab {
   id: string;
@@ -48,12 +71,8 @@ interface TabsState {
   closeAllTabs: (paneId: PaneId) => void;
   activateTab: (paneId: PaneId, tabId: string) => void;
   moveTab: (fromPane: PaneId, tabId: string, toPane: PaneId, toIndex: number) => void;
-  applyWorkspace: (ws: {
-    left: string[];
-    leftActive: number;
-    right: string[];
-    rightActive: number;
-  }) => void;
+  /** 全ペインをワークスペースのタブ構成に差し替える (無いペインは既定の1枚) */
+  applyWorkspace: (panes: Partial<Record<PaneId, PaneSnapshot>>) => void;
   /** 指定ペインだけをワークスペースのタブ構成に差し替える */
   applyWorkspaceToPane: (paneId: PaneId, paths: string[], activeIndex: number) => void;
   /** シングルペイン時: タブを右へ切り出してデュアル化(Windowsスナップ風) */
@@ -103,10 +122,9 @@ function persist(state: TabsState) {
   };
   const session: SavedSession = {
     activePaneId: state.activePaneId,
-    panes: {
-      left: paneSession(state.panes.left),
-      right: paneSession(state.panes.right),
-    },
+    panes: Object.fromEntries(
+      PANE_IDS.map((id) => [id, paneSession(state.panes[id])]),
+    ) as SavedSession["panes"],
   };
   void store.set("session", session).then(() => store.save());
 }
@@ -141,7 +159,7 @@ export const useTabsStore = create<TabsState>((set, get) => {
   };
 
   return {
-    panes: { left: makePane("left"), right: makePane("right") },
+    panes: Object.fromEntries(PANE_IDS.map((id) => [id, makePane(id)])) as Record<PaneId, Pane>,
     activePaneId: "left",
 
     load: async () => {
@@ -155,9 +173,13 @@ export const useTabsStore = create<TabsState>((set, get) => {
             const idx = Math.min(Math.max(saved.panes[id]?.activeIndex ?? 0, 0), tabs.length - 1);
             return { id, tabs, activeTabId: tabs[idx].id };
           };
+          // 旧バージョンのセッション (left/right のみ) では下段は既定の1枚になる
           set({
-            panes: { left: restore("left"), right: restore("right") },
-            activePaneId: saved.activePaneId ?? "left",
+            panes: Object.fromEntries(PANE_IDS.map((id) => [id, restore(id)])) as Record<
+              PaneId,
+              Pane
+            >,
+            activePaneId: PANE_IDS.includes(saved.activePaneId) ? saved.activePaneId : "left",
           });
         }
       } catch {
@@ -275,14 +297,21 @@ export const useTabsStore = create<TabsState>((set, get) => {
       const s = get();
       const pane = s.panes[paneId];
       if (pane.tabs.length <= 1) {
-        // デュアル表示中なら最後の1枚も閉じられる → シングルペインへ畳む
-        if (useSettingsStore.getState().layout !== "dual") return;
+        const layout = useSettingsStore.getState().layout;
+        if (layout === "single") return;
+        if (layout === "quad") {
+          // 4分割では畳まず、そのペインをまっさらなタブ1枚にする
+          get().closeAllTabs(paneId);
+          return;
+        }
+        // 2分割表示中なら最後の1枚も閉じられる → シングルペインへ畳む
         disposeTab(pane.tabs[0]);
         const other: PaneId = paneId === "left" ? "right" : "left";
         const survivor = s.panes[other];
         const freshTab = makeTab(DEFAULT_PATH);
         set({
           panes: {
+            ...s.panes,
             left: { id: "left", tabs: survivor.tabs, activeTabId: survivor.activeTabId },
             right: { id: "right", tabs: [freshTab], activeTabId: freshTab.id },
           },
@@ -344,14 +373,30 @@ export const useTabsStore = create<TabsState>((set, get) => {
         const idx = Math.min(Math.max(toIndex, 0), tabs.length);
         tabs.splice(idx, 0, tab);
         set({ panes: { ...s.panes, [fromPane]: { ...from, tabs } } });
+      } else if (from.tabs.length <= 1 && useSettingsStore.getState().layout === "quad") {
+        // 4分割: 最後の1枚を別ペインへ移動しても畳まず、移動元にはまっさらなタブを残す
+        const to = s.panes[toPane];
+        const toTabs = [...to.tabs];
+        toTabs.splice(Math.min(Math.max(toIndex, 0), toTabs.length), 0, tab);
+        const fresh = makeTab("");
+        set({
+          panes: {
+            ...s.panes,
+            [fromPane]: { ...from, tabs: [fresh], activeTabId: fresh.id },
+            [toPane]: { ...to, tabs: toTabs, activeTabId: tab.id },
+          },
+          activePaneId: toPane,
+        });
+        loadDir(fresh.id, fresh.path);
       } else if (from.tabs.length <= 1) {
-        // 最後の1枚を反対ペインへ移動 → 移動先に挿入してシングルペインへ畳む
+        // 2分割: 最後の1枚を反対ペインへ移動 → 移動先に挿入してシングルペインへ畳む
         const to = s.panes[toPane];
         const toTabs = [...to.tabs];
         toTabs.splice(Math.min(Math.max(toIndex, 0), toTabs.length), 0, tab);
         const fresh = makeTab(DEFAULT_PATH);
         set({
           panes: {
+            ...s.panes,
             left: { id: "left", tabs: toTabs, activeTabId: tab.id },
             right: { id: "right", tabs: [fresh], activeTabId: fresh.id },
           },
@@ -381,23 +426,26 @@ export const useTabsStore = create<TabsState>((set, get) => {
       persist(get());
     },
 
-    applyWorkspace: (ws) => {
+    applyWorkspace: (snapshots) => {
       // 既存タブのビューを破棄して構成を差し替える
       for (const pane of Object.values(get().panes)) {
         for (const tab of pane.tabs) disposeTab(tab);
       }
-      const build = (id: PaneId, paths: string[], active: number): Pane => {
+      const build = (id: PaneId): Pane => {
+        const snap = snapshots[id];
+        const paths = snap?.paths ?? [];
         const tabs = (paths.length ? paths : [DEFAULT_PATH]).map(makeTab);
+        const active = snap?.active ?? 0;
         return {
           id,
           tabs,
           activeTabId: tabs[Math.min(Math.max(active, 0), tabs.length - 1)].id,
         };
       };
-      const panes = {
-        left: build("left", ws.left, ws.leftActive),
-        right: build("right", ws.right, ws.rightActive),
-      };
+      const panes = Object.fromEntries(PANE_IDS.map((id) => [id, build(id)])) as Record<
+        PaneId,
+        Pane
+      >;
       set({ panes, activePaneId: "left" });
       for (const pane of Object.values(panes)) {
         for (const tab of pane.tabs) loadDir(tab.id, tab.path);
@@ -433,6 +481,7 @@ export const useTabsStore = create<TabsState>((set, get) => {
           : left.activeTabId;
       set({
         panes: {
+          ...s.panes,
           left: { ...left, tabs: leftTabs, activeTabId: leftActive },
           right: { id: "right", tabs: [tab], activeTabId: tab.id },
         },

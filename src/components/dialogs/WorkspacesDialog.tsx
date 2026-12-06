@@ -1,9 +1,9 @@
-import { Columns2, Square, Trash2 } from "lucide-react";
+import { Columns2, LayoutGrid, Square, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ja } from "../../i18n/ja";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
 import { useUiStore } from "../../stores/uiStore";
-import { useWorkspacesStore } from "../../stores/workspacesStore";
+import { useWorkspacesStore, workspacePanes, workspaceTabCount } from "../../stores/workspacesStore";
 
 export function WorkspacesDialog() {
   const dialog = useUiStore((s) => s.dialog);
@@ -32,17 +32,22 @@ export function WorkspacesDialog() {
           <div className="cleanup-list">
             {workspaces.map((w) => (
               <div key={w.name} className="cleanup-row">
-                {w.layout === "dual" ? (
+                {w.layout === "quad" ? (
+                  <LayoutGrid size={14} color="var(--color-text-muted)" />
+                ) : w.layout === "dual" ? (
                   <Columns2 size={14} color="var(--color-text-muted)" />
                 ) : (
                   <Square size={13} color="var(--color-text-muted)" />
                 )}
-                <span className="label" title={[...w.left, ...w.right].join("\n")}>
+                <span
+                  className="label"
+                  title={Object.values(workspacePanes(w))
+                    .flatMap((p) => p.paths)
+                    .join("\n")}
+                >
                   {w.name}
                 </span>
-                <span className="sub">
-                  {w.left.length + (w.layout === "dual" ? w.right.length : 0)} タブ
-                </span>
+                <span className="sub">{workspaceTabCount(w)} タブ</span>
                 <button
                   className="button secondary"
                   onClick={() => {

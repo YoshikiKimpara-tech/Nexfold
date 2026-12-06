@@ -88,8 +88,16 @@ src/
 - `copySelection` / `pasteIntoActiveDir` — Windowsクリップボード(CF_HDROP)経由。エクスプローラー由来のペーストも受ける
 - `undoLast` — スタックをpopして種別ごとに逆操作
 - `deleteSelection` / `renameSelected` / `newFolderInActiveDir` / `openBatchRename`
-- `openEntry`(フォルダ=navigate、ファイル=既定アプリ)/ `openInNewTab` / `openInOtherPane` /
-  `revealInExplorer` / `togglePin`
+- `openEntry`(フォルダ=navigate、ファイル=既定アプリ)/ `openInNewTab` / `openInOtherPane`(`otherPaneId`:
+  2分割は相方、4分割は巡回順で次)/ `revealInExplorer` / `togglePin`
+- `actions/launchArgs.ts` の `handleLaunchArgs`: 起動引数と single-instance の `app:open-folder` を一本化。
+  フォルダはタブで開き、`nexfold://tasks`(通知クリック)はタスク画面を開く
+- `reminders/taskReminders.ts`: タスクのリマインダー(`startTaskReminders` を App 起動時に1回。
+  `checkTaskReminders` が時刻と `taskReminderLastAt`・繰り返し間隔を見て、設定の見た目に応じて `show_reminder_popup` か
+  `show_toast` を呼ぶ。`snoozeReminder` は小窓の「あとで」、`sendTestReminder` は設定のテストボタン)
+- `reminders/ReminderPopup.tsx`: 小窓の中身。**別ウィンドウ**で動く(`main.tsx` が `window.__NEXFOLD_REMINDER__` の
+  有無で App と切り替える)。設定ストアを読み込み専用で `load` してテーマ・フォントを適用し(書き込みはしない)、
+  `<html class="reminder-mode">` で背景を透明にする。中身の高さを ResizeObserver で測って `reminder_popup_resize` へ
 
 ## 5. コンポーネント階層
 
@@ -99,8 +107,9 @@ App
     ├── GlobalToolbar     # サイドバー/レイアウト/隠しファイル/検索/クリーンアップ/WS/
     │                     # お気に入り入出力(★メニュー)/テーマ/設定
     ├── Sidebar           # 固定フォルダ + お気に入り(2階層グループ) + ドライブ(容量ゲージ)
-    ├── PaneContainer     # single/dual 切替、スプリッター、SplitDropZone
-    │   └── Pane ×1〜2    # mousedown captureでアクティブペイン切替
+    ├── PaneContainer     # single/dual/quad 切替、スプリッター(quad は .pane-row 2段)、SplitDropZone
+    │   └── Pane ×1〜4    # mousedown captureでアクティブペイン切替 (PaneId: left/right/bottomLeft/bottomRight)
+    │       └── .pane-content  # PathBar + FileList。ペイン内プレビュー (PreviewOverlay host="pane") はここに重ねる
     │       ├── TabBar → TabItem×n  # タブ縮小(最小56px)+ホイール横スクロール+タブ一覧▼
     │       ├── PathBar   # 戻る/進む/上へ、ブレッドクラム(空き領域クリックで直接入力)、
     │       │             # パスコピー、ピン。ファイルパス入力なら既定アプリで開く
@@ -175,7 +184,14 @@ HTML5 DnD は Tauri の dragDrop 機構と競合するため、アプリ内DnD�
 |---|---|---|
 | `theme` | `"dark"` | テーマ名(組み込み16 + ユーザーテーマ) |
 | `themeVividness` | `1` | 彩度係数 0〜2(スライダ0〜200%) |
-| `layout` | `"single"` | single / dual |
+| `layout` | `"single"` | single / dual(2分割)/ quad(4分割、上2・下2) |
+| `splitMode` | `"dual"` | ツールバーの分割ボタンで切り替わる分割のしかた(dual / quad) |
+| `paneSplitV` | `0.5` | 4分割の上段の高さ比率 0.15〜0.85 |
+| `taskReminderEnabled` / `taskReminderTime` / `taskReminderTomorrow` | `true` / `"09:00"` / `true` | タスクのリマインダー通知(有効 / 時刻 / 明日が期限も含める) |
+| `taskReminderStyle` | `"popup"` | 通知の見た目: popup=アプリ自前の小窓(テーマ連動)/ windows=Windows 標準トースト |
+| `taskReminderRepeatMinutes` / `taskReminderDismissSec` | `0` / `20` | 繰り返し間隔(0=1日1回)/ 自動で消えるまでの秒数(0=閉じるまで残す) |
+| `taskReminderLastAt` | `""` | 最後にリマインダーを確認した日時 ISO(繰り返しの起点。UIには出さない) |
+| `previewMode` | `"overlay"` | Space プレビューの出し方: overlay=アプリ全体に重ねる / pane=そのペインの中 |
 | `sidebarVisible` | `true` | サイドバー表示 |
 | `sidebarWidth` | `210` | サイドバー幅 (px、140〜480。右端ドラッグで変更、ダブルクリックでリセット) |
 | `showHidden` | `false` | 隠し項目表示(変更時に全ビュー再読込) |

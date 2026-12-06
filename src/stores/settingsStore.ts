@@ -18,9 +18,14 @@ export type ColumnWidths = Record<"left" | "right", Record<SizableColumnKey, num
 /** サイズ列は固定幅 (リサイズ不可。値が短いので伸ばせる必要がない) */
 export const SIZE_COL_WIDTH = 80;
 
+/** ペインの配置: single=1つ / dual=2分割 (向きは paneDirection) / quad=4分割 (上2・下2) */
+export type Layout = "single" | "dual" | "quad";
+
 export interface Settings {
   theme: string;
-  layout: "single" | "dual";
+  layout: Layout;
+  /** ツールバーの分割ボタンで切り替わる分割のしかた (2分割 / 4分割) */
+  splitMode: "dual" | "quad";
   sidebarVisible: boolean;
   /** サイドバーの幅 (px、140-480) */
   sidebarWidth: number;
@@ -36,8 +41,10 @@ export interface Settings {
   /** 空文字 = 既定フォント */
   fontFamily: string;
   fontSize: number;
-  /** デュアルペイン時の左(上)ペインの割合 (0.15-0.85) */
+  /** 2分割時の左(上)ペインの割合 (0.15-0.85)。4分割では左列の割合 */
   paneSplit: number;
+  /** 4分割時の上段の割合 (0.15-0.85) */
+  paneSplitV: number;
   /** デュアルペインの並び方向: row=左右 / column=上下 */
   paneDirection: "row" | "column";
   /** ファイルリストの背景画像 (ローカルパス、空 = なし) */
@@ -71,6 +78,22 @@ export interface Settings {
   accountsDialogSize: { width: number; height: number } | null;
   /** クリップボードの中身をスクラップへ貼るグローバルホットキー (空=無効) */
   scrapHotkey: string;
+  /** 期限付きタスクを Windows のトースト通知で知らせる (reminders/taskReminders.ts) */
+  taskReminderEnabled: boolean;
+  /** 通知する時刻 "HH:MM" (1日1回。過ぎてから起動したときは起動直後) */
+  taskReminderTime: string;
+  /** 明日が期限のタスクも通知に含める */
+  taskReminderTomorrow: boolean;
+  /** 通知の見た目: popup=アプリ自前の小窓 (テーマ連動) / windows=Windows 標準のトースト */
+  taskReminderStyle: "popup" | "windows";
+  /** 最初の通知のあと、この分数ごとに繰り返す (0 = 1日1回だけ) */
+  taskReminderRepeatMinutes: number;
+  /** 通知が自動で消えるまでの秒数 (0 = 閉じるまで残す) */
+  taskReminderDismissSec: number;
+  /** 最後に通知 (確認) した日時 ISO。繰り返し間隔の起点で、設定画面には出さない */
+  taskReminderLastAt: string;
+  /** プレビュー (Space) の出し方: overlay=アプリ全体に重ねる / pane=そのペインの中 */
+  previewMode: "overlay" | "pane";
   /** Copilotチャットのモデル (空 = CLIの既定/auto) */
   copilotModel: string;
   /** Copilot CLIの場所 (copilot.exe か npm-loader.js のパス。空 = 自動検出) */
@@ -95,6 +118,7 @@ export interface Settings {
 const DEFAULT_SETTINGS: Settings = {
   theme: "dark",
   layout: "single",
+  splitMode: "dual",
   sidebarVisible: true,
   sidebarWidth: 210,
   showHidden: false,
@@ -113,6 +137,7 @@ const DEFAULT_SETTINGS: Settings = {
   fontFamily: "",
   fontSize: 13,
   paneSplit: 0.5,
+  paneSplitV: 0.5,
   paneDirection: "row",
   backgroundImage: "",
   backgroundOpacity: 0.15,
@@ -130,6 +155,14 @@ const DEFAULT_SETTINGS: Settings = {
   scrapsDialogSize: null,
   accountsDialogSize: null,
   scrapHotkey: "",
+  taskReminderEnabled: true,
+  taskReminderTime: "09:00",
+  taskReminderTomorrow: true,
+  taskReminderStyle: "popup",
+  taskReminderRepeatMinutes: 0,
+  taskReminderDismissSec: 20,
+  taskReminderLastAt: "",
+  previewMode: "overlay",
   copilotModel: "",
   copilotPath: "",
   copilotModelList: [],
@@ -199,6 +232,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     persist({
       theme: s.theme,
       layout: s.layout,
+      splitMode: s.splitMode,
       sidebarVisible: s.sidebarVisible,
       sidebarWidth: s.sidebarWidth,
       showHidden: s.showHidden,
@@ -210,6 +244,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       fontFamily: s.fontFamily,
       fontSize: s.fontSize,
       paneSplit: s.paneSplit,
+      paneSplitV: s.paneSplitV,
       paneDirection: s.paneDirection,
       backgroundImage: s.backgroundImage,
       backgroundOpacity: s.backgroundOpacity,
@@ -227,6 +262,14 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       scrapsDialogSize: s.scrapsDialogSize,
       accountsDialogSize: s.accountsDialogSize,
       scrapHotkey: s.scrapHotkey,
+      taskReminderEnabled: s.taskReminderEnabled,
+      taskReminderTime: s.taskReminderTime,
+      taskReminderTomorrow: s.taskReminderTomorrow,
+      taskReminderStyle: s.taskReminderStyle,
+      taskReminderRepeatMinutes: s.taskReminderRepeatMinutes,
+      taskReminderDismissSec: s.taskReminderDismissSec,
+      taskReminderLastAt: s.taskReminderLastAt,
+      previewMode: s.previewMode,
       copilotModel: s.copilotModel,
       copilotPath: s.copilotPath,
       copilotModelList: s.copilotModelList,

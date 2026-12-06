@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { PaneId } from "./tabsStore";
 
 export interface MenuItem {
   label: string;
@@ -27,7 +28,17 @@ export type DialogState =
   | { kind: "settings" }
   | { kind: "cleanup" }
   | { kind: "search" }
-  | { kind: "preview"; path: string; name: string; ext: string; size: number }
+  | {
+      kind: "preview";
+      path: string;
+      name: string;
+      ext: string;
+      size: number;
+      /** 開いた元のペイン (無ければ検索結果など。ペイン内表示には切り替えられない) */
+      paneId?: PaneId;
+      /** true = そのペインの中に表示 (設定 previewMode / ヘッダーのボタンで切替)。false/省略 = アプリ全体に重ねる */
+      inPane?: boolean;
+    }
   | { kind: "palette" }
   | { kind: "newItem" }
   | { kind: "favExport" }

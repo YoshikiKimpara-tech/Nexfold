@@ -6,6 +6,7 @@ import {
   deleteSelection,
   newFolderInActiveDir,
   openBatchRename,
+  openPreview,
   pasteIntoActiveDir,
   renameSelected,
   undoLast,
@@ -15,6 +16,7 @@ import { openEntry } from "../actions/fileActions";
 import { useDirectoryStore, visibleSorted } from "../stores/directoryStore";
 import { useSearchStore } from "../stores/searchStore";
 import { useSettingsStore } from "../stores/settingsStore";
+import { visiblePaneIds } from "../stores/tabsStore";
 import { useUiStore } from "../stores/uiStore";
 
 export function useKeyboardShortcuts() {
@@ -179,9 +181,11 @@ export function useKeyboardShortcuts() {
         newTab: () => tabs.openTab(paneId, ""), // まっさらなタブを開く
         closeTab: () => tabs.closeTab(paneId, tab.id),
         switchPane: () => {
-          if (useSettingsStore.getState().layout === "dual") {
-            tabs.setActivePane(paneId === "left" ? "right" : "left");
-          }
+          // 表示中のペインを順に巡回 (2分割は左右、4分割は 左上 → 右上 → 左下 → 右下)
+          const visible = visiblePaneIds(useSettingsStore.getState().layout);
+          if (visible.length < 2) return;
+          const idx = visible.indexOf(paneId);
+          tabs.setActivePane(visible[(idx + 1) % visible.length]);
         },
         selectAll: () => {
           if (view) {
@@ -206,13 +210,7 @@ export function useKeyboardShortcuts() {
           const path = [...view.selection][0];
           const entry = view.entries.find((x) => x.path === path);
           if (!entry || entry.isDir) return;
-          useUiStore.getState().openDialog({
-            kind: "preview",
-            path: entry.path,
-            name: entry.name,
-            ext: entry.ext,
-            size: entry.size,
-          });
+          openPreview(paneId, entry);
         },
       };
       actions[action]?.();

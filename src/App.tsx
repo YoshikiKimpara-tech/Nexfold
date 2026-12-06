@@ -27,6 +27,8 @@ import { useOsDrop } from "./hooks/useOsDrop";
 // Rustイベント → store の配線 (モジュール読み込み時に購読。HMRで store が差し替わっても追従する)
 import "./ipc/eventWiring";
 import { takeStartupDirs } from "./ipc/commands";
+import { handleLaunchArgs } from "./actions/launchArgs";
+import { startTaskReminders } from "./reminders/taskReminders";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 import { useChatStore } from "./stores/chatStore";
@@ -162,10 +164,10 @@ export default function App() {
         await useChatHistoryStore.getState().load();
         const { useTempPathsStore } = await import("./stores/tempPathsStore");
         await useTempPathsStore.getState().load();
-        // 「既定のフォルダーアプリ」としてフォルダ引数付きで起動された場合はタブで開く
-        const dirs = await takeStartupDirs().catch(() => [] as string[]);
-        const tabs = useTabsStore.getState();
-        for (const d of dirs) tabs.openTab(tabs.activePaneId, d);
+        // 「既定のフォルダーアプリ」としてのフォルダ引数、通知クリックの nexfold:// URL を処理
+        handleLaunchArgs(await takeStartupDirs().catch(() => [] as string[]));
+        // 期限付きタスクのトースト通知 (設定時刻に1日1回)
+        startTaskReminders();
       })();
     }
   }, []);
@@ -204,7 +206,7 @@ export default function App() {
       <FavImportDialog />
       <SearchDialog />
       <SearchResultsOverlay />
-      <PreviewOverlay />
+      <PreviewOverlay host="overlay" />
       <WorkspacesDialog />
       <TasksDialog />
       <ScrapsDialog />

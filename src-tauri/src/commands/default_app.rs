@@ -14,7 +14,8 @@ use std::sync::Mutex;
 use winreg::enums::HKEY_CURRENT_USER;
 use winreg::RegKey;
 
-/// 起動時のコマンドライン引数で渡されたフォルダ (フロントが取りに来るまで保持)
+/// 起動時のコマンドライン引数で渡されたフォルダ (フロントが取りに来るまで保持)。
+/// 通知クリックなどの `nexfold://...` URL (toast.rs) も同じ経路で渡す
 pub struct StartupDirs(pub Mutex<Vec<String>>);
 
 const CLASSES: [&str; 3] = ["Folder", "Directory", "Drive"];
@@ -61,7 +62,7 @@ pub fn is_default_folder_app() -> bool {
     key.get_value::<String, _>("").map(|v| v == cmd).unwrap_or(false)
 }
 
-/// 起動引数のフォルダを一度だけ取り出す (取り出したら空になる)
+/// 起動引数のフォルダ (と `nexfold://` URL) を一度だけ取り出す (取り出したら空になる)
 #[tauri::command]
 pub fn take_startup_dirs(state: tauri::State<'_, StartupDirs>) -> Vec<String> {
     std::mem::take(&mut *state.0.lock().unwrap())

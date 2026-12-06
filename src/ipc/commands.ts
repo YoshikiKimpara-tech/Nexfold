@@ -69,7 +69,35 @@ export const setDefaultFolderApp = (enable: boolean) =>
 
 export const isDefaultFolderApp = () => invoke<boolean>("is_default_folder_app");
 
+/** 起動引数のフォルダと `nexfold://` URL (actions/launchArgs.ts で処理) */
 export const takeStartupDirs = () => invoke<string[]>("take_startup_dirs");
+
+export interface ToastRequest {
+  title: string;
+  /** 本文 (タイトル含め3行までしか表示されない) */
+  lines: string[];
+  /** クリック / 「開く」で起動する URL (`nexfold://tasks`) */
+  launch?: string;
+  openLabel?: string;
+  dismissLabel?: string;
+  /** true = 閉じるまで画面に残るリマインダー表示 */
+  sticky: boolean;
+}
+
+/** Windows のトースト通知 (画面右下) を出す */
+export const showToast = (req: ToastRequest) => invoke<void>("show_toast", { req });
+
+/** リマインダーの小窓 (アプリ自前、テーマ連動) を画面右下に出す。payload は小窓側の window.__NEXFOLD_REMINDER__ になる */
+export const showReminderPopup = (payload: unknown) =>
+  invoke<void>("show_reminder_popup", { payload });
+
+/** 小窓の中身の高さ (論理px) を伝えて、窓の大きさと位置を合わせてもらう */
+export const reminderPopupResize = (height: number) =>
+  invoke<void>("reminder_popup_resize", { height });
+
+/** 小窓のボタン: open=メインを前面化してタスク画面 / snooze=minutes 分後にもう一度 / close */
+export const reminderPopupAction = (action: "open" | "snooze" | "close", minutes?: number) =>
+  invoke<void>("reminder_popup_action", { action, minutes: minutes ?? null });
 
 export interface UserThemesResult {
   themes: unknown[];

@@ -38,9 +38,14 @@ export const onSearchDone = (cb: (p: SearchDonePayload) => void): Promise<Unlist
 export const onFsChanged = (cb: (watchId: string) => void): Promise<UnlistenFn> =>
   listen<{ watchId: string }>("fs:changed", (e) => cb(e.payload.watchId));
 
-/** 2つ目のインスタンスがフォルダ引数付きで起動されたとき (既定のフォルダーアプリ機能) */
+/** 2つ目のインスタンスがフォルダ引数付きで起動されたとき (既定のフォルダーアプリ機能)。
+ *  リマインダーの「開く」も `nexfold://tasks` をこのイベントで流す */
 export const onOpenFolder = (cb: (dirs: string[]) => void): Promise<UnlistenFn> =>
   listen<string[]>("app:open-folder", (e) => cb(e.payload));
+
+/** リマインダーの小窓の「あとで」(分数)。メインウィンドウが受けて後でもう一度出す */
+export const onReminderSnooze = (cb: (minutes: number) => void): Promise<UnlistenFn> =>
+  listen<number>("reminder:snooze", (e) => cb(e.payload));
 
 export interface CopilotChunkPayload {
   chatId: string;

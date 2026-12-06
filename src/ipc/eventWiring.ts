@@ -11,12 +11,13 @@
  * 旧購読を dispose で外し、新しい store に対して張り直せる。
  * リリースビルドでは import.meta.hot は undefined なので、単に起動時に一度購読するだけ。
  */
+import { handleLaunchArgs } from "../actions/launchArgs";
 import { ja } from "../i18n/ja";
+import { snoozeReminder } from "../reminders/taskReminders";
 import { useChatStore } from "../stores/chatStore";
 import { useDirectoryStore } from "../stores/directoryStore";
 import { useFileOpsStore } from "../stores/fileOpsStore";
 import { useSearchStore } from "../stores/searchStore";
-import { useTabsStore } from "../stores/tabsStore";
 import {
   onCopilotCommands,
   onCopilotDone,
@@ -27,6 +28,7 @@ import {
   onFolderSizeProgress,
   onFsChanged,
   onOpenFolder,
+  onReminderSnooze,
   onSearchDone,
   onSearchResult,
 } from "./events";
@@ -48,11 +50,9 @@ function wire(): Promise<() => void> {
         void useDirectoryStore.getState().softReload(watchId.slice("watch-".length));
       }
     }),
-    // 2つ目のインスタンスに渡されたフォルダを既存ウィンドウのタブで開く
-    onOpenFolder((dirs) => {
-      const tabs = useTabsStore.getState();
-      for (const d of dirs) tabs.openTab(tabs.activePaneId, d);
-    }),
+    // 2つ目のインスタンスに渡された引数 (フォルダ → タブで開く / nexfold://tasks → タスク画面)
+    onOpenFolder(handleLaunchArgs),
+    onReminderSnooze(snoozeReminder),
     onFileOpDone((p) => {
       useFileOpsStore
         .getState()

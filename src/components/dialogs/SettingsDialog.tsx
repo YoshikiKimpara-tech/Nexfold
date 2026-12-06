@@ -13,6 +13,7 @@ import {
   setDefaultFolderApp,
 } from "../../ipc/commands";
 import { DEFAULT_KEYMAP } from "../../keymap";
+import { sendTestReminder } from "../../reminders/taskReminders";
 import { useDirectoryStore } from "../../stores/directoryStore";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
 import { useSettingsStore, type Settings } from "../../stores/settingsStore";
@@ -679,6 +680,43 @@ export function SettingsDialog() {
               </div>
 
               <div className="settings-row">
+                <span>
+                  {ja.settings.previewMode}
+                  <div className="settings-hint">{ja.settings.previewModeHint}</div>
+                </span>
+                <select
+                  value={settings.previewMode}
+                  onChange={(e) =>
+                    settings.update({ previewMode: e.target.value as "overlay" | "pane" })
+                  }
+                >
+                  <option value="overlay">{ja.settings.previewModeOverlay}</option>
+                  <option value="pane">{ja.settings.previewModePane}</option>
+                </select>
+              </div>
+
+              <div className="settings-row">
+                <span>
+                  {ja.settings.splitMode}
+                  <div className="settings-hint">{ja.settings.splitModeHint}</div>
+                </span>
+                <select
+                  value={settings.splitMode}
+                  onChange={(e) => {
+                    const splitMode = e.target.value as "dual" | "quad";
+                    // 分割表示中に変えたら、その場で新しい分割のしかたに切り替える
+                    settings.update({
+                      splitMode,
+                      ...(settings.layout !== "single" ? { layout: splitMode } : {}),
+                    });
+                  }}
+                >
+                  <option value="dual">{ja.settings.splitModeDual}</option>
+                  <option value="quad">{ja.settings.splitModeQuad}</option>
+                </select>
+              </div>
+
+              <div className="settings-row">
                 <span>{ja.settings.paneDirection}</span>
                 <select
                   value={settings.paneDirection}
@@ -770,6 +808,106 @@ export function SettingsDialog() {
                   />
                   {ja.settings.confirmDropLabel}
                 </label>
+              </div>
+
+              <div className="settings-row" style={{ alignItems: "flex-start" }}>
+                <span>
+                  {ja.settings.taskReminder}
+                  <div className="settings-hint">{ja.settings.taskReminderHint}</div>
+                </span>
+                <div className="settings-stack">
+                  <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <input
+                      type="checkbox"
+                      checked={settings.taskReminderEnabled}
+                      onChange={(e) => settings.update({ taskReminderEnabled: e.target.checked })}
+                    />
+                    {ja.settings.taskReminderLabel}
+                  </label>
+                  <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    {ja.settings.taskReminderTime}
+                    <input
+                      type="time"
+                      value={settings.taskReminderTime}
+                      disabled={!settings.taskReminderEnabled}
+                      onChange={(e) => {
+                        if (e.target.value) settings.update({ taskReminderTime: e.target.value });
+                      }}
+                    />
+                  </label>
+                  <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <input
+                      type="checkbox"
+                      checked={settings.taskReminderTomorrow}
+                      disabled={!settings.taskReminderEnabled}
+                      onChange={(e) => settings.update({ taskReminderTomorrow: e.target.checked })}
+                    />
+                    {ja.settings.taskReminderTomorrowLabel}
+                  </label>
+                  <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    {ja.settings.taskReminderRepeat}
+                    <select
+                      value={settings.taskReminderRepeatMinutes}
+                      disabled={!settings.taskReminderEnabled}
+                      onChange={(e) =>
+                        settings.update({ taskReminderRepeatMinutes: Number(e.target.value) })
+                      }
+                    >
+                      <option value={0}>{ja.settings.taskReminderRepeatNone}</option>
+                      {[30, 60, 120, 180, 240, 360].map((m) => (
+                        <option key={m} value={m}>
+                          {ja.settings.taskReminderRepeatEvery(m)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    {ja.settings.taskReminderDismiss}
+                    <select
+                      value={settings.taskReminderDismissSec}
+                      disabled={!settings.taskReminderEnabled}
+                      onChange={(e) =>
+                        settings.update({ taskReminderDismissSec: Number(e.target.value) })
+                      }
+                    >
+                      {[10, 20, 30, 60, 120].map((s) => (
+                        <option key={s} value={s}>
+                          {ja.settings.taskReminderDismissAfter(s)}
+                        </option>
+                      ))}
+                      <option value={0}>{ja.settings.taskReminderDismissNever}</option>
+                    </select>
+                  </label>
+                  <label className="check" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    {ja.settings.taskReminderStyle}
+                    <select
+                      value={settings.taskReminderStyle}
+                      disabled={!settings.taskReminderEnabled}
+                      onChange={(e) =>
+                        settings.update({
+                          taskReminderStyle: e.target.value as "popup" | "windows",
+                        })
+                      }
+                    >
+                      <option value="popup">{ja.settings.taskReminderStylePopup}</option>
+                      <option value="windows">{ja.settings.taskReminderStyleWindows}</option>
+                    </select>
+                  </label>
+                  <button
+                    className="button secondary"
+                    onClick={() =>
+                      void sendTestReminder()
+                        .then(() => useFileOpsStore.getState().finishOp("", ja.settings.taskReminderTestSent))
+                        .catch((e) =>
+                          useFileOpsStore
+                            .getState()
+                            .finishOp("", ja.settings.taskReminderTestFailed(String(e))),
+                        )
+                    }
+                  >
+                    {ja.settings.taskReminderTest}
+                  </button>
+                </div>
               </div>
 
               <div className="settings-row" style={{ alignItems: "flex-start" }}>

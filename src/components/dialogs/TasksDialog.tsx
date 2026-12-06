@@ -8,11 +8,10 @@ import {
   Globe,
   Pencil,
   SquareArrowOutUpRight,
-  StickyNote,
   Trash2,
 } from "lucide-react";
 import clsx from "clsx";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ja } from "../../i18n/ja";
 import { openPathShell, setClipboardText } from "../../ipc/commands";
 import { useFileOpsStore } from "../../stores/fileOpsStore";
@@ -457,80 +456,12 @@ function TempEntryEditor({
   );
 }
 
-/** メモの小さなポップアップ。ボタンの下 (入らなければ上) に固定表示し、外側クリック / Esc で閉じる */
-function TempNotePopover({
-  anchor,
-  note,
-  onClose,
-  onEdit,
-}: {
-  anchor: HTMLElement;
-  note: string;
-  onClose: () => void;
-  onEdit: () => void;
-}) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const onDown = (e: PointerEvent) => {
-      const t = e.target as Node;
-      if (ref.current?.contains(t) || anchor.contains(t)) return;
-      onClose();
-    };
-    // Esc はダイアログを閉じる window のリスナー (bubble) より先に capture で受け止める
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      onClose();
-    };
-    window.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("keydown", onKey, true);
-    return () => {
-      window.removeEventListener("pointerdown", onDown, true);
-      window.removeEventListener("keydown", onKey, true);
-    };
-  }, [anchor, onClose]);
-
-  const r = anchor.getBoundingClientRect();
-  const maxH = 260;
-  const below = r.bottom + 4 + maxH <= window.innerHeight - 8;
-  const style: CSSProperties = {
-    right: Math.max(8, window.innerWidth - r.right),
-    ...(below ? { top: r.bottom + 4 } : { bottom: window.innerHeight - r.top + 4 }),
-  };
-  return (
-    <div ref={ref} className="temp-note-pop" style={style}>
-      <div className="temp-note-text">{note}</div>
-      <div className="temp-note-actions">
-        <button
-          className="icon-button"
-          title={ja.tempPaths.noteCopy}
-          onClick={() => {
-            void setClipboardText(note);
-            useFileOpsStore.getState().finishOp("", ja.tempPaths.noteCopied);
-          }}
-        >
-          <Copy size={14} />
-        </button>
-        <button className="icon-button" title={ja.tempPaths.edit} onClick={onEdit}>
-          <Pencil size={14} />
-        </button>
-      </div>
-    </div>
-  );
-}
-
 function TempGroupBlock({ group }: { group: TempGroup }) {
   const closeDialog = useUiStore((s) => s.closeDialog);
   const [value, setValue] = useState("");
-  // 別名・メモを編集中の項目 (一度に1件)
+  // 別名・メモを編集中の項目 (一度に1件)。メモの閲覧も編集フォームで行う (付箋ボタンは編集と役割が重なるので廃止)
   const [editingId, setEditingId] = useState<string | null>(null);
-  // メモのポップアップを開いている項目とそのボタン (位置決めに使う)
-  const [notePop, setNotePop] = useState<{ id: string; anchor: HTMLElement } | null>(null);
-  const closeNotePop = useCallback(() => setNotePop(null), []);
-  const startEdit = (id: string) => {
-    setNotePop(null);
-    setEditingId(id);
-  };
+  const startEdit = (id: string) => setEditingId(id);
 
   const add = () => {
     if (!value.trim()) return;
@@ -599,9 +530,10 @@ function TempGroupBlock({ group }: { group: TempGroup }) {
           ) : (
             <Folder size={13} color="var(--color-text-muted)" />
           )}
+          {/* ツールチップに別名・パス・メモをまとめて出す (メモの全文は編集ボタンで) */}
           <span
             className="label temp-path-path"
-            title={e.label ? `${e.label}\n${e.value}` : e.value}
+            title={[e.label, e.value, e.note].filter(Boolean).join("\n")}
           >
             {e.label ? (
               <>
@@ -612,28 +544,6 @@ function TempGroupBlock({ group }: { group: TempGroup }) {
               e.value
             )}
           </span>
-          <button
-            className={clsx("icon-button", e.note && "active")}
-            title={e.note ? ja.tempPaths.note : ja.tempPaths.noteEmpty}
-            onClick={(ev) => {
-              if (!e.note) {
-                startEdit(e.id);
-                return;
-              }
-              const anchor = ev.currentTarget;
-              setNotePop((cur) => (cur?.id === e.id ? null : { id: e.id, anchor }));
-            }}
-          >
-            <StickyNote size={14} />
-          </button>
-          {notePop?.id === e.id && e.note && (
-            <TempNotePopover
-              anchor={notePop.anchor}
-              note={e.note}
-              onClose={closeNotePop}
-              onEdit={() => startEdit(e.id)}
-            />
-          )}
           <button
             className="icon-button"
             title={ja.tempPaths.open}
@@ -652,8 +562,8 @@ function TempGroupBlock({ group }: { group: TempGroup }) {
             <Copy size={14} />
           </button>
           <button
-            className="icon-button"
-            title={ja.tempPaths.edit}
+            className={clsx("icon-button", e.note && "active")}
+            title={e.note ? ja.tempPaths.editWithNote : ja.tempPaths.edit}
             onClick={() => startEdit(e.id)}
           >
             <Pencil size={14} />

@@ -295,6 +295,22 @@ input:focus {
   flex-direction: column;
 }
 
+/* 4分割: 上下2段 (.pane-row) を縦に積み、各段の中で左右に並べる。段の高さは paneSplitV、列幅は paneSplit */
+.pane-container.quad {
+  flex-direction: column;
+}
+
+.pane-row {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-shrink: 0;
+}
+
+.pane-row:last-child {
+  flex-shrink: 1;
+}
+
 .pane-wrap {
   display: flex;
   min-width: 0;
@@ -804,6 +820,221 @@ input:focus {
 .settings-hint {
   font-size: var(--font-size-small);
   color: var(--color-text-muted);
+}
+
+/* 1つの設定項目に複数の操作を縦に並べる (タスクのリマインダーなど)。
+   右側の幅をテキストエリアと同じ 320px に固定し、ラベル側 (span) が残りを使う
+   (幅を決めないとラベルの説明文に押されて1文字ずつ折り返される) */
+.settings-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end; /* 他の行の操作部と同じく右端に寄せる */
+  gap: 8px;
+  flex: 0 0 320px;
+  min-width: 0;
+}
+
+.settings-row:has(> .settings-stack) > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.settings-stack .check {
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+
+.settings-stack input[type="time"] {
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 3px 6px;
+}
+
+/* ---------- リマインダーの小窓 (reminders/ReminderPopup.tsx、別ウィンドウ) ---------- */
+/* 窓自体は透明。角丸カードだけが浮いて見える */
+html.reminder-mode,
+html.reminder-mode body {
+  background: transparent !important;
+  overflow: hidden;
+}
+
+.reminder-pop {
+  padding: 12px;
+}
+
+.reminder-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 14px;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.35),
+    0 2px 6px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+  cursor: pointer;
+  animation: reminder-in 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* 上端のアクセント色の帯 */
+.reminder-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--color-accent), color-mix(in srgb, var(--color-accent) 25%, transparent));
+}
+
+@keyframes reminder-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.reminder-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.reminder-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 24px;
+}
+
+/* おばけアイコンはふわふわ浮く */
+.reminder-ghost {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  padding: 4px;
+  animation: reminder-bob 2.6s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+@keyframes reminder-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.reminder-head-text {
+  min-width: 0;
+}
+
+.reminder-title {
+  font-weight: 700;
+  font-size: calc(var(--font-size-base) + 1px);
+}
+
+.reminder-sub {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.reminder-date {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--color-bg-tertiary);
+}
+
+.reminder-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.reminder-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--color-bg-tertiary);
+}
+
+.reminder-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  flex-shrink: 0;
+}
+
+.reminder-row.overdue .reminder-dot {
+  background: var(--color-danger);
+}
+
+.reminder-row.tomorrow .reminder-dot {
+  background: var(--color-text-muted);
+}
+
+.reminder-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ピルの文字はアクセント色に文字色を少し混ぜて、暗いアクセント (forest 等) でも読めるようにする */
+.reminder-pill {
+  flex-shrink: 0;
+  font-size: var(--font-size-small);
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: color-mix(in srgb, var(--color-accent) 55%, var(--color-text));
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.reminder-pill.overdue {
+  color: color-mix(in srgb, var(--color-danger) 70%, var(--color-text));
+  background: color-mix(in srgb, var(--color-danger) 20%, transparent);
+}
+
+.reminder-pill.tomorrow {
+  color: var(--color-text-muted);
+  background: color-mix(in srgb, var(--color-text-muted) 18%, transparent);
+}
+
+.reminder-more,
+.reminder-empty {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  padding: 2px 10px;
+}
+
+.reminder-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
 }
 
 /* 入力ダイアログの禁止文字警告 */
@@ -1592,7 +1823,7 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   height: 100%;
 }
 
-/* md編集: 左エディタ + 右ライブプレビュー */
+/* md / json 編集: 左エディタ + 右ライブプレビュー (md=整形表示、json=ツリー) */
 .preview-edit-split {
   display: flex;
   width: 92vw;
@@ -1614,7 +1845,7 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   height: 100%;
 }
 
-.preview-edit-split .preview-markdown.edit-live {
+.preview-edit-split .edit-live {
   flex: 1 1 50%;
   min-width: 0;
   overflow: auto;
@@ -3266,39 +3497,6 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
   box-sizing: border-box;
 }
 
-/* メモのポップアップ: ボタンに寄せて固定表示 (スクロール領域に切られないよう fixed)。文字は選択してコピーできる */
-.temp-note-pop {
-  position: fixed;
-  z-index: 10;
-  width: 320px;
-  max-width: calc(100vw - 16px);
-  display: flex;
-  flex-direction: column;
-  background: var(--card-bg);
-  border: 1px solid var(--card-border-hover);
-  border-radius: var(--radius);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
-}
-
-.temp-note-text {
-  padding: 8px 10px;
-  max-height: 200px;
-  overflow-y: auto;
-  white-space: pre-wrap;
-  word-break: break-all;
-  line-height: 1.5;
-  user-select: text;
-  cursor: text;
-}
-
-.temp-note-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 2px;
-  padding: 2px 4px;
-  border-top: 1px solid var(--color-border);
-}
-
 /* チャット: 回答のアクション (ホバーで表示) */
 .chat-assistant-block {
   max-width: 86%;
@@ -4492,4 +4690,164 @@ input[type="range"].slider:hover::-webkit-slider-thumb {
 
 .accounts-dialog .dialog-buttons .spacer {
   flex: 1;
+}
+
+/* ---------- ペイン内プレビュー (設定 previewMode=pane / PreviewOverlay host="pane") ---------- */
+/* タブバーの下 (パスバー + 一覧) を包む。プレビューの小窓はこの中に absolute で重ねる */
+.pane-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.pane-preview-host {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+}
+
+/* ペイン内では角丸・影を落としてペインいっぱいに。maximized の 100% ルールもそのまま効く */
+.preview-frame.inpane {
+  position: relative;
+  flex: 1;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  min-width: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* ---------- JSON ツリー表示 (dialogs/JsonView.tsx) ---------- */
+.json-view {
+  font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+  font-size: var(--font-size-base);
+  line-height: 1.55;
+  padding: 6px 12px 16px;
+  user-select: text;
+  cursor: text;
+}
+
+.json-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-bottom: 4px;
+  font-family: var(--font-family);
+}
+
+.json-toolbar .sub {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  margin-right: 6px;
+}
+
+.json-row {
+  display: flex;
+  align-items: center;
+  white-space: pre;
+  padding-left: calc(var(--d, 0) * 18px);
+  border-radius: 4px;
+}
+
+.json-row.json-container {
+  cursor: pointer;
+  user-select: none;
+}
+
+.json-row.json-container:hover {
+  background: var(--color-bg-hover);
+}
+
+.json-caret,
+.json-caret-spacer {
+  display: inline-flex;
+  width: 16px;
+  justify-content: center;
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.json-key {
+  color: var(--color-accent);
+}
+
+.json-index {
+  color: var(--color-text-muted);
+}
+
+.json-colon,
+.json-brace {
+  color: var(--color-text-muted);
+}
+
+.json-ellipsis {
+  color: var(--color-text-muted);
+  padding: 0 4px;
+}
+
+.json-count {
+  margin-left: 8px;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  font-family: var(--font-family);
+}
+
+/* 値の色はテーマを問わず読める中間調 */
+.json-val.string {
+  color: #3aa66a;
+}
+
+.json-val.number {
+  color: #d8903f;
+}
+
+.json-val.boolean {
+  color: #b56ad6;
+}
+
+.json-val.null {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.json-notice {
+  color: var(--color-text-muted);
+  font-family: var(--font-family);
+  padding: 24px;
+  text-align: center;
+}
+
+/* 編集中のライブ表示: 入力途中で壊れているときのエラー帯 (最後に読めたツリーは下に残す) */
+.json-live-error {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -12px 6px;
+  padding: 6px 12px;
+  font-family: var(--font-family);
+  font-size: var(--font-size-small);
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 12%, var(--color-bg));
+  border-bottom: 1px solid color-mix(in srgb, var(--color-danger) 35%, transparent);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* リマインダーの小窓: 自動で消えるまでの残り時間バー (下端) */
+.reminder-timer {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+  transition: width 0.1s linear;
+  pointer-events: none;
 }

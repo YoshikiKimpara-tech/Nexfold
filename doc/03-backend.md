@@ -19,6 +19,8 @@ src-tauri/src/
     ├── rename_batch.rs  # 二段階一括リネーム + 名前バリデーション
     ├── icons.rs         # SHGetFileInfoW → PNG data URL
     ├── themes.rs        # ユーザーテーマ JSON / custom.css 読み込み
+    ├── toast.rs         # Windows トースト通知 (WinRT) + AUMID / nexfold: プロトコルの登録
+    ├── reminder_popup.rs # リマインダーの小窓 (透明・最前面の別 WebviewWindow を右下に配置)
     ├── shell_menu.rs    # Win32 シェルコンテキストメニュー (copyaspath自前処理)
     ├── cleanup.rs       # システムクリーンアップ + ジャンク検出
     ├── search.rs        # ファイル名検索 (ストリーミング)
@@ -102,7 +104,11 @@ src-tauri/src/
 | `install_os_drop_target()` | OSからのドロップ受け入れを自前IDropTargetに差し替え(wry/Chromiumが登録した子ウィンドウ群をRevoke→Register)。CF_HDROPに加えOutlook等の仮想ファイル(FileGroupDescriptorW+FileContents: ISTREAM/**ISTORAGE(.msg)**/HGLOBAL、tymedは単独指定で順に試行)をTEMPへ取り出し `os-drop:*` イベントで通知。フロントのマウント後に呼ぶ(Chromium子ウィンドウ生成後である必要) |
 | `set_default_folder_app(enable)` | `HKCU\Software\Classes\{Folder,Directory,Drive}\shell\open\command` を自exeに向ける(HKLM側 DelegateExecute は空文字で打ち消し)/削除して解除 |
 | `is_default_folder_app()` | Folder キーが現在のexeを指しているか |
-| `take_startup_dirs()` | 起動引数で渡されたフォルダを一度だけ取り出す(StartupDirs state) |
+| `take_startup_dirs()` | 起動引数で渡されたフォルダ(と `nexfold://` URL)を一度だけ取り出す(StartupDirs state) |
+| `show_reminder_popup(payload)` | **リマインダーの小窓**(既定の見た目)。label `reminder` の WebviewWindow を 枠なし / 透明 / 最前面 / タスクバー非表示 / フォーカスを奪わない で作り、`initialization_script` で `window.__NEXFOLD_REMINDER__ = payload` を入れて同じ `index.html` を開く(main.tsx がそれを見て `ReminderPopup` だけ描画)。`primary_monitor().work_area()` の右下(余白16px)に置く。既にあれば作り直す。window-state プラグインの denylist に入れてあり位置は保存しない。capabilities の windows に `reminder` を追加済み |
+| `reminder_popup_resize(height)` | 小窓のページが中身の高さ(論理px)を伝える。幅372固定・高さ80〜640に収めて右下に置き直す |
+| `reminder_popup_action(action, minutes?)` | `open` = メインを show/unminimize/set_focus して `app:open-folder` に `["nexfold://tasks"]` を emit(フロントの `handleLaunchArgs` がタスク画面を開く)/ `snooze` = メインへ `reminder:snooze`(分数)を emit / `close`。いずれも小窓を閉じる |
+| `show_toast(req)` | **Windows のトースト通知**(タスクのリマインダー)。`req = {title, lines[], launch?, openLabel?, dismissLabel?, sticky}`。WinRT の `XmlDocument` に ToastGeneric の XML を流し `ToastNotificationManager::CreateToastNotifierWithId(AUMID)` で表示。`sticky` なら `scenario="reminder"`(閉じるまで残る。Windows の仕様で操作ボタンが必須なので「開く」= `activationType="protocol"` と「閉じる」= `dismiss` を付ける)。`launch` は本文クリック / 開くボタンで起動する URL。アイコンは `icons/128x128.png` を `app_config_dir/nexfold-icon.png` に書き出して `appLogoOverride` に使う |
 | `restore_from_trash(paths)` | `trash::os_limited::list()` から元パス一致を探し `restore_all`(複数候補は削除時刻が最新を採用) |
 | `read_text_preview(path, max_bytes?)` | 先頭最大200,000バイト(既定)を返す。HTMLレンダリングは8MB・md整形は2MBを指定(途中で切るとHTMLの描画が壊れるため)。上限16MB |
 | `file_stat(path)` | `{mtimeMs, size}` だけ返す軽量コマンド。プレビュー表示中に1秒ごとに呼び、外部変更を検知して読み直す |
@@ -220,6 +226,7 @@ WebView2(wry)の子ウィンドウには `WS_CLIPSIBLINGS` を付与し、ホス
 | `preview:key` | `u32`(仮想キーコード) | プレビュー用キーフックが奪ったキー(Space/Esc/ナビ/Tab) |
 | `app:open-folder` | `string[]` | 2つ目の起動インスタンスから渡されたフォルダ(single-instance) |
 | `os-drop:*` | ドロップ位置・パス等 | OSからのドロップ受け入れ(drop_target.rs) |
+| `reminder:snooze` | `u32`(分) | リマインダーの小窓の「あとで」(reminder_popup.rs → main ウィンドウ) |
 | `copilot:output` | `{chatId, chunk}` | Copilot応答のストリーミング(ACPの agent_message_chunk) |
 | `copilot:status` | `{chatId, status}` | 実行中ツールのタイトル(tool_call)。完了で空文字 |
 | `copilot:done` | `{chatId, ok, canceled, error?}` | 1プロンプトの完了(session/promptの応答) / プロセス異常終了 |
@@ -288,6 +295,17 @@ Win32_System_DataExchange, Win32_System_Memory)。
 追加エントロピー `nexfold-accounts-v1`)で暗号化し、`<app_config_dir>/accounts.dat` に `NXA1` + BLOB で書く(一時ファイル→rename)。
 復号は同じ Windows ユーザーのみ可能。失敗時はその旨のメッセージを返し、フロントは上書き保存を止める。
 Copilot スキルには意図的に出していない。
+
+### toast.rs — トースト通知のためのアプリ登録
+インストーラ無しの exe でも通知センターにアプリ名・アイコンで載るよう、起動時(lib.rs setup、別スレッド)に
+`register_app_identity` が HKCU のみに書く(管理者権限不要):
+- `HKCU\Software\Classes\AppUserModelId\com.nexfold.app`: `DisplayName=Nexfold`、`IconUri=<nexfold-icon.png>`。
+  AUMID は tauri.conf.json の identifier と同じ。スタートメニューのショートカットは不要
+- `HKCU\Software\Classes\nexfold`(`URL Protocol`、`DefaultIcon`、`shell\open\command = "<exe>" "%1"`):
+  通知クリックの受け口。`nexfold://tasks` で起動されると lib.rs の起動引数フィルタ(`toast::is_protocol_arg`)が
+  フォルダ引数と同じ経路(StartupDirs / single-instance の `app:open-folder`)でフロントに渡し、フロントがタスク画面を開く。
+  **開発ビルド(`target\debug|release` 配下)から起動したときは、インストール版の登録が生きていれば上書きしない**
+  (インストール版の通知クリックが存在しないデバッグ exe を指さないように)
 
 ### cleanup.rs — ごみ箱
 `SHQueryRecycleBinW`(全ドライブのサイズ・件数)、`SHEmptyRecycleBinW`(確認/進捗UI/音なしフラグ)。

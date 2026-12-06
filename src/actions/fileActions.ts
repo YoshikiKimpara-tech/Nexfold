@@ -22,7 +22,8 @@ import {
 import { useDirectoryStore } from "../stores/directoryStore";
 import { useFavoritesStore } from "../stores/favoritesStore";
 import { useFileOpsStore } from "../stores/fileOpsStore";
-import { useTabsStore, type PaneId } from "../stores/tabsStore";
+import { useSettingsStore } from "../stores/settingsStore";
+import { otherPaneId, useTabsStore, type PaneId } from "../stores/tabsStore";
 import { useUiStore } from "../stores/uiStore";
 import { useUndoStore } from "../stores/undoStore";
 import type { FileEntry } from "../types/fs";
@@ -381,10 +382,9 @@ export function openInNewTab(paneId: PaneId, path: string) {
   useTabsStore.getState().openTab(paneId, path);
 }
 
+/** 反対側のペインで開く (2分割は左右の相方、4分割は巡回順で次のペイン) */
 export function openInOtherPane(paneId: PaneId, path: string) {
-  const other: PaneId = paneId === "left" ? "right" : "left";
-  const tabs = useTabsStore.getState();
-  tabs.navigate(other, path);
+  useTabsStore.getState().navigate(otherPaneId(paneId), path);
 }
 
 export function revealInExplorer(path: string) {
@@ -428,6 +428,20 @@ export async function extractZipHere(zipPath: string, destDir: string) {
   } finally {
     useDirectoryStore.getState().reloadByPath(destDir);
   }
+}
+
+/** Space プレビューを開く。出し方 (アプリ全体 / そのペインの中) は設定 previewMode に従う */
+export function openPreview(paneId: PaneId, entry: FileEntry) {
+  if (entry.isDir) return;
+  useUiStore.getState().openDialog({
+    kind: "preview",
+    path: entry.path,
+    name: entry.name,
+    ext: entry.ext,
+    size: entry.size,
+    paneId,
+    inPane: useSettingsStore.getState().previewMode === "pane",
+  });
 }
 
 export function togglePin(path: string, isDir: boolean) {

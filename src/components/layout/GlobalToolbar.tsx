@@ -4,6 +4,7 @@ import {
   Eye,
   EyeOff,
   Layers,
+  LayoutGrid,
   KeyRound,
   ListTodo,
   Moon,
@@ -47,13 +48,24 @@ export function GlobalToolbar() {
       >
         <PanelLeft size={16} />
       </button>
+      {/* 分割 ⇔ シングル。分割のしかた (2分割 / 4分割) は設定 splitMode で選ぶ */}
       <button
         className="icon-button"
-        title={settings.layout === "dual" ? ja.toolbar.layoutSingle : ja.toolbar.layoutDual}
-        onClick={() => settings.update({ layout: settings.layout === "dual" ? "single" : "dual" })}
+        title={
+          settings.layout !== "single"
+            ? ja.toolbar.layoutSingle
+            : settings.splitMode === "quad"
+              ? ja.toolbar.layoutQuad
+              : ja.toolbar.layoutDual
+        }
+        onClick={() =>
+          settings.update({ layout: settings.layout !== "single" ? "single" : settings.splitMode })
+        }
       >
-        {settings.layout === "dual" ? (
+        {settings.layout !== "single" ? (
           <Square size={15} />
+        ) : settings.splitMode === "quad" ? (
+          <LayoutGrid size={16} />
         ) : settings.paneDirection === "column" ? (
           <Rows2 size={16} />
         ) : (
